@@ -3536,6 +3536,34 @@ def c5_inlet_duct_L(g):
     return c5_leg_to_axis(g) + 0.5 * v(g["gooseneck"]["D_leg"]) + v(g["gooseneck"]["c5_inlet_back_wall"])
 
 
+def c5_housing(g):
+    """C5's inlet housing as C5_plant builds it (cyclone.bas, user 28 Nov 2026, the images' wide
+    box round the leg's foot): a vertical cylinder of radius r_leg + c5_housing_clearance on the
+    leg's axis, the duct's height, from the roof plane down; open to the duct. In C5's frame (barrel
+    axis at the origin, the duct along +x on its +y side): the leg's axis (-a, yd). `area` is what the
+    housing adds to the duct in plan (the circle less its part inside the duct's rectangle: the
+    barrel is clear of it, checked), `volume` that times the duct's height; midpoint rule."""
+    gn = g["gooseneck"]
+    c5, duct = cyclone(g, "C5"), cyclone_duct_inlet(g, "C5")
+    r_h = 0.5 * v(gn["D_leg"]) + v(gn["c5_housing_clearance"])
+    a = c5_leg_to_axis(g)
+    cy = 0.5 * (duct["y_inner"] + duct["y_outer"])
+    L_in = c5_inlet_duct_L(g)
+    if math.hypot(a, cy) - r_h < 0.5 * c5["D_barrel"] + 0.05:
+        raise ValueError("c5_housing: the housing reaches the barrel")
+    n = 20000
+    dy = 2.0 * r_h / n
+    inside = 0.0
+    for i in range(n):
+        y = cy - r_h + (i + 0.5) * dy
+        if duct["y_inner"] <= y <= duct["y_outer"]:
+            w = math.sqrt(max(r_h * r_h - (y - cy) ** 2, 0.0))
+            inside += max(0.0, min(-a + w, 0.0) - max(-a - w, -L_in)) * dy
+    area = math.pi * r_h * r_h - inside
+    return {"r": r_h, "a": a, "y": cy, "x_back": -a - r_h, "y_max": cy + r_h, "H": c5["H_inlet"],
+            "area": area, "volume": area * c5["H_inlet"], "protrusion": (a + r_h) - L_in}
+
+
 def tower_x5(g):
     """Where C5's axis stands, x (string 1): the furthest in of C5 (its barrel
     at -yd: the duct's offset, on the barrel's +y side, so the leg at y = 0 comes down over

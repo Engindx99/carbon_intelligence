@@ -260,9 +260,14 @@ gooseneck:
   # leg comes down over the start of C5's level inlet duct, the duct's back wall
   # `c5_inlet_back_wall` behind the leg's outer edge; between the leg's outer edge
   # and the barrel's axis plane the duct runs `c5_inlet_run` straight (model values)
-  c5_inlet_back_wall:      {value: 0.25, unit: m,   source: model, doc: preheater/gooseneck.md}
+  c5_inlet_back_wall:      {value: 0.1,  unit: m,   source: model, doc: preheater/gooseneck.md}
   c5_inlet_run:            {value: 0.5,  unit: m,   source: model, doc: preheater/gooseneck.md}
   # the legs' clear distance from the vessel's wall (the legs stand beside the vessel at y = 0)
+  # The inlet housing round the leg's foot (the images' wide cylindrical box on C5): a
+  # vertical cylinder on the leg's axis, `c5_housing_clearance` outside the leg's wall,
+  # the duct's height, open to the duct; it stands a little behind the duct's face
+  # (c5_inlet_back_wall inside it) and out to the sides of the duct
+  c5_housing_clearance:    {value: 0.2,  unit: m,   source: model, doc: preheater/gooseneck.md}
   leg_calciner_gap:        {value: 1.0,  unit: m,   source: model, doc: preheater/gooseneck.md}
 
 # ---------------------------------------------------------------------

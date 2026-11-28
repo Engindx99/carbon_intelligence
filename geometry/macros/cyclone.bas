@@ -131,7 +131,10 @@ Const C5_RISER_IN_ON               As Boolean = True         ' as C4
 Const C5_BOI_RADIUS                As Double  = 1.03         ' [model, preheater/cyclone_C5.md]
 Const C5_RISER_IN_OFFSET           As Double  = 7.018812     ' riser inlet axis from the barrel axis (the columns' offset) [derived]
 Const RISER_OWN_STUB               As Double  = 7.035957     ' plant variants: the riser inlet's vertical, from the roof below to the elbow's seam [m] [derived]
-Const C5_PLANT_L_INLET             As Double  = 4.25         ' C5_plant (c5_plant): the level duct run to the gooseneck arm's face [derived]
+Const C5_PLANT_L_INLET             As Double  = 4.1          ' C5_plant (c5_plant): the level duct run to the gooseneck arm's face [derived]
+Const C5_PLANT_HOUSING_R           As Double  = 1.95         ' C5_plant: the inlet housing's radius, on the leg's axis [derived]
+Const C5_PLANT_HOUSING_AX          As Double  = 2.25         ' C5_plant: the leg's axis, back from the barrel's axis plane (x = -this) [derived]
+Const C5_PLANT_V_HOUSING           As Double  = 5.62944      ' C5_plant: what the housing adds to the duct, m3 (plant_geometry.c5_housing) [derived]
 ' END GENERATED
 
 ' Per-cyclone values, assigned in SelectCyclone. Catalogue
@@ -1260,7 +1263,11 @@ Private Sub Derive()
     Else
         vFinal = vStage6
         outName = CYCLONE_NAME
-        If plantInlet Then outName = CYCLONE_NAME & "_plant"
+        If plantInlet Then
+            outName = CYCLONE_NAME & "_plant"
+            vStage7 = vStage6 + C5_PLANT_V_HOUSING     ' + the inlet housing round the leg's foot
+            vFinal = vStage7
+        End If
     End If
 
 End Sub
@@ -1850,6 +1857,16 @@ Private Sub Build()
                    xMin5, yLo2, 0#, xBoxMax, yHi2, zElbowTop
     End If
 
+    '--- 7. (c5_plant) the inlet housing round the gooseneck leg's foot -------
+    ' A vertical cylinder on the leg's axis, the duct's height down from the roof plane, open to
+    ' the duct (what is inside the duct merges away), a little behind its face and out to its sides.
+    If plantInlet Then
+        Set f = ExtrudeHousing(planeRoof)
+        CheckStage "7  + inlet housing", vStage7, _
+                   MinD(xMin5, -(C5_PLANT_HOUSING_AX + C5_PLANT_HOUSING_R)), yLo2, 0#, MaxD(xHi2, xBoxMax), _
+                   MaxD(yHi2, 0.5 * (rTongue + rScroll0) + C5_PLANT_HOUSING_R), zElbowTop
+    End If
+
     ' The riser and its bend are built apart from the cyclone as a
     ' second body -- the transition that joins them is a loft between
     ' two faces that have to exist first -- so stages 7 and 8 are
@@ -2289,6 +2306,78 @@ Private Function ExtrudeVolute(planeRoof As SldWorks.Feature) As SldWorks.Featur
 
     Fail "the volute could not be extruded down from the roof to the right volume in either " & _
          "direction. Expected one body of " & Fmt(vStage2) & " m3 after the merge."
+
+End Function
+
+
+' The inlet housing (c5_plant): a disc of radius C5_PLANT_HOUSING_R in the roof plane, centred on the
+' gooseneck leg's axis (x = -C5_PLANT_HOUSING_AX, the duct's middle y), extruded down by the inlet
+' height. Up, it would only touch the duct's roof: the volume and the body count say which.
+Private Function ExtrudeHousing(planeRoof As SldWorks.Feature) As SldWorks.Feature
+
+    Dim sk As SldWorks.Sketch
+    Dim skFeat As SldWorks.Feature
+    Dim f As SldWorks.Feature
+    Dim u0 As Double, v0 As Double
+    Dim k As Long
+    Dim bodies As Variant, mp As Variant
+    Dim ok As Boolean
+
+    uSign = uSignR: vSign = vSignR
+
+    swModel.ClearSelection2 True
+    planeRoof.Select2 False, 0
+    swSkMgr.InsertSketch True
+    Set sk = swSkMgr.ActiveSketch
+    If sk Is Nothing Then Fail "could not open the inlet housing sketch."
+    wRefSet = False
+
+    G2S sk, -C5_PLANT_HOUSING_AX, 0.5 * (rTongue + rScroll0), zRoof, u0, v0
+    If swSkMgr.CreateCircleByRadius(u0, v0, 0#, C5_PLANT_HOUSING_R) Is Nothing Then
+        Fail "CreateCircleByRadius failed on the inlet housing."
+    End If
+
+    swSkMgr.InsertSketch True
+    Set skFeat = LastFeature("ProfileFeature")
+
+    For k = 0 To 1
+        swModel.ClearSelection2 True
+        skFeat.Select2 False, 0
+        Set f = swFeat.FeatureExtrusion3( _
+            True, False, (k = 1), _
+            swEndCondBlind, swEndCondBlind, _
+            H_INLET, 0.01, _
+            False, False, False, False, _
+            0#, 0#, _
+            False, False, False, False, _
+            True, True, True, _
+            swStartSketchPlane, 0#, False)
+        swModel.ClearSelection2 True
+
+        If Not f Is Nothing Then
+            bodies = swPart.GetBodies2(swSolidBody, True)
+            ok = False
+            If Not IsEmpty(bodies) Then
+                If UBound(bodies) = 0 Then
+                    mp = bodies(0).GetMassProperties(1000#)
+                    ok = Abs(mp(3) - vStage7) <= VOL_TOL * vStage7
+                End If
+            End If
+            If ok Then
+                Set ExtrudeHousing = f
+                Exit Function
+            End If
+            Note "inlet housing extruded the wrong way; reversing"
+            swModel.ClearSelection2 True
+            f.Select2 False, 0
+            swModel.EditDelete
+            swModel.ClearSelection2 True
+            Set f = Nothing
+        End If
+    Next k
+
+    Fail "the inlet housing could not be extruded down from the roof to the right volume in either " & _
+         "direction. Expected one body of " & Fmt(vStage7) & " m3 after the merge."
 
 End Function
 
@@ -3763,6 +3852,10 @@ Private Sub TagBoundaryFaces()
                  "merge across it and a wall still closes it."
         End If
         If nInlet <> 1 Then Fail "found " & nInlet & " riser inlet faces, expected 1."
+    ElseIf plantInlet Then
+        ' C5_plant: the housing closes the duct's back (the leg comes in from above); what is left of its
+        ' face on either side of the housing is wall, there is no inlet boundary
+        Note "plant inlet: " & nInlet & " faces of the duct's back left beside the housing (walls)"
     ElseIf nInlet <> 1 Then
         Fail "found " & nInlet & " faces normal to the duct axis, expected 1 (the inlet). " & _
              "Two means the duct's end cap survived the merge and blocks the opening."
@@ -3774,6 +3867,8 @@ Private Sub TagBoundaryFaces()
         CheckArea "gas inlet", aInlet, PI * rRiser * rRiser
     ElseIf RISER_IN_ON Then
         CheckArea "gas inlet", aInlet, PI * rRi * rRi
+    ElseIf plantInlet Then
+        ' no inlet boundary in the plant solid
     Else
         CheckArea "gas inlet", aInlet, wDuct * H_INLET
     End If

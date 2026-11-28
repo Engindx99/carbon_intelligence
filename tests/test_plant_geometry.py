@@ -1793,6 +1793,34 @@ class TheTowerStandsOnOneGasPathTest(unittest.TestCase):
                 # (j["L"], the leg's distance to C5's inlet face, is step 2b of the calciner redesign: the leg's
                 # oblique end into C5's inlet housing; until then it is C5's duct offset from its axis)
 
+    def test_c5_inlet_housing(self):
+        """User 28 Nov 2026 (the images' wide box round the leg's foot): a cylinder on the leg's axis,
+        clear of the barrel, a little behind the duct's face and out past the duct's sides; its added
+        plan area by an independent Monte-Carlo-free check (the circle less its part in the duct)."""
+        h, c5 = pg.c5_housing(self.g), pg.cyclone(self.g, "C5")
+        d = pg.cyclone_duct_inlet(self.g, "C5")
+        L_in = pg.c5_plant_inlet_L(self.g)
+        r_l = 0.5 * pg.v(self.g["gooseneck"]["D_leg"])
+        self.assertAlmostEqual(h["r"], r_l + pg.v(self.g["gooseneck"]["c5_housing_clearance"]), places=12)
+        self.assertGreater(math.hypot(h["a"], h["y"]) - h["r"], 0.5 * c5["D_barrel"])      # clear of the barrel
+        self.assertGreater(h["protrusion"], 0.0)                                           # behind the duct's face
+        self.assertLess(h["y"] - h["r"], d["y_inner"])                                     # out past its sides
+        self.assertGreater(h["y"] + h["r"], d["y_outer"])
+        # the leg stands inside the housing
+        gn = pg.gooseneck(self.g)
+        self.assertAlmostEqual(h["a"], pg.tower_layout(self.g)["x"] - gn["x_leg"], places=9)
+        self.assertLess(r_l, h["r"])
+        # area: circle less the strip's part, by a coarse grid
+        n, tot = 400, 0.0
+        for i in range(n):
+            for j in range(n):
+                x = -h["a"] - h["r"] + (i + 0.5) * 2.0 * h["r"] / n
+                y = h["y"] - h["r"] + (j + 0.5) * 2.0 * h["r"] / n
+                if (x + h["a"]) ** 2 + (y - h["y"]) ** 2 <= h["r"] ** 2 and not (
+                        -L_in <= x <= 0.0 and d["y_inner"] <= y <= d["y_outer"]):
+                    tot += (2.0 * h["r"] / n) ** 2
+        self.assertAlmostEqual(h["area"], tot, delta=0.01 * tot)
+
     def test_string_2_is_string_1s_mirror(self):
         parts = {p["name"]: p for p in self.t["parts"]}
         for n in ("C5", "C4", "C3", "C2", "C1_twin"):
