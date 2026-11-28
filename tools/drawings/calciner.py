@@ -50,12 +50,14 @@ def params(g, name="calciner"):
     lod = pv.primary(g, "calciner.throat_length_over_D", "Throat length over D")
     cone = pv.primary(g, "calciner.cone_angle", "Cone wall angle")
     leg = pv.primary(g, "gooseneck.D_leg", "Gooseneck leg bore (published)")
-    piece_k = pv.primary(g, "gooseneck.neck_piece_over_D_neck", "Inclined piece over the neck D")
-    level_k = pv.primary(g, "gooseneck.neck_level_over_D_neck", "Level piece over the neck D")
-    slope_k = pv.primary(g, "gooseneck.neck_slope", "Neck slope")
+    # the arch (28 Nov 2026): the sheet's old neck / channel / level-run keys now carry the arch's
+    # neck, arm and leg (the sheet itself is redrawn in step 4 of the calciner redesign)
+    piece_k = pv.primary(g, "gooseneck.arm_setback_over_D_leg", "Arm axis start behind the neck's top over the leg D")
+    level_k = pv.primary(g, "gooseneck.neck_over_D_neck", "Neck length over the neck D")
+    slope_k = pv.primary(g, "gooseneck.roof_angle", "Roof cone wall angle")
     arm_k = pv.primary(g, "gooseneck.arm_angle", "Arm angle to the vertical")
-    armp_k = pv.primary(g, "gooseneck.arm_run_over_D_leg", "Arm level run over the leg D")
-    chan_k = pv.primary(g, "gooseneck.channel_over_D_neck", "Vertical channel over the neck D")
+    armp_k = pv.primary(g, "gooseneck.leg_cut_angle", "Leg's oblique end to the horizontal")
+    chan_k = pv.primary(g, "layout.tower_calciner_gap", "C5 and C4 clear of the calciner")
     # the arms' level runs stand at C5's inlet axis, which the tertiary air duct's clearance over
     # C5's height sets (the layout's schematic clearance): the heights and x derived from it are not
     # better than schematic
@@ -75,20 +77,20 @@ def params(g, name="calciner"):
     # one neck of both arms' area: a user decision, so no better than a model value
     P["D_neck"] = pv.derived("gooseneck.D_neck", "Gooseneck neck diameter (both arms' area)",
                              gn["D_neck"], "m", [leg, piece_k])
-    P["neck_piece"] = pv.derived("gooseneck.piece", "Neck's inclined pieces (2): length", gn["piece"], "m",
-                                 [P["D_neck"], piece_k, slope_k])
-    P["neck_level"] = pv.derived("gooseneck.level", "Neck's level piece: length", gn["level"], "m",
+    P["neck_piece"] = pv.derived("gooseneck.piece", "An arm's axis, neck top to the mitre node: length", gn["arm_piece"], "m",
+                                 [P["D_neck"], piece_k, arm_k])
+    P["neck_level"] = pv.derived("gooseneck.level", "Neck: length", gn["neck"], "m",
                                  [P["D_neck"], level_k])
     P["D_leg"] = pv.primary(g, "gooseneck.D_leg", "Gooseneck arm bore", key="gooseneck.D_leg")
     P["neck_slope"] = slope_k
-    P["channel"] = pv.derived("gooseneck.channel", "Vertical channel below the neck: length", gn["channel"], "m",
+    P["channel"] = pv.derived("gooseneck.channel", "Leg: length, mitre node to its end", gn["leg"], "m",
                               [P["D_neck"], chan_k])
     P["arm_angle"] = arm_k
-    P["arm_run"] = pv.derived("gooseneck.arm_run", "Arms' level run to the outlet face: length", gn["arm_run"], "m",
+    P["arm_run"] = pv.derived("gooseneck.arm_run", "Leg's oblique end: outlet area", gn["outlet_area"], "m2",
                               [leg, armp_k])
     # the neck's first piece pierces the roof in front of the axis by what keeps its cap in the vessel
-    P["y_off"] = pv.derived("gooseneck.y_off", "Channel and arms in front of the vessel axis",
-                            gn["y_off"], "m", [P["neck_piece"], P["neck_level"], slope_k, P["D_vessel"], P["D_neck"]])
+    P["y_off"] = pv.derived("gooseneck.y_off", "The Y over the vessel axis (y = 0)",
+                            gn["y_off"], "m", [P["D_vessel"]])
     ta_z_k = pv.derived("calciner.ta_z", "Tertiary air duct axis height", inl["tertiary_air"]["z"], "m",
                         [P["L_throat"], P["H_cone"],
                          pv.primary(g, "calciner.D_tertiary_air", "Tertiary air duct diameter"),

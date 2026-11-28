@@ -238,37 +238,24 @@ dispersion_box:
 
 gooseneck:
   D_leg:               {value: 3.5,  unit: m,     source: published,    doc: preheater/gooseneck.md}
-  # The neck: three straight pieces over the vessel's top (user decision,
-  # 15 Nov 2026, replacing the Y straight on the roof): one rising from
-  # the roof at neck_slope, one level (0 deg), one dropping at neck_slope,
-  # each pipe the next one's mitre. Lengths are model choices (no
-  # source), in neck diameters; the roof's middle is the first piece's
-  # axis; the neck bends forward (-y), so it comes down in front of the
-  # vessel.
-  neck_slope:              {value: 45.0, unit: deg, source: model, doc: preheater/gooseneck.md}
-  neck_piece_over_D_neck:  {value: 1.0,  unit: "-", source: model, doc: preheater/gooseneck.md}
-  # 0.5 since 24 Nov 2026 (was 1.0): the tower stands beside the calciner
-  # so the C4 and C5 meal pipes fall at >= the meal slope (user: "kuleyi
-  # yaklaştır"); the macro's floor is 2 tan(slope / 2) = 0.41 (the mitres).
-  neck_level_over_D_neck:  {value: 0.5,  unit: "-", source: model, doc: preheater/gooseneck.md}
-  # Below the third piece the neck goes on as one vertical channel of its
-  # own diameter, its length in neck diameters (model choice, user
-  # decision 15 Nov 2026: one straight channel first, the Y below it).
-  # 0.85 since 24 Nov 2026 (was 1.5): C5 stands 3.25 m higher (layout.
-  # c5_over_tertiary_air) and the arms' level runs with it, the arms' fall
-  # kept (~2.2 m).
-  channel_over_D_neck:     {value: 0.85, unit: "-", source: model, doc: preheater/gooseneck.md}
-  # The Y: from the channel's lower end each arm leaves in the plane across
-  # the channel (x-z), at arm_angle from the vertical (user decision, 15 Nov
-  # 2026), runs one straight piece down, and turns (mitre) to a level run
-  # (at C5's inlet axis: plant_geometry.gooseneck()).
-  arm_angle:               {value: 60.0, unit: deg, source: model, doc: preheater/gooseneck.md}
-  # The arm's inclined piece runs down to the level run's axis (C5's
-  # inlet axis), so its length follows; the level run then goes on, in leg
-  # diameters, to the outlet face (user's sketch, 15 Nov 2026).
-  # 0.5 since 24 Nov 2026 (was 2.0): C5 beside the calciner, its inlet duct
-  # (C5_plant) runs from this face to the barrel (plant_geometry.tower_layout).
-  arm_run_over_D_leg:      {value: 0.5,  unit: "-", source: model, doc: preheater/gooseneck.md}
+  # The outlet as the user's ILC reference images show it (28 Nov 2026,
+  # Precalciner/*.png; no source publishes its size, so every value below
+  # is a model value read off the images as a ratio): the vessel's roof is
+  # a truncated cone (wall angle to the horizontal) narrowing to the neck's
+  # bore (both legs' area: D_leg x sqrt 2, velocity kept); a short straight
+  # neck; two arms leave the neck's top rising outward at arm_angle from
+  # the vertical, turn over (a mitre, 180 deg - arm_angle) into two vertical
+  # legs (the outlet pipes, one per string) that come down to C5; each leg
+  # ends in an oblique cut (the images' elbow into C5's inlet housing).
+  # The legs stand over C5's axis (plant_geometry.tower_x5), so the arms'
+  # run follows from it. The plane of the Y is x-z (y = 0).
+  roof_angle:              {value: 50.0, unit: deg, source: model, doc: preheater/gooseneck.md}
+  neck_over_D_neck:        {value: 0.5,  unit: "-", source: model, doc: preheater/gooseneck.md}
+  arm_angle:               {value: 45.0, unit: deg, source: model, doc: preheater/gooseneck.md}
+  # where the arms' axes start, behind the neck's top, so their start discs lie inside the neck
+  arm_setback_over_D_leg:  {value: 0.15, unit: "-", source: model, doc: preheater/gooseneck.md}
+  # the legs' oblique end, the cut's plane to the horizontal; it faces the calciner
+  leg_cut_angle:           {value: 45.0, unit: deg, source: model, doc: preheater/gooseneck.md}
 
 # ---------------------------------------------------------------------
 # Rotary kiln, PF5000
@@ -934,10 +921,10 @@ tertiary_air_duct:
 layout:
   kiln_axis_z:         {value: 10.0, unit: m,     source: schematic,    doc: plant_topology.md}
   chamber_margin:      {value: 1.0,  unit: m,     source: model,        doc: kiln/kiln_inlet_chamber.md}
-  # 5.0 since 24 Nov 2026 (was 1.75; user): C5's meal pipe falls into the
+  # 5.2 since 28 Nov 2026 (5.0 on 24 Nov, was 1.75; user): with C5 under the gooseneck leg (y = 0) C4 stands further out in plan and C4's meal run was 54.7 deg; C5.s meal pipe falls into the
   # calciner's throat at >= meal_route.min_slope (~56 deg), which needs C5
   # (and the tower over it) this much higher.
-  c5_over_tertiary_air: {value: 5.0,  unit: m,    source: model,        doc: plant_topology.md}
+  c5_over_tertiary_air: {value: 5.2,  unit: m,    source: model,        doc: plant_topology.md}
   gooseneck_to_c5_gap: {value: 1.0,  unit: m,     source: schematic,    doc: plant_topology.md}
   # The tower in plan (plant_geometry.tower_layout; user, 24 Nov 2026: the
   # C4 and C5 meal pipes have to fall at the meal slope, so the tower

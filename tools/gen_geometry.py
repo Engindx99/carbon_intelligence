@@ -203,17 +203,15 @@ def calciner_bas(g):
         src("THROAT_LEN_OVER_D", c["throat_length_over_D"]),
         src("D_GOOSENECK_SRC", gn["D_leg"], "each leg"),
         der("GN_OUTLET_AT_VESSEL_H", pg.gooseneck(g)["end_over_H"], "the arms' level runs' axis, x H_VESSEL (C5's inlet axis, plant_geometry.py)", digits=12),
-        src("GN_SLOPE_DEG", gn["neck_slope"], "the neck's two inclined pieces, to the horizontal"),
-        src("GN_PIECE_OVER_D", gn["neck_piece_over_D_neck"], "the neck's inclined pieces, x neck D"),
-        src("GN_LEVEL_OVER_D", gn["neck_level_over_D_neck"], "the neck's level piece, x neck D"),
-        src("GN_CHANNEL_OVER_D", gn["channel_over_D_neck"], "the vertical channel below the neck, x neck D"),
+        src("GN_ROOF_DEG", gn["roof_angle"], "the roof cone's wall, to the horizontal"),
+        src("GN_NECK_OVER_D", gn["neck_over_D_neck"], "the neck's length, x neck D"),
         src("GN_ARM_DEG", gn["arm_angle"], "each arm's angle to the vertical"),
-        src("GN_ARM_RUN_OVER_D", gn["arm_run_over_D_leg"], "each arm's level run, x leg D"),
-        der("GN_ROOT_FWD", pg.gooseneck(g)["root_forward"], "where the neck's first piece pierces the roof, in front of the axis, m (cap kept inside the vessel)"),
-        der("GN_INSIDE_VESSEL", pg.gooseneck(g)["inside_vessel"], "the neck's first piece inside the vessel, m3 (grid, plant_geometry.py)"),
-        der("GN_OVERLAP_NECK_ARM", pg.gooseneck(g)["overlap_neck_arm"], "channel x one arm, m3"),
+        src("GN_SETBACK_OVER_D", gn["arm_setback_over_D_leg"], "an arm's axis starts this far behind the neck's top centre, x leg D"),
+        src("GN_CUT_DEG", gn["leg_cut_angle"], "each leg's oblique end, its plane to the horizontal; it faces the calciner"),
+        der("GN_X_LEG", pg.gooseneck(g)["x_leg"], "the legs' axes, x (over C5's axis, plant_geometry.tower_x5)"),
+        der("GN_OVERLAP_NECK_ARM", pg.gooseneck(g)["overlap_neck_arm"], "neck x one arm, m3 (grid, plant_geometry.py)"),
         der("GN_OVERLAP_ARMS", pg.gooseneck(g)["overlap_arms"], "arm x arm, m3"),
-        der("GN_OVERLAP_ALL", pg.gooseneck(g)["overlap_all"], "channel x both arms, m3"),
+        der("GN_OVERLAP_ALL", pg.gooseneck(g)["overlap_all"], "neck x both arms, m3"),
         src("D_TA", c["D_tertiary_air"], "tertiary air duct"),
         src("TA_CONE_CLEARANCE", c["tertiary_air_cone_clearance"], "its lower edge over the cone's top"),
         src("TA_WALL_RELIEF", c["tertiary_air_wall_relief"], "its outer wall inside the vessel's"),
@@ -280,13 +278,15 @@ def drawing_bas(g):
         der("CALC_THROAT_D", 2.0 * pg.throat_radius(g), "throat D"),
         src("CALC_CONE_DEG", cal["cone_angle"]),
         src("GN_D_SRC", gn["D_leg"], "a gooseneck leg"),
-        src("GN_SLOPE_DEG", gn["neck_slope"], "the neck's inclined pieces, to the horizontal"),
-        src("GN_PIECE_OVER_D", gn["neck_piece_over_D_neck"], "the neck's inclined pieces, x neck D"),
-        src("GN_LEVEL_OVER_D", gn["neck_level_over_D_neck"], "the neck's level piece, x neck D"),
-        src("GN_CHANNEL_OVER_D", gn["channel_over_D_neck"], "the vertical channel below the neck, x neck D"),
+        # STALE SHIM (user 28 Nov 2026, the ILC arch): plant_topology_2d.bas still draws the old neck + 60 deg Y;
+        # these keep it compiling until it is redrawn for the arch (step 2c)
+        der("GN_SLOPE_DEG", 45.0, "STALE: old neck's pieces (shim)"),
+        der("GN_PIECE_OVER_D", pg.v(gn["neck_over_D_neck"]), "STALE: old neck's inclined pieces (shim: the new neck)"),
+        der("GN_LEVEL_OVER_D", 0.0, "STALE (shim)"),
+        der("GN_CHANNEL_OVER_D", 0.0, "STALE (shim)"),
         src("GN_ARM_DEG", gn["arm_angle"], "each arm's angle to the vertical"),
-        src("GN_ARM_RUN_OVER_D", gn["arm_run_over_D_leg"], "each arm's level run, x leg D"),
-        der("GN_ROOT_FWD", pg.gooseneck(g)["root_forward"], "the neck's first piece pierces the roof this far in front of the axis, m"),
+        der("GN_ARM_RUN_OVER_D", 0.0, "STALE (shim)"),
+        der("GN_ROOT_FWD", 0.0, "STALE (shim)"),
         der("GN_OUT_AT_H", pg.gooseneck(g)["end_over_H"], "CFD arms' level runs' axis, x CALC_H", digits=12),
         der("CALC_TA_Z", pg.calciner_inlets(g)["tertiary_air"]["z"], "tertiary air axis over the throat's foot"),
         der("CALC_FEED_Z", pg.calciner_inlets(g)["meal"]["z_wall"], "meal pipes' axes at the wall, over the throat's foot"),
@@ -486,18 +486,18 @@ def _calciner_sheet_consts(g):
         der("CAL_Z_CONE", cal["z_cone_top"], "the cone's top, z"),
         der("CAL_Z_ROOF", cal["z_roof"], "the roof, z"),
         der("CAL_D_NECK", gn["D_neck"], "gooseneck neck D"),
-        der("CAL_PIECE", gn["piece"], "the neck's inclined pieces"),
-        der("CAL_LEVEL", gn["level"], "the neck's level piece"),
-        der("CAL_Z_BEND", gn["nodes"][1][1], "the level piece's axis, z"),
+        der("CAL_PIECE", gn["arm_piece"], "an arm's axis, start to the mitre node"),
+        der("CAL_LEVEL", gn["neck"], "the neck's length"),
+        der("CAL_Z_BEND", gn["z_node"], "the arms' mitre node, z"),
         der("CAL_D_LEG", gn["D_leg"], "gooseneck arm D"),
         der("CAL_X_LEG", gn["x_leg"], "the arms' outlet faces, x"),
         der("CAL_Z_END", gn["z_end"], "the arms' level runs' axis, z"),
         der("CAL_WIDTH", 2.0 * gn["x_leg"], "overall width over the arms' outlet faces, x"),
         der("CAL_Z_SPLIT", gn["z_split"], "the channel's lower end, where the arms leave, z"),
-        der("CAL_X_BEND", gn["x_bend"], "where an arm turns level, x"),
+        der("CAL_X_BEND", gn["x_leg"], "where an arm turns vertical, x"),
         der("CAL_Y_OFF", gn["y_off"], "the channel and the arms, in front of the axis"),
         der("CAL_TOP", gn["crown"], "the neck's crown, z"),
-        der("CAL_Y_FRONT", gn["y_front"], "the channel's far side, forward of the axis"),
+        der("CAL_Y_FRONT", cal["R"], "the vessel's front side, forward of the axis"),
         der("CAL_TA_D", ta["D"], "tertiary air duct D"),
         der("CAL_TA_X", ta["x"], "its axis, x (along y, on the -x side)"),
         der("CAL_TA_Z", ta["z"], "its axis, z"),
@@ -1467,27 +1467,25 @@ def _gooseneck_rows(g):
     return [
         row_src("Kol iç çapı", n["D_leg"]),
         row_der("Ortak boyun çapı (kol × √2)", gn["D_neck"], "m"),
-        row_der("Boyunun eğik parçaları (2 adet): boy", gn["piece"], "m", 3, f"{pg.v(n['neck_piece_over_D_neck']):g} × boyun çapı; modelleme"),
-        row_der("Boyunun eğimi (yataya)", gn["slope"], "°", 1, "modelleme (kullanıcı kararı)"),
-        row_der("Boyunun yatay parçası: boy", gn["level"], "m", 3, f"{pg.v(n['neck_level_over_D_neck']):g} × boyun çapı; modelleme"),
-        row_der("Düşey kanal: boy", gn["channel"], "m", 3, f"{pg.v(n['channel_over_D_neck']):g} × boyun çapı; modelleme (kullanıcı kararı)"),
-        row_der("Kanalın ekseni, gövde ekseninin önünde (−y)", gn["y_off"], "m"),
-        row_der("Kemerin tepesi (boru dış kenarı)", gn["crown"], "m"),
-        row_der("Kanalın başladığı kot (üçüncü parçanın alt ucu)", gn["z_n3"], "m"),
-        row_der("Kolların ayrıldığı kot (kanalın alt ucu)", gn["z_split"], "m"),
-        row_der("Kolun boyuna açısı (düşeyden)", gn["arm_angle"], "°", 1, "modelleme (kullanıcı kararı)"),
-        row_der("Kolun eğik parçası: boy (yatay kolun eksenine kadar)", gn["arm_piece"], "m", 3, "C5 giriş ekseninden türetilir"),
-        row_der("Kolun yataya döndüğü nokta, x", gn["x_bend"], "m"),
-        row_der("Kolun yatay kısmı: boy", gn["arm_run"], "m", 3, f"{pg.v(n['arm_run_over_D_leg']):g} × kol çapı; modelleme (kullanıcı çizimi)"),
-        row_der("Kol çıkış yüzü (dikey düzlem), x", gn["x_leg"], "m"),
-        row_der("Boru kökünün (çatıyı deldiği nokta) gövde ekseninin önüne kayması", gn["root_forward"], "m", 3, "kapak gövdenin içinde kalsın diye türetilir (5 cm pay)"),
-        row_der("Birinci parçanın gövde içindeki hacmi", gn["inside_vessel"], "m³"),
-        row_der("Kanal ile bir kolun ortak hacmi", gn["overlap_neck_arm"], "m³"),
+        row_src("Çatı konisi duvar açısı (yataya)", n["roof_angle"], note="model; görsel"),
+        row_der("Boyun (düz): boy", gn["neck"], "m", 3, f"{pg.v(n['neck_over_D_neck']):g} × boyun çapı; modelleme (görsel)"),
+        row_der("Boyun tabanı (çatı konisinin tepesi), z", gn["z_neck_base"], "m"),
+        row_der("Kolların kesiştiği kot (boyun tepesi), z", gn["z_split"], "m"),
+        row_src("Kolun boyuna açısı (düşeyden)", n["arm_angle"], note="model; görsel"),
+        row_der("Kolun ekseni boyun tepesinden geriye başlar", gn["setback"], "m", 3, f"{pg.v(n['arm_setback_over_D_leg']):g} × kol çapı; modelleme"),
+        row_der("Kolun ekseni: başlangıçtan dirsek düğümüne", gn["arm_piece"], "m", 3, "C5 ekseninden türetilir"),
+        row_der("Dirsek düğümü (kemerin ekseni), z", gn["z_node"], "m"),
+        row_der("Kemerin tepesi (boru dış kenarı), z", gn["crown"], "m"),
+        row_der("Bacak ekseni (C5 ekseni), x", gn["x_leg"], "m", 3, "çatı ve C5 yarıçapı + tower_calciner_gap; C4 de dahil"),
+        row_der("Bacak: düğümden ucun eksen noktasına boy", gn["leg"], "m"),
+        row_src("Bacak ucu eğik kesim açısı (yataya)", n["leg_cut_angle"], note="model; görsel (kalsinatöre bakar)"),
+        row_der("CFD: bacak ucunun eksen noktası (C5 giriş ekseni), z", gn["z_end"], "m"),
+        row_der("CFD: çıkış yüzü alanı (eğik düzlem)", gn["outlet_area"], "m²", 3, "π r² / cos(kesim açısı)"),
+        row_der("Boyun ile bir kolun ortak hacmi", gn["overlap_neck_arm"], "m³"),
         row_der("İki kolun ortak hacmi", gn["overlap_arms"], "m³"),
-        row_der("CFD: kolların yatay kısmının ekseni (C5 giriş ekseni), z", gn["z_end"], "m"),
+        row_der("Boyun ile iki kolun ortak hacmi", gn["overlap_all"], "m³"),
         row_der("CFD: hacim", gn["volume"], "m³", 2),
         row_der("CFD: duvar alanı", gn["wall_area"], "m²", 2),
-        row_der("Tesis: yatay kolun CFD çıkışından C5 namlusuna uzantısı", gp["leg_length"], "m"),
         row_der("**Tesis: hacim (iki kol)**", gp["volume"], "m³", 2),
         row_der("**Tesis: duvar alanı (iki kol)**", gp["wall_area"], "m²", 2),
     ]
@@ -1976,35 +1974,31 @@ def _calciner_cfd(g):
     v_cone = cal["v_cone"]
     r_n = 0.5 * gn["D_neck"]
     a_n = math.pi * r_n * r_n
-    L1, L2, st = gn["piece"], gn["level"], gn["setback"]
-    v_p1 = a_n * (st + L1) - gn["inside_vessel"]       # the first piece, less the part inside the vessel
-    v_p2 = a_n * L2
-    v_p3 = a_n * L1
-    v_p4 = a_n * gn["channel"]
+    v_neck = a_n * gn["neck"]
     v_arm = math.pi * rl * rl * gn["arm_length"]
     f = lambda x: f"{x:.3f}"
     steps = [cal["v_throat"] + cal["vessel_volume"]]
     ins = pg.calciner_inlets(g)
     ta, meal, fuel = ins["tertiary_air"], ins["meal"], ins["fuel"]
-    for dv in (v_p1 + v_p2 + v_p3 + v_p4, v_arm - gn["overlap_neck_arm"],
+    for dv in (v_neck, v_arm - gn["overlap_neck_arm"],
                v_arm - gn["overlap_neck_arm"] - gn["overlap_arms"] + gn["overlap_all"],
                meal["volume"], meal["volume"], ta["volume"], fuel["volume"], fuel["volume"]):
         steps.append(steps[-1] + dv)
     return [
         ("Boğaz", f"Ø{f(cal['D_throat'])}, z 0 .. {f(cal['z_throat_top'])}", f"{cal['v_throat']:.3f}"),
         ("Koni", f"{pg.v(g['calciner']['cone_angle']):g}°, z {f(cal['z_throat_top'])} .. {f(cal['z_cone_top'])}", f"{v_cone:.3f}"),
-        ("Silindirler (alt + üst, düz tavan)", f"Ø{cal['D']:.4f}, z {f(cal['z_cone_top'])} .. {f(cal['z_ring'] - cal['h_ring'])} ve {f(cal['z_ring'] + cal['h_ring'])} .. {f(cal['z_roof'])}", f"{v_cyl:.3f}"),
+        ("Silindirler (alt + üst)", f"Ø{cal['D']:.4f}, z {f(cal['z_cone_top'])} .. {f(cal['z_ring'] - cal['h_ring'])} ve {f(cal['z_ring'] + cal['h_ring'])} .. {f(cal['z_roof'])}", f"{v_cyl:.3f}"),
         ("Daralma halkası (V)", f"Ø{2 * cal['r_constriction']:.4f}, z {f(cal['z_ring'] - cal['h_ring'])} .. {f(cal['z_ring'] + cal['h_ring'])}", f"{cal['v_ring']:.3f}"),
-        ("Gövde (koni + silindirler + halka)", "", f"**{cal['vessel_volume']:.3f}**"),
+        ("Çatı konisi", f"{pg.v(g['gooseneck']['roof_angle']):g}°, Ø{cal['D']:.4f} → Ø{f(gn['D_neck'])}, z {f(cal['z_roof'])} .. {f(cal['z_neck_base'])}", f"{cal['v_roof']:.3f}"),
+        ("Gövde (koni + silindirler + halka + çatı konisi)", "", f"**{cal['vessel_volume']:.3f}**"),
         ("1 domen (boğaz + gövde)", "", f"{steps[0]:.3f}"),
-        ("2 + boyun (üç düz parça) ve düşey kanal", f"Ø{f(gn['D_neck'])}; 1) tavan ortasından {gn['slope']:g}° yukarı-öne, boy {f(gn['piece'])} (kapağı {f(gn['setback'])} geride, gövdenin içinde; içeride kalan {gn['inside_vessel']:.3f}), "
-         f"2) yatay {f(gn['level'])}, z {f(gn['nodes'][1][1])}, 3) {gn['slope']:g}° aşağı-öne {f(gn['piece'])}, z {f(gn['z_n3'])} ile biter; 4) düşey kanal {f(gn['channel'])}; mitre birleşimleri; "
-         f"kanalın alt ucu y = −{f(gn['y_off'])}, z {f(gn['z_split'])}, tepe z {f(gn['crown'])}",
+        ("2 + boyun", f"Ø{f(gn['D_neck'])} düz, boy {f(gn['neck'])}, z {f(gn['z_neck_base'])} .. {f(gn['z_split'])} (çatı konisinin tepesinden)",
          f"{steps[1]:.3f} (+{steps[1] - steps[0]:.3f})"),
-        ("3a + kol +x", f"Ø{gn['D_leg']:g}, kanalın alt ucundan x–z düzleminde düşeyden {gn['arm_angle']:g}° dışa, eğik parça {f(gn['arm_piece'])}, "
-         f"mitre ile yatay kol {f(gn['arm_run'])} (eksen z {f(gn['z_end'])}), çıkış yüzü x = {f(gn['x_leg'])} → gas_outlet_1",
+        ("3a + kol +x", f"Ø{gn['D_leg']:g}, boyun tepesinden ({f(gn['setback'])} geriden başlayan eksen) x–z düzleminde düşeyden {gn['arm_angle']:g}° yukarı-dışa, eksen {f(gn['arm_piece'])}, "
+         f"mitre düğümü z {f(gn['z_node'])} (kemer tepesi z {f(gn['crown'])}), dikey bacak {f(gn['leg'])} (x = {f(gn['x_leg'])}), "
+         f"eğik uç {gn['leg_cut_angle']:g}° (eksen noktası z {f(gn['z_end'])}) → gas_outlet_1",
          f"{steps[2]:.3f} (+{v_arm:.3f} − ortak {gn['overlap_neck_arm']:.3f})"),
-        ("3b + kol −x", f"kanalla ortak {gn['overlap_neck_arm']:.3f}, kolların ortak hacmi {gn['overlap_arms']:.3f}, üçünün {gn['overlap_all']:.3f} (sayısal, {pg.OVERLAP_N}³ nokta) → gas_outlet_2",
+        ("3b + kol −x", f"boyunla ortak {gn['overlap_neck_arm']:.3f}, kolların ortak hacmi {gn['overlap_arms']:.3f}, üçünün {gn['overlap_all']:.3f} (sayısal) → gas_outlet_2",
          f"{steps[3]:.3f}"),
         ("5a / 5b + farin dağıtma kutusu ve dikey borusu ±x", f"Ø{meal['D']:g} dikey boru, {meal['pipe_rise']:g} m, kutunun üst yüzünde; kutu kama: genişlik {f(meal['width'])}, "
          f"arka yüz ρ {f(meal['rho_out'])}, yüksekliği {f(meal['back_h'])}; taban ρ {f(meal['rho_in'])}'den teğet düzleme (ρ {f(meal['rho_flat'])}) düz, sonra {meal['slope_deg']:g}° rampa (teğet düzlemdeki pencere {f(meal['height'])} yüksek, gövdeye açık), "
@@ -2019,8 +2013,7 @@ def _calciner_cfd(g):
          "kaz boynu + düşey kanal + Y + yatay kollu bu katıyla yeniden koşulmalı", "—"),
         ("Yeniden koşu: domen", "geometry/output/2500/calciner.step; sınır adları ve yüz boyutları geometry/output/2500/calciner_named_selections.py",
          f"{steps[8]:.3f}"),
-        ("Yeniden koşu: çıkışlar", f"gas_outlet_1 / gas_outlet_2: dikey düzlem, x = ±{f(gn['x_leg'])}, y = −{f(gn['y_off'])}, z {f(gn['z_end'])}; "
-         f"yatay kol {gn['arm_run'] / gn['D_leg']:g} çap ({f(gn['arm_run'])}), eğik parçadan {90.0 - gn['arm_angle']:g}° mitre sonrası", f"{math.pi * rl * rl:.3f} m² her biri"),
+        ("Yeniden koşu: çıkışlar", f"gas_outlet_1 / gas_outlet_2: bacağın eğik ucu ({gn['leg_cut_angle']:g}°, kalsinatöre bakar), merkez x = ±{f(gn['x_leg'])}, y = 0, z {f(gn['z_end'])}", f"{gn['outlet_area']:.3f} m² her biri"),
     ]
 
 

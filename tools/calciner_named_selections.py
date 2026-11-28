@@ -115,8 +115,7 @@ def targets(g):
     """Each boundary: (centroid, area, a length its tolerance scales on)."""
     cal, gn, inl = pg.calciner(g), pg.gooseneck(g), pg.calciner_inlets(g)
     ta, meal, fuel = inl["tertiary_air"], inl["meal"], inl["fuel"]
-    r_leg = 0.5 * gn["D_leg"]
-    leg_area = math.pi * r_leg * r_leg
+    leg_area = gn["outlet_area"]               # the legs' oblique ends: pi r^2 / cos(cut)
     (xm, zm), (yf, zf) = meal["end"], fuel["end"]
     return {
         "kiln_gas_inlet": ((0.0, 0.0, 0.0), math.pi * cal["r_throat"] ** 2, cal["D_throat"]),

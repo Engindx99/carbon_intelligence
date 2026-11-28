@@ -15,12 +15,12 @@ Kaynak: Jiangsu Pengfei 5000 t/d hattı (PF5000, kendisi de çift hatlı); efekt
 | Alt koni duvar açısı (yatayla) | 65 ° | literatür |
 | Boğaz çapı | 3.130 m | literatür akışı / literatür hızı |
 | Alt koni yüksekliği | 3.871 m | türetilmiş |
-| Silindir boyu (koni üstünden tavana, halka dahil) | 26.273 m | 30 m + halka açığını kapatan uzatma |
+| Silindir boyu (koni üstünden tavana, halka dahil) | 25.464 m | 30 m + halka açığını kapatan uzatma |
 | Daralma halkası çapı / gövde çapı | 0.85 | modelleme; model; görsel oranı |
 | Daralma halkası duvar açısı (yatayla) | 45 ° | modelleme; model; V profil |
 | Daralma halkası yüksekliği (iki koni) | 1.011 m | model |
-| Daralma halkası ekseni (z) | 19.087 m | silindir aralığının 0.46'ı |
-| Tavan yükselmesi (hacmi korumak için) | 0.144 m | halka hacim açığı / (π R²); tavan z = boğaz üstü + 30 m + bu |
+| Daralma halkası ekseni (z) | 18.715 m | silindir aralığının 0.46'ı |
+| Tavan yükselmesi (hacmi korumak için) | -0.665 m | halka hacim açığı / (π R²); tavan z = boğaz üstü + 30 m + bu |
 | Tersiyer hava kanalı çapı | 2.4393 m | FLS oranıyla türetilmiş |
 | Farin besleme borusu çapı | 0.8485 m | literatür; Fidaros 2007 × √2 |
 | Yakıt borusu çapı | 0.2828 m | literatür; Fidaros 2007 × √2 |
@@ -31,7 +31,7 @@ Kaynak: Jiangsu Pengfei 5000 t/d hattı (PF5000, kendisi de çift hatlı); efekt
 | Dağıtma kutusu: dikey farin borusu boyu (kutu üstünden) | 1.000 m | modelleme |
 | Dağıtma kutusu alt kenarı (kalsinatör tabanından) | 10.491 m | tersiyer hava kanalı üstü + 1 m |
 | **Ekipman hacmi (koni + silindirler + halka)** | 1009.71 m³ | türetilmiş |
-| **Duvar alanı (silindir + koni + halka + tavan halkası)** | 645.61 m² | türetilmiş |
+| **Duvar alanı (silindir + koni + halka + tavan halkası)** | 637.62 m² | türetilmiş |
 <!-- END GENERATED -->
 - Efektif iç çap: gövde × FLS `calciner_eff_over_shell` = 3.08 / 3.29.
 - Alt koni açısı: Holcim StDC 2022 siklon konisi için en az 65° ister; kalsinatör konisine de uygulandı. Koni yüksekliği (R − r_boğaz) · tan 65°, silindir gövde boyunun kalanı.
@@ -67,19 +67,20 @@ Koordinatlar: eksen **z**, fırın gazı giriş yüzü (boğazın altı) **z = 0
 |---|---|---|
 | Boğaz | Ø3.130, z 0 .. 3.130 | 24.085 |
 | Koni | 65°, z 3.130 .. 7.001 | 77.357 |
-| Silindirler (alt + üst, düz tavan) | Ø6.7404, z 7.001 .. 18.581 ve 19.592 .. 33.274 | 901.418 |
-| Daralma halkası (V) | Ø5.7293, z 18.581 .. 19.592 | 30.937 |
-| Gövde (koni + silindirler + halka) |  | **1009.711** |
+| Silindirler (alt + üst) | Ø6.7404, z 7.001 .. 18.209 ve 19.220 .. 32.466 | 872.563 |
+| Daralma halkası (V) | Ø5.7293, z 18.209 .. 19.220 | 30.937 |
+| Çatı konisi | 50°, Ø6.7404 → Ø4.950, z 32.466 .. 33.533 | 28.855 |
+| Gövde (koni + silindirler + halka + çatı konisi) |  | **1009.711** |
 | 1 domen (boğaz + gövde) |  | 1033.797 |
-| 2 + boyun (üç düz parça) ve düşey kanal | Ø4.950; 1) tavan ortasından 45° yukarı-öne, boy 4.950 (kapağı 2.475 geride, gövdenin içinde; içeride kalan 47.546), 2) yatay 2.475, z 36.774, 3) 45° aşağı-öne 4.950, z 33.274 ile biter; 4) düşey kanal 4.207; mitre birleşimleri; kanalın alt ucu y = −9.660, z 29.067, tepe z 39.249 | 1352.941 (+319.144) |
-| 3a + kol +x | Ø3.5, kanalın alt ucundan x–z düzleminde düşeyden 60° dışa, eğik parça 4.589, mitre ile yatay kol 1.750 (eksen z 26.772), çıkış yüzü x = 5.724 → gas_outlet_1 | 1408.261 (+60.990 − ortak 5.669) |
-| 3b + kol −x | kanalla ortak 5.669, kolların ortak hacmi 4.122, üçünün 0.000 (sayısal, 300³ nokta) → gas_outlet_2 | 1459.459 |
-| 5a / 5b + farin dağıtma kutusu ve dikey borusu ±x | Ø0.8485 dikey boru, 1 m, kutunun üst yüzünde; kutu kama: genişlik 1.833, arka yüz ρ 4.431, yüksekliği 0.000; taban ρ 3.243'den teğet düzleme (ρ 3.370) düz, sonra 60° rampa (teğet düzlemdeki pencere 1.837 yüksek, gövdeye açık), z 10.491 .. 12.328; boru ekseni ρ 3.901, üst yüzü (meal_feed) (±3.901, 0, 13.328) | 1461.951 / 1464.443 (+2.4924 her biri: kutu 1.9269, boru 0.5654) |
-| 6 + tersiyer hava | Ø2.4393, teğetsel, ekseni y boyunca, x -2.101, z 8.271; üst kenarı z 9.491, yüzü y -6.370 (−y'den, fırına paralel) | 1482.530 (+18.087) |
-| 7a / 7b + yakıt boruları ±y | Ø0.2828, 30°, eksenleri duvarı z 11.409'da keser; uç yüzleri (0, ±4.236, 11.909) | 1482.593 / 1482.656 (+0.0629 her biri) |
+| 2 + boyun | Ø4.950 düz, boy 2.475, z 33.533 .. 36.007 (çatı konisinin tepesinden) | 1081.419 (+47.622) |
+| 3a + kol +x | Ø3.5, boyun tepesinden (0.525 geriden başlayan eksen) x–z düzleminde düşeyden 45° yukarı-dışa, eksen 12.716, mitre düğümü z 44.628 (kemer tepesi z 48.852), dikey bacak 17.655 (x = 8.620), eğik uç 45° (eksen noktası z 26.972) → gas_outlet_1 | 1367.019 (+292.204 − ortak 6.604) |
+| 3b + kol −x | boyunla ortak 6.604, kolların ortak hacmi 13.176, üçünün 1.924 (sayısal) → gas_outlet_2 | 1641.368 |
+| 5a / 5b + farin dağıtma kutusu ve dikey borusu ±x | Ø0.8485 dikey boru, 1 m, kutunun üst yüzünde; kutu kama: genişlik 1.833, arka yüz ρ 4.431, yüksekliği 0.000; taban ρ 3.243'den teğet düzleme (ρ 3.370) düz, sonra 60° rampa (teğet düzlemdeki pencere 1.837 yüksek, gövdeye açık), z 10.491 .. 12.328; boru ekseni ρ 3.901, üst yüzü (meal_feed) (±3.901, 0, 13.328) | 1643.860 / 1646.352 (+2.4924 her biri: kutu 1.9269, boru 0.5654) |
+| 6 + tersiyer hava | Ø2.4393, teğetsel, ekseni y boyunca, x -2.101, z 8.271; üst kenarı z 9.491, yüzü y -6.370 (−y'den, fırına paralel) | 1664.439 (+18.087) |
+| 7a / 7b + yakıt boruları ±y | Ø0.2828, 30°, eksenleri duvarı z 11.409'da keser; uç yüzleri (0, ±4.236, 11.909) | 1664.502 / 1664.565 (+0.0629 her biri) |
 | **Uyarı: eski CFD sonuçları** | Bu belgedeki CFD sonuçları (η, p_CO2, VDZ) 15 Kas 2026 öncesi, doğrudan Y gooseneck'iyle alındı; kaz boynu + düşey kanal + Y + yatay kollu bu katıyla yeniden koşulmalı | — |
-| Yeniden koşu: domen | geometry/output/2500/calciner.step; sınır adları ve yüz boyutları geometry/output/2500/calciner_named_selections.py | 1482.656 |
-| Yeniden koşu: çıkışlar | gas_outlet_1 / gas_outlet_2: dikey düzlem, x = ±5.724, y = −9.660, z 26.772; yatay kol 0.5 çap (1.750), eğik parçadan 30° mitre sonrası | 9.621 m² her biri |
+| Yeniden koşu: domen | geometry/output/2500/calciner.step; sınır adları ve yüz boyutları geometry/output/2500/calciner_named_selections.py | 1664.565 |
+| Yeniden koşu: çıkışlar | gas_outlet_1 / gas_outlet_2: bacağın eğik ucu (45°, kalsinatöre bakar), merkez x = ±8.620, y = 0, z 26.972 | 13.606 m² her biri |
 <!-- END GENERATED -->
 
 Kollar x–z düzleminde ayna simetriktir; başlangıç diskleri boynun içinde, kendi tarafında boynun kenarına teğettir. Tersiyer hava kanalı −y tarafında, +x'ten (başlık tarafı) gelir. Farin boruları ±x'te, y = 0 düzleminde; yakıt boruları ±y'de, x = 0 düzlemindedir. Hepsinin ekseni gövdeden dışarı doğru yükselir. Boğazın boyu `THROAT_LEN_OVER_D` (modelleme parametresi).

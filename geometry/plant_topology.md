@@ -196,13 +196,13 @@ Değerler (çizimin bütün sayısal Const'ları; çizim kendi Const'larını ke
 | `CALC_CONE_DEG` | 65 | plant_geometry.yaml |
 | `GN_D_SRC` | 3.5 | plant_geometry.yaml |
 | `GN_SLOPE_DEG` | 45 | plant_geometry.yaml |
-| `GN_PIECE_OVER_D` | 1 | plant_geometry.yaml |
-| `GN_LEVEL_OVER_D` | 0.5 | plant_geometry.yaml |
-| `GN_CHANNEL_OVER_D` | 0.85 | plant_geometry.yaml |
-| `GN_ARM_DEG` | 60 | plant_geometry.yaml |
-| `GN_ARM_RUN_OVER_D` | 0.5 | plant_geometry.yaml |
-| `GN_ROOT_FWD` | 0.184956 | plant_geometry.yaml |
-| `GN_OUT_AT_H` | 0.788074238954 | plant_geometry.yaml |
+| `GN_PIECE_OVER_D` | 0.5 | plant_geometry.yaml |
+| `GN_LEVEL_OVER_D` | 0 | plant_geometry.yaml |
+| `GN_CHANNEL_OVER_D` | 0 | plant_geometry.yaml |
+| `GN_ARM_DEG` | 45 | plant_geometry.yaml |
+| `GN_ARM_RUN_OVER_D` | 0 | plant_geometry.yaml |
+| `GN_ROOT_FWD` | 0 | plant_geometry.yaml |
+| `GN_OUT_AT_H` | 0.794740905621 | plant_geometry.yaml |
 | `CALC_TA_Z` | 8.270908 | plant_geometry.yaml |
 | `CALC_FEED_Z` | 11.409087 | plant_geometry.yaml |
 | `TA_D` | 2.4393 | plant_geometry.yaml |
@@ -238,7 +238,7 @@ Değerler (çizimin bütün sayısal Const'ları; çizim kendi Const'larını ke
 | `RISER_RUN` | 2.95988 | plant_geometry.yaml |
 | `RISER_RUN4` | 2.95988 | plant_geometry.yaml |
 | `RISER_Y` | 4.656 | plant_geometry.yaml |
-| `C5_OVER_TA` | 5 | plant_geometry.yaml |
+| `C5_OVER_TA` | 5.2 | plant_geometry.yaml |
 | `GN_TO_C5_GAP` | 1 | plant_geometry.yaml |
 | `C1_TWIN_GAP` | 1 | plant_geometry.yaml |
 | `C1_TWIN_S` | 8.507386 | plant_geometry.yaml |
@@ -304,18 +304,18 @@ Konumlar ve kotlar (z zeminden, x kalsinatör ekseninden, sağ hat):
 | Ne | Konum [m] |
 |---|---|
 | Fırın giriş odası | x = −3.400 .. 3.400, z 6.600 .. 12.550; taban rampası 50.0° |
-| Kalsinatör | z 12.550 .. 45.824; kaz boynu tepesi z 51.799, kol inişi x = ±5.724, C5 giriş kotu z 39.322 |
+| Kalsinatör | z 12.550 .. 45.016; kaz boynu tepesi z 61.402, kol inişi x = ±8.620, C5 giriş kotu z 39.522 |
 | Tersiyer hava kanalı | eksen z 20.821 |
-| İç kolon (C5, C3) | x = ±11.724 |
-| Dış kolon (C4, C2) | x = ±18.527 |
-| R1 | x = ±18.527 |
-| İkiz C1 | x = ±14.273 ve ±22.781 |
-| C5 toz çıkışı / çıkış borusu tepesi | z 27.041 / 46.597 |
-| C4 toz çıkışı / çıkış borusu tepesi | z 41.572 / 60.527 |
-| C3 toz çıkışı / çıkış borusu tepesi | z 55.672 / 74.627 |
-| C2 toz çıkışı / çıkış borusu tepesi | z 69.772 / 88.727 |
-| C1 toz çıkışı / çıkış borusu tepesi | z 91.090 / 105.230 |
-| Kule tepesi (C1 çıkış dirseklerinin tepesi) | z 109.550 |
+| İç kolon (C5, C3) | x = ±8.620 |
+| Dış kolon (C4, C2) | x = ±15.423 |
+| R1 | x = ±15.423 |
+| İkiz C1 | x = ±11.169 ve ±19.677 |
+| C5 toz çıkışı / çıkış borusu tepesi | z 27.241 / 46.797 |
+| C4 toz çıkışı / çıkış borusu tepesi | z 41.772 / 60.727 |
+| C3 toz çıkışı / çıkış borusu tepesi | z 55.872 / 74.827 |
+| C2 toz çıkışı / çıkış borusu tepesi | z 69.972 / 88.927 |
+| C1 toz çıkışı / çıkış borusu tepesi | z 91.290 / 105.430 |
+| Kule tepesi (C1 çıkış dirseklerinin tepesi) | z 109.750 |
 | Fırın | (3.400, 10.000) → (63.373, 8.201) |
 | Soğutucu | x 63.373 .. 93.273, z 1.801 .. 4.801 |
 | Fırın başlığı | x 63.373 .. 69.353, z 4.801 .. 12.001 |

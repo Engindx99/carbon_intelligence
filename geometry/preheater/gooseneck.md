@@ -12,29 +12,27 @@ Kolun çapı yayınlanmıştır: bir 2500 t/d hattının boynu. Tesiste **her ko
 |---|---|---|
 | Kol iç çapı | 3.5 m | yayınlanmış |
 | Ortak boyun çapı (kol × √2) | 4.950 m | türetilmiş |
-| Boyunun eğik parçaları (2 adet): boy | 4.950 m | 1 × boyun çapı; modelleme |
-| Boyunun eğimi (yataya) | 45.0 ° | modelleme (kullanıcı kararı) |
-| Boyunun yatay parçası: boy | 2.475 m | 0.5 × boyun çapı; modelleme |
-| Düşey kanal: boy | 4.207 m | 0.85 × boyun çapı; modelleme (kullanıcı kararı) |
-| Kanalın ekseni, gövde ekseninin önünde (−y) | 9.660 m | türetilmiş |
-| Kemerin tepesi (boru dış kenarı) | 39.249 m | türetilmiş |
-| Kanalın başladığı kot (üçüncü parçanın alt ucu) | 33.274 m | türetilmiş |
-| Kolların ayrıldığı kot (kanalın alt ucu) | 29.067 m | türetilmiş |
-| Kolun boyuna açısı (düşeyden) | 60.0 ° | modelleme (kullanıcı kararı) |
-| Kolun eğik parçası: boy (yatay kolun eksenine kadar) | 4.589 m | C5 giriş ekseninden türetilir |
-| Kolun yataya döndüğü nokta, x | 3.974 m | türetilmiş |
-| Kolun yatay kısmı: boy | 1.750 m | 0.5 × kol çapı; modelleme (kullanıcı çizimi) |
-| Kol çıkış yüzü (dikey düzlem), x | 5.724 m | türetilmiş |
-| Boru kökünün (çatıyı deldiği nokta) gövde ekseninin önüne kayması | 0.185 m | kapak gövdenin içinde kalsın diye türetilir (5 cm pay) |
-| Birinci parçanın gövde içindeki hacmi | 47.546 m³ | türetilmiş |
-| Kanal ile bir kolun ortak hacmi | 5.669 m³ | türetilmiş |
-| İki kolun ortak hacmi | 4.122 m³ | türetilmiş |
-| CFD: kolların yatay kısmının ekseni (C5 giriş ekseni), z | 26.772 m | türetilmiş |
-| CFD: hacim | 425.66 m³ | türetilmiş |
-| CFD: duvar alanı | 397.25 m² | türetilmiş |
-| Tesis: yatay kolun CFD çıkışından C5 namlusuna uzantısı | 2.750 m | türetilmiş |
-| **Tesis: hacim (iki kol)** | 478.58 m³ | türetilmiş |
-| **Tesis: duvar alanı (iki kol)** | 457.73 m² | türetilmiş |
+| Çatı konisi duvar açısı (yataya) | 50 ° | modelleme; model; görsel |
+| Boyun (düz): boy | 2.475 m | 0.5 × boyun çapı; modelleme (görsel) |
+| Boyun tabanı (çatı konisinin tepesi), z | 33.533 m | türetilmiş |
+| Kolların kesiştiği kot (boyun tepesi), z | 36.007 m | türetilmiş |
+| Kolun boyuna açısı (düşeyden) | 45 ° | modelleme; model; görsel |
+| Kolun ekseni boyun tepesinden geriye başlar | 0.525 m | 0.15 × kol çapı; modelleme |
+| Kolun ekseni: başlangıçtan dirsek düğümüne | 12.716 m | C5 ekseninden türetilir |
+| Dirsek düğümü (kemerin ekseni), z | 44.628 m | türetilmiş |
+| Kemerin tepesi (boru dış kenarı), z | 48.852 m | türetilmiş |
+| Bacak ekseni (C5 ekseni), x | 8.620 m | çatı ve C5 yarıçapı + tower_calciner_gap; C4 de dahil |
+| Bacak: düğümden ucun eksen noktasına boy | 17.655 m | türetilmiş |
+| Bacak ucu eğik kesim açısı (yataya) | 45 ° | modelleme; model; görsel (kalsinatöre bakar) |
+| CFD: bacak ucunun eksen noktası (C5 giriş ekseni), z | 26.972 m | türetilmiş |
+| CFD: çıkış yüzü alanı (eğik düzlem) | 13.606 m² | π r² / cos(kesim açısı) |
+| Boyun ile bir kolun ortak hacmi | 6.604 m³ | türetilmiş |
+| İki kolun ortak hacmi | 13.176 m³ | türetilmiş |
+| Boyun ile iki kolun ortak hacmi | 1.924 m³ | türetilmiş |
+| CFD: hacim | 607.57 m³ | türetilmiş |
+| CFD: duvar alanı | 706.38 m² | türetilmiş |
+| **Tesis: hacim (iki kol)** | 607.57 m³ | türetilmiş |
+| **Tesis: duvar alanı (iki kol)** | 706.38 m² | türetilmiş |
 <!-- END GENERATED -->
 
 **Tesis ve CFD** (kullanıcı kararı, 14 Ekim 2026). Tesiste kollar C5 girişlerine kadar iner: iniş, 45°'lik bir parça ve C5 gövdesine yatay bir bacak (çizim, [plant_topology.md](../plant_topology.md)). Twin bu hacmi kullanır. Kalsinatör CFD'si kolları yatay kolların uç yüzünde, C5'in giriş ekseninde keser; "CFD" satırları o domenindir.

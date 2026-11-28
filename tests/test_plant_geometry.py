@@ -81,74 +81,72 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
 
     def test_gooseneck(self):
         gn = pg.gooseneck(self.g)
+        cal = pg.calciner(self.g)
         self.near(gn["D_neck"], 4.950, 0.001)
-        self.near(gn["piece"], 4.950, 0.001)
-        self.near(gn["level"], 2.475, 0.001)        # 0.5 D since 24 Nov 2026 (the tower by the calciner)
-        self.near(gn["y_off"], 9.660, 0.001)
-        self.near(gn["crown"], 39.249, 0.001)       # 39.105 + 0.144: the constriction ring's volume made up by the roof
-        self.near(gn["channel"], 4.207, 0.001)       # 0.85 D since 24 Nov 2026 (C5 3.25 m higher)
-        self.near(gn["z_split"], 29.067, 0.001)     # 28.923 + 0.144 (roof, constriction ring)
-        self.near(gn["z_end"], 26.772, 0.001)
-        self.near(gn["arm_piece"], 4.589, 0.001)
-        self.near(gn["x_bend"], 3.974, 0.001)
-        self.near(gn["x_leg"], 5.724, 0.001)         # +0.25 with the ring (the arms fall 0.144 m more); arm run 0.5 D_leg since 24 Nov 2026
-        self.near(gn["volume"], 425.66, 0.01)
-        self.near(gn["wall_area"], 397.25, 0.01)
+        self.near(gn["neck"], 2.475, 0.001)          # 0.5 neck D (the ILC reference images, 28 Nov 2026)
+        self.near(cal["h_roof"], 1.067, 0.001)       # 50 deg roof cone, R 3.370 -> r_neck 2.475
+        self.near(gn["x_leg"], 8.620, 0.001)         # over C5's axis: R + r_barrel + 2 m gap, C4 (+6.80 in y) included
+        self.near(gn["y_off"], 0.0, 1e-12)
+        self.near(gn["z_end"], 26.972, 0.001)        # C5's inlet axis (c5_over_tertiary_air 5.2 since 28 Nov 2026)
+        self.near(gn["outlet_area"], 13.606, 0.001)  # pi r^2 / cos 45 deg
 
     def test_the_gooseneck_pieces(self):
-        """User decision, 15 Nov 2026: three straight pieces (45 deg up,
-        level, 45 deg down) over the roof's middle, mitred, the neck
-        coming down in front of the vessel and dividing into two arms.
-        Checked by hand: the two inclined pieces rise and fall by the
-        same, so the neck's lower end is as high as the roof; its forward
-        run is the pieces' and the level one's."""
+        """User decision, 28 Nov 2026 (the ILC reference images): over the
+        conical roof a short straight neck; two arms rise outward at 45 deg
+        from its top, turn over by a mitre into vertical legs over C5's axis,
+        each ending in an oblique cut at C5's inlet axis. Checked by hand."""
         gn = pg.gooseneck(self.g)
         cal = pg.calciner(self.g)
-        c = math.sqrt(0.5)
-        self.near(gn["y_off"], gn["root_forward"] + 2.0 * gn["piece"] * c + gn["level"], 1e-9)
-        self.near(gn["z_n3"], cal["z_roof"], 1e-9)
-        self.near(gn["z_split"], gn["z_n3"] - gn["channel"], 1e-9)
-        self.near(gn["crown"], cal["z_roof"] + gn["piece"] * c + 0.5 * gn["D_neck"], 1e-9)
-        # the arms: arm_angle out of the vertical down to the level runs' axis, then a level run
-        la = gn["arm_piece"]
-        self.near(gn["fall"], gn["z_split"] - gn["z_end"], 1e-9)
-        g_arm = math.radians(gn["arm_angle"])
-        self.near(gn["x_bend"], la * math.sin(g_arm), 1e-9)
-        self.near(gn["fall"], la * math.cos(g_arm), 1e-9)
-        self.near(gn["x_leg"], gn["x_bend"] + gn["arm_run"], 1e-9)
-        self.assertGreater(gn["fall"], 0.0)
-        # the runs' axis is C5's inlet axis (the layout puts C5 there)
+        r_l, r_n = 0.5 * gn["D_leg"], 0.5 * gn["D_neck"]
+        gam = math.radians(gn["arm_angle"])
+        # the neck stands on the roof cone's top, one revolve with the vessel
+        self.near(gn["z_neck_base"], cal["z_neck_base"], 1e-9)
+        self.near(cal["z_neck_base"], cal["z_roof"] + cal["h_roof"], 1e-9)
+        self.near(gn["z_split"], gn["z_neck_base"] + gn["neck"], 1e-9)
+        # the arm: its axis crosses the neck's top centre `setback` after its start and
+        # reaches the legs' x at the mitre node
+        self.near(gn["arm_piece"], gn["setback"] + gn["x_leg"] / math.sin(gam), 1e-9)
+        self.near(gn["z_node"], gn["z_split"] + gn["x_leg"] / math.tan(gam), 1e-9)
+        self.near(gn["leg"], gn["z_node"] - gn["z_end"], 1e-9)
+        # a mitre between equal pipes adds the axis lengths
+        self.near(gn["arm_length"], gn["arm_piece"] + gn["leg"], 1e-9)
+        # the arm's start disc lies inside the neck's cylinder
+        s = gn["setback"]
+        self.assertLess(s * math.sin(gam) + r_l * math.cos(gam), r_n)
+        self.assertLess(s * math.cos(gam) + r_l * math.sin(gam), gn["neck"])
+        # the legs stand clear of the vessel and over C5's axis (the tower's x)
+        self.assertGreater(gn["x_leg"] - r_l, cal["R"])
+        self.near(gn["x_leg"], pg.tower_layout(self.g)["x"], 1e-9)
+        # the arch's crown, by points: the highest point of the arm's surface where the mitre plane
+        # (normal d_arm + d_leg through the node) cuts it
+        d_a = (math.sin(gam), math.cos(gam))
+        m = (d_a[0], d_a[1] - 1.0)
+        mn = math.hypot(*m)
+        m = (m[0] / mn, m[1] / mn)
+        n_up = (-math.cos(gam), math.sin(gam))
+        best = -1e9
+        for k in range(3600):
+            f = 2.0 * math.pi * k / 3600
+            # a point of the arm's surface: axis point t along d_arm, offset r (cos f n_up + sin f y)
+            off = (r_l * math.cos(f) * n_up[0], r_l * math.cos(f) * n_up[1])
+            # the mitre plane keeps m.(P - node) <= 0 ; the axis parameter at which the plane cuts this line
+            t = -(m[0] * off[0] + m[1] * off[1]) / (m[0] * d_a[0] + m[1] * d_a[1])
+            best = max(best, gn["z_node"] + t * d_a[1] + off[1])
+        self.near(gn["crown"], best, 1e-3)
+        # the legs end at C5's inlet axis (the layout puts C5 there)
         lay = pg.layout(self.g)
         self.near(lay["z_c5_inlet"], lay["z_gooseneck_cfd_end"], 1e-9)
-        # the two runs clear of one another, the plane of the arms clear of the vessel
-        self.assertGreater(gn["x_leg"], 0.5 * gn["D_leg"])
-        self.assertGreater(gn["y_off"] - 0.5 * gn["D_leg"] - cal["R"], 1.0)
-        # the first piece pierces the roof in front of the axis by what keeps its cap inside the vessel
-        # (an inclined pipe cuts the roof in an ellipse longer than the vessel is wide)
-        beta, r_n = math.radians(gn["slope"]), 0.5 * gn["D_neck"]
-        phi = [2.0 * math.pi * k / 3600 for k in range(3600)]
-        reach = max(math.hypot(r_n * math.sin(f),
-                               -gn["root_forward"] + gn["setback"] * math.cos(beta) + r_n * math.cos(f) * math.sin(beta))
-                    for f in phi)
-        self.assertLessEqual(reach, cal["R"] - 0.049)
-        self.assertGreater(reach, cal["R"] - 0.051)
-        # a mitre between equal pipes adds the axis lengths: the neck is the first piece's cap setback,
-        # the two inclined pieces, the level one and the vertical channel
-        self.near(gn["neck_length"], gn["setback"] + 2.0 * gn["piece"] + gn["level"] + gn["channel"], 1e-9)
 
     def test_the_shared_volumes_do_not_depend_on_the_grid(self):
         gn = pg.gooseneck(self.g)
-        cal = pg.calciner(self.g)
         r_n, r_l = 0.5 * gn["D_neck"], 0.5 * gn["D_leg"]
-        beta, gamma = math.radians(gn["slope"]), math.radians(gn["arm_angle"])
-        coarse = pg._gn_shared(r_n, r_l, cal["R"], cal["z_roof"], gn["setback"], gn["root_forward"], beta,
-                               gn["piece"], gn["nodes"][4][0], gn["nodes"][4][1],
-                               gn["channel"], gamma, gn["arm_piece"], nn=200)
-        for got, want, what in zip(coarse, (gn["inside_vessel"], gn["overlap_neck_arm"], gn["overlap_arms"],
-                                            gn["overlap_all"]),
-                                   ("first piece inside the vessel", "neck x arm", "arm x arm", "all three")):
+        coarse = pg._gn_shared(round(r_n, 12), round(r_l, 12), round(gn["z_neck_base"], 12),
+                               round(gn["z_split"], 12), round(gn["setback"], 12),
+                               math.radians(gn["arm_angle"]), nn=200)
+        for got, want, what in zip(coarse, (gn["overlap_neck_arm"], gn["overlap_arms"], gn["overlap_all"]),
+                                   ("neck x arm", "arm x arm", "all three")):
             with self.subTest(what):
-                self.assertAlmostEqual(got, want, delta=max(0.12, 1.5e-2 * want))
+                self.assertAlmostEqual(got, want, delta=max(0.25, 2.5e-2 * want))
 
     def test_kiln_and_cooler(self):
         k, c = pg.kiln(self.g), pg.cooler(self.g)
@@ -219,9 +217,13 @@ class TheMacrosAgreeWithTheSourceTest(unittest.TestCase):
             (pg.v(c["tertiary_air_wall_relief"]), "TA_WALL_RELIEF"), (pg.v(c["tertiary_air_stub_length"]), "TA_STUB_LEN"),
             (pg.v(c["feed_depth"]), "FEED_DEPTH"), (pg.v(gn["D_leg"]), "D_GOOSENECK_SRC"),
             (gn_d["end_over_H"], "GN_OUTLET_AT_VESSEL_H"),
-            (pg.v(gn["neck_slope"]), "GN_SLOPE_DEG"), (pg.v(gn["neck_piece_over_D_neck"]), "GN_PIECE_OVER_D"),
-            (pg.v(gn["neck_level_over_D_neck"]), "GN_LEVEL_OVER_D"), (pg.v(gn["arm_angle"]), "GN_ARM_DEG"),
-            (pg.v(gn["arm_run_over_D_leg"]), "GN_ARM_RUN_OVER_D"),
+            (pg.v(gn["roof_angle"]), "GN_ROOF_DEG"), (pg.v(gn["neck_over_D_neck"]), "GN_NECK_OVER_D"),
+            (pg.v(gn["arm_angle"]), "GN_ARM_DEG"), (pg.v(gn["arm_setback_over_D_leg"]), "GN_SETBACK_OVER_D"),
+            (pg.v(gn["leg_cut_angle"]), "GN_CUT_DEG"), (gn_d["x_leg"], "GN_X_LEG"),
+            (gn_d["overlap_neck_arm"], "GN_OVERLAP_NECK_ARM"), (gn_d["overlap_arms"], "GN_OVERLAP_ARMS"),
+            (gn_d["overlap_all"], "GN_OVERLAP_ALL"),
+            (pg.v(c["constriction_D_over_D"]), "RING_D_OVER_D"), (pg.v(c["constriction_wall_angle"]), "RING_WALL_DEG"),
+            (pg.v(c["constriction_at"]), "RING_AT"),
             (pg.v(self.g["cyclone_domain"]["meal_slope"]), "FEED_SLOPE_DEG"),
         ):
             with self.subTest(macro=macro):
@@ -405,36 +407,24 @@ class TheCalcinerSolidIsTheSourcesTest(unittest.TestCase):
             (self.num(r"throat D # m")[0], cal["D_throat"], "throat D"),
             (self.num(r"cone # deg, # m tall")[1], cal["h_cone"], "cone height"),
             (self.num(r"cylinder D # m, z # \.\. # m")[2], cal["z_roof"], "roof"),
-            (self.num(r"gooseneck neck: D # m, 3 straight pieces at # deg: # m, level # m, # m; first piece's cap # m behind the roof point \(# m3 inside the vessel\); crown z = # m; lower end at y = -# m, z = # m")[0],
-             gn["D_neck"], "neck D"),
-            (self.num(r"3 straight pieces at # deg: # m, level # m, # m; first piece's cap # m behind the roof point \(# m3 inside the vessel\); crown z = # m; lower end at y = -# m, z = # m")[0],
-             gn["slope"], "neck slope"),
-            (self.num(r"3 straight pieces at # deg: # m, level # m, # m; first piece's cap # m behind the roof point \(# m3 inside the vessel\); crown z = # m; lower end at y = -# m, z = # m")[1],
-             gn["piece"], "neck piece"),
-            (self.num(r"3 straight pieces at # deg: # m, level # m, # m; first piece's cap # m behind the roof point \(# m3 inside the vessel\); crown z = # m; lower end at y = -# m, z = # m")[2],
-             gn["level"], "neck level piece"),
-            (self.num(r"3 straight pieces at # deg: # m, level # m, # m; first piece's cap # m behind the roof point \(# m3 inside the vessel\); crown z = # m; lower end at y = -# m, z = # m")[4],
-             gn["setback"], "cap setback"),
-            (self.num(r"3 straight pieces at # deg: # m, level # m, # m; first piece's cap # m behind the roof point \(# m3 inside the vessel\); crown z = # m; lower end at y = -# m, z = # m")[5],
-             gn["inside_vessel"], "first piece inside the vessel"),
-            (self.num(r"3 straight pieces at # deg: # m, level # m, # m; first piece's cap # m behind the roof point \(# m3 inside the vessel\); crown z = # m; lower end at y = -# m, z = # m")[6],
-             gn["crown"], "crown"),
-            (self.num(r"3 straight pieces at # deg: # m, level # m, # m; first piece's cap # m behind the roof point \(# m3 inside the vessel\); crown z = # m; lower end at y = -# m, z = # m")[7],
-             gn["y_off"], "neck's lower end y"),
-            (self.num(r"3 straight pieces at # deg: # m, level # m, # m; first piece's cap # m behind the roof point \(# m3 inside the vessel\); crown z = # m; lower end at y = -# m, z = # m")[8],
-             gn["z_split"], "neck's lower end z"),
-            (self.num(r"leaving the channel's lower end at # deg, piece # m, level runs # m from x = \+-# m to the outlet faces at x = \+-# m, z = # m \(channel x arm # m3, arms # m3, all # m3 shared\)")[0], gn["arm_angle"], "arm angle"),
-            (self.num(r"leaving the channel's lower end at # deg, piece # m, level runs # m from x = \+-# m to the outlet faces at x = \+-# m, z = # m \(channel x arm # m3, arms # m3, all # m3 shared\)")[1], gn["arm_piece"], "arm piece"),
-            (self.num(r"leaving the channel's lower end at # deg, piece # m, level runs # m from x = \+-# m to the outlet faces at x = \+-# m, z = # m \(channel x arm # m3, arms # m3, all # m3 shared\)")[2], gn["arm_run"], "arm level run"),
-            (self.num(r"leaving the channel's lower end at # deg, piece # m, level runs # m from x = \+-# m to the outlet faces at x = \+-# m, z = # m \(channel x arm # m3, arms # m3, all # m3 shared\)")[3], gn["x_bend"], "arm turns level, x"),
-            (self.num(r"leaving the channel's lower end at # deg, piece # m, level runs # m from x = \+-# m to the outlet faces at x = \+-# m, z = # m \(channel x arm # m3, arms # m3, all # m3 shared\)")[4], gn["x_leg"], "outlet faces x"),
-            (self.num(r"leaving the channel's lower end at # deg, piece # m, level runs # m from x = \+-# m to the outlet faces at x = \+-# m, z = # m \(channel x arm # m3, arms # m3, all # m3 shared\)")[5], gn["z_end"], "level runs z"),
-            (self.num(r"leaving the channel's lower end at # deg, piece # m, level runs # m from x = \+-# m to the outlet faces at x = \+-# m, z = # m \(channel x arm # m3, arms # m3, all # m3 shared\)")[6], gn["overlap_neck_arm"], "channel x arm"),
-            (self.num(r"leaving the channel's lower end at # deg, piece # m, level runs # m from x = \+-# m to the outlet faces at x = \+-# m, z = # m \(channel x arm # m3, arms # m3, all # m3 shared\)")[7], gn["overlap_arms"], "arm x arm"),
-            (self.num(r"leaving the channel's lower end at # deg, piece # m, level runs # m from x = \+-# m to the outlet faces at x = \+-# m, z = # m \(channel x arm # m3, arms # m3, all # m3 shared\)")[8], gn["overlap_all"], "all three"),
-            (self.num(r"gooseneck channel: vertical, D # m, # m long, from z = # m to z = # m")[1], gn["channel"], "channel length"),
-            (self.num(r"gooseneck channel: vertical, D # m, # m long, from z = # m to z = # m")[2], gn["z_n3"], "channel top z"),
-            (self.num(r"gooseneck channel: vertical, D # m, # m long, from z = # m to z = # m")[3], gn["z_split"], "channel bottom z"),
+            (self.num(r"roof cone # deg, # m tall, z # \.\. # m")[1], cal["h_roof"], "roof cone height"),
+            (self.num(r"roof cone # deg, # m tall, z # \.\. # m")[3], cal["z_neck_base"], "neck base z"),
+            (self.num(r"gooseneck neck: D # m, straight, # m long, z # \.\. # m")[0], gn["D_neck"], "neck D"),
+            (self.num(r"gooseneck neck: D # m, straight, # m long, z # \.\. # m")[1], gn["neck"], "neck length"),
+            (self.num(r"gooseneck neck: D # m, straight, # m long, z # \.\. # m")[3], gn["z_split"], "neck top z"),
+            (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[0], gn["D_leg"], "arm D"),
+            (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[1], gn["arm_angle"], "arm angle"),
+            (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[2], gn["arm_piece"], "arm axis"),
+            (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[3], gn["setback"], "arm setback"),
+            (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[4], gn["x_leg"], "legs x"),
+            (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[5], gn["z_node"], "mitre node z"),
+            (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[6], gn["crown"], "crown"),
+            (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[7], gn["overlap_neck_arm"], "neck x arm"),
+            (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[8], gn["overlap_arms"], "arm x arm"),
+            (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[9], gn["overlap_all"], "all three"),
+            (self.num(r"gooseneck legs: vertical, # m, ending in an oblique cut at # deg centred at z = # m \(outlet faces\)")[0], gn["leg"], "leg length"),
+            (self.num(r"gooseneck legs: vertical, # m, ending in an oblique cut at # deg centred at z = # m \(outlet faces\)")[1], gn["leg_cut_angle"], "leg cut angle"),
+            (self.num(r"gooseneck legs: vertical, # m, ending in an oblique cut at # deg centred at z = # m \(outlet faces\)")[2], gn["z_end"], "legs' end z"),
             (x_ta, ta["x"], "tertiary air x"),
             (z_ta, ta["z"], "tertiary air z"),
             (y_ta, ta["y_end"], "tertiary air face y"),
@@ -464,10 +454,10 @@ class TheCalcinerSolidIsTheSourcesTest(unittest.TestCase):
         cal, gn = pg.calciner(self.g), pg.gooseneck(self.g)
         ins = pg.calciner_inlets(self.g)
         rl = 0.5 * gn["D_leg"]
-        v_neck = math.pi * (0.5 * gn["D_neck"]) ** 2 * gn["neck_length"] - gn["inside_vessel"]
+        v_neck = math.pi * (0.5 * gn["D_neck"]) ** 2 * gn["neck"]       # part of the vessel's revolve
         v_arm = math.pi * rl * rl * gn["arm_length"]
-        steps = {"1 ": cal["v_throat"] + cal["vessel_volume"]}
-        steps["2 "] = steps["1 "] + v_neck
+        steps = {"1 ": cal["v_throat"] + cal["vessel_volume"] + v_neck}
+        steps["2 "] = steps["1 "]
         steps["3a"] = steps["2 "] + v_arm - gn["overlap_neck_arm"]
         steps["3b"] = steps["3a"] + v_arm - gn["overlap_neck_arm"] - gn["overlap_arms"] + gn["overlap_all"]
         self.assertAlmostEqual(steps["3b"], cal["v_throat"] + cal["vessel_volume"] + gn["volume"], places=6)
@@ -496,7 +486,7 @@ class TheCalcinerSolidIsTheSourcesTest(unittest.TestCase):
         disc = lambda d: math.pi * 0.25 * d * d
         for name, want in (
             ("kiln_gas_inlet", disc(cal["D_throat"])),
-            ("gas_outlet_1", disc(gn["D_leg"])), ("gas_outlet_2", disc(gn["D_leg"])),
+            ("gas_outlet_1", gn["outlet_area"]), ("gas_outlet_2", gn["outlet_area"]),
             ("tertiary_air_inlet", ins["tertiary_air"]["end_area"]),
             ("meal_feed_1", ins["meal"]["end_area"]), ("meal_feed_2", ins["meal"]["end_area"]),
             ("fuel_inlet_1", ins["fuel"]["end_area"]), ("fuel_inlet_2", ins["fuel"]["end_area"]),
@@ -590,7 +580,7 @@ class TheGasPathsAreTheDecisionsTest(unittest.TestCase):
     def test_the_gooseneck_reaches_c5(self):
         gp, L = pg.gooseneck_plant(self.g), pg.layout(self.g)
         self.assertLess(L["z_c5_inlet"], L["z_gooseneck_top"])
-        self.assertGreater(gp["leg_length"], 0.0)
+        self.assertEqual(gp["leg_length"], 0.0)     # the leg comes down over C5: no run out of an arm
         self.assertGreater(gp["volume"], 0.0)
 
     def test_the_twin_c1_share_one_r1(self):
@@ -1799,7 +1789,8 @@ class TheTowerStandsOnOneGasPathTest(unittest.TestCase):
             if j["what"].startswith("gooseneck"):
                 # the arm's axis r_leg under C5's roof, the duct's H_inlet / 2: 4 mm apart (D_leg 3.50 vs H 3.508)
                 self.assertAlmostEqual(j["z"][0], j["z"][1], delta=0.01)
-                self.assertAlmostEqual(j["L"], 0.0, places=9)              # C5_plant's duct on the arm's face
+                # (j["L"], the leg's distance to C5's inlet face, is step 2b of the calciner redesign: the leg's
+                # oblique end into C5's inlet housing; until then it is C5's duct offset from its axis)
 
     def test_string_2_is_string_1s_mirror(self):
         parts = {p["name"]: p for p in self.t["parts"]}

@@ -168,8 +168,7 @@ def calciner(g):
     """The vessel (cone + cylinder; the throat below it is the kiln
     inlet's side): its radii, heights, elevations (z from the throat's
     foot, as calciner.bas), volume and wall area. The wall is the
-    cylinder, the cone frustum and the roof ring outside the
-    gooseneck's neck."""
+    cylinder, the cone frustum, the ring and the roof cone."""
 
     c = g["calciner"]
     D, H = v(c["D"]), v(c["H"])
@@ -186,7 +185,10 @@ def calciner(g):
     r_c = R * v(c["constriction_D_over_D"])
     a_ring = (R - r_c) * math.tan(math.radians(v(c["constriction_wall_angle"])))
     v_deficit = 2.0 * math.pi * a_ring / 3.0 * (2.0 * R * R - R * r_c - r_c * r_c)
-    roof_extra = v_deficit / (math.pi * R * R)
+    # the roof is a truncated cone narrowing to the neck's bore (the ILC reference images)
+    h_roof = (R - r_neck) * math.tan(math.radians(v(g["gooseneck"]["roof_angle"])))
+    v_roof = math.pi * h_roof / 3.0 * (R * R + R * r_neck + r_neck * r_neck)
+    roof_extra = (v_deficit - v_roof) / (math.pi * R * R)
     h_cyl = H - h_cone + roof_extra                  # cone top to roof, the ring included
     z_cone_top = z_throat_top + h_cone
     z_ring = z_cone_top + v(c["constriction_at"]) * h_cyl   # the ring's narrowest, z
@@ -197,9 +199,12 @@ def calciner(g):
     a_cyl = 2.0 * math.pi * R * (h_cyl - 2.0 * a_ring)
     a_cone = math.pi * (R + r) * math.hypot(h_cone, R - r)
     a_ring_wall = 2.0 * math.pi * (R + r_c) * math.hypot(a_ring, R - r_c)
-    a_roof = math.pi * (R * R - r_neck * r_neck)
+    a_roof = math.pi * (R + r_neck) * math.hypot(h_roof, R - r_neck)
 
     return {
+        "h_roof": h_roof,
+        "v_roof": v_roof,
+        "z_neck_base": z_throat_top + H + roof_extra + h_roof,
         "r_constriction": r_c,
         "h_ring": a_ring,                            # each of the ring's two cones
         "z_ring": z_ring,
@@ -219,7 +224,7 @@ def calciner(g):
         "z_cone_top": z_cone_top,
         "z_roof": z_throat_top + H + roof_extra,
         "v_throat": math.pi * r * r * z_throat_top,
-        "vessel_volume": v_cone + v_cyl + v_ring,
+        "vessel_volume": v_cone + v_cyl + v_ring + v_roof,
         "wall_cylinder": a_cyl,
         "wall_cone": a_cone,
         "wall_roof_ring": a_roof,
@@ -419,189 +424,120 @@ def _cyl(x, y, z, p0, d, length, r):
     return (ax >= 0.0) & (ax <= length) & (perp2 <= r * r)
 
 
-def _root_forward(r_n, R, beta, setback, margin=0.05):
-    """How far in front of the vessel's axis the neck's first piece pierces
-    the roof so that its cap (a disc `setback` back along its axis from
-    the piercing point, perpendicular to it) lies wholly inside the
-    vessel's cylinder, `margin` to spare: an inclined pipe cuts the
-    roof plane in an ellipse longer than the vessel is wide, and its
-    cap would otherwise stick out of the wall at the roof's edge."""
-    phi = np.linspace(0.0, 2.0 * math.pi, 3601)
-    cb, sb = math.cos(beta), math.sin(beta)
-
-    def reach(f0):
-        y = -f0 + setback * cb + r_n * np.cos(phi) * sb
-        x = r_n * np.sin(phi)
-        return float(np.max(np.hypot(x, y)))
-
-    # the reach falls as the point moves forward, then rises again when the cap's front
-    # leaves the wall: scan for the first f0 that fits, then refine within that step
-    step = 1.0e-3
-    f0 = 0.0
-    while reach(f0) > R - margin:
-        f0 += step
-        if f0 > R:
-            raise ValueError("the neck's cap does not fit inside the vessel at any root position")
-    lo, hi = max(0.0, f0 - step), f0
-    for _ in range(40):
-        mid = 0.5 * (lo + hi)
-        if reach(mid) <= R - margin:
-            hi = mid
-        else:
-            lo = mid
-    return hi
-
-
 @lru_cache(maxsize=None)
-def _gn_shared(r_n, r_l, R, z_roof, setback, f0, beta, L1, f4, z4, l_ch, gamma, la, nn=OVERLAP_N):
-    """What the gooseneck's pieces share, midpoint grids (calciner.bas is
-    given these numbers, not the grids): the volume of the neck's first
-    piece inside the vessel (its cap `setback` behind the roof point,
-    which lies `f0` in front of the axis, along the piece's axis; the
-    vessel the cylinder of radius R under z_roof), then where the neck's
-    vertical channel (from `l_ch` above its lower end at forward f4, z4,
-    down to it) and the two arms (from there, la long, gamma from the
-    vertical, +-x) share space: channel x one arm, one arm x the other,
-    all three. Model axes: forward is -y."""
-    cb, sb = math.cos(beta), math.sin(beta)
-    d1 = (0.0, -cb, sb)
-    c0 = (0.0, -f0 + setback * cb, z_roof - setback * sb)
-    # a box whose top face is the roof plane, so no cell straddles it
-    hxy, hz = 2.0 * R / nn, 8.0 / nn
-    mid = np.arange(nn) + 0.5
-    x = (-R + 0.00131 + mid * hxy)[:, None, None]
-    y = (-R + 0.00093 + mid * hxy)[None, :, None]
-    z = (z_roof - 8.0 + mid * hz)[None, None, :]
-    first = _cyl(x, y, z, c0, d1, setback + L1, r_n)
-    inside = x * x + y * y <= R * R
-    v_in = float(np.count_nonzero(first & inside)) * hxy * hxy * hz
-
-    d3 = (0.0, 0.0, -1.0)                           # the channel runs down
-    n3 = (0.0, -f4, z4)                             # its lower end, where the arms start
-    p3 = (n3[0], n3[1], n3[2] + l_ch)
-    sg_, cg_ = math.sin(gamma), math.cos(gamma)
-    half = 3.2
+def _gn_shared(r_n, r_l, z_n0, z_n, s, gamma, nn=OVERLAP_N):
+    """What the neck and the two arms share, midpoint grids (calciner.bas is
+    given these numbers, not the grids): the part of an arm inside the neck
+    (the vertical cylinder of radius r_n from z_n0 to z_n), the arms' common
+    part (arm x arm), and all three. Each arm is a cylinder of radius r_l
+    starting `s` behind the neck's top centre (0, z_n) along its axis, which
+    leaves it up and outward at `gamma` from the vertical (+-x); only the
+    first part of it, where it can still meet the other pieces, is gridded.
+    The regions' bounding surfaces are oblique, so a Richardson
+    extrapolation of two grids is no better than the finest one: a plain
+    midpoint grid, its error about 0.5 % of each volume (tested)."""
+    sg, cg = math.sin(gamma), math.cos(gamma)
+    length = 8.0
+    p_p = (-s * sg, 0.0, z_n - s * cg)
+    p_m = (s * sg, 0.0, z_n - s * cg)
+    d_p, d_m = (sg, 0.0, cg), (-sg, 0.0, cg)
+    hx, hy, hz = 5.0, 1.0 * r_l + 0.2, 4.0
 
     def grid_overlaps(n):
-        h = 2.0 * half / n
-        mid = (np.arange(n) + 0.5) * h - half
-        y = (n3[1] + 0.00227 + mid)[None, :, None]
-        z = (n3[2] + 0.00173 + mid)[None, None, :]
+        nx, ny, nz = n, max(8, int(n * hy / hx)), max(8, int(n * hz / hx))
+        dx, dy, dz = 2.0 * hx / nx, 2.0 * hy / ny, 2.0 * hz / nz
+        y = ((np.arange(ny) + 0.5) * dy - hy + 0.00227)[None, :, None]
+        z = (z_n - 3.0 + (np.arange(nz) + 0.5) * dz + 0.00173)[None, None, :]
         count = [0.0, 0.0, 0.0]
-        for i0 in range(0, n, 25):                  # x planes at a time, to keep the arrays small
-            x = (n3[0] + 0.00311 + mid[i0:i0 + 25])[:, None, None]
-            neck = _cyl(x, y, z, p3, d3, l_ch, r_n)
-            a_p = _cyl(x, y, z, n3, (sg_, 0.0, -cg_), la, r_l)
-            a_m = _cyl(x, y, z, n3, (-sg_, 0.0, -cg_), la, r_l)
+        for i0 in range(0, nx, 25):
+            x = ((np.arange(i0, min(i0 + 25, nx)) + 0.5) * dx - hx + 0.00311)[:, None, None]
+            neck = (x * x + y * y <= r_n * r_n) & (z >= z_n0) & (z <= z_n)
+            a_p = _cyl(x, y, z, p_p, d_p, length, r_l)
+            a_m = _cyl(x, y, z, p_m, d_m, length, r_l)
             count[0] += float(np.count_nonzero(neck & a_p))
             count[1] += float(np.count_nonzero(a_p & a_m))
             count[2] += float(np.count_nonzero(neck & a_p & a_m))
-        return [c * h ** 3 for c in count]
+        return [c * dx * dy * dz for c in count]
 
-    # the regions are bounded by planes through the grid's middle; the
-    # midpoint rule's error there falls as 1 / n, so two grids are
-    # extrapolated (Richardson)
-    fine, coarse = grid_overlaps(nn), grid_overlaps(nn // 2)
-    o_na, o_aa, o_all = (2.0 * f - c for f, c in zip(fine, coarse))
-    return (v_in, o_na, o_aa, o_all)
+    return tuple(grid_overlaps(nn))
 
 
 def gooseneck(g):
-    """The gooseneck as calciner.bas builds it (user decision, 15 Nov
-    2026): the neck is three straight pieces -- one rising from the
-    roof's middle at `neck_slope`, one level, one dropping at
-    `neck_slope` -- each joined to the next by a mitre, bending forward
-    (-y) so it comes down in front of the vessel; then a vertical channel
-    of the neck's diameter (`channel_over_D_neck`, a mitre below the third
-    piece); from its lower end two arms leave in the plane across it (+-x, `arm_angle` from the
-    vertical) down in one straight piece, turn by a mitre to a level run
-    (`arm_run_over_D_leg`) whose axis is C5's inlet axis, and end at their outlet faces (vertical planes,
-    normal +-x; user's sketch, 15 Nov 2026). A mitre joint between equal pipes adds the pipes'
-    axis lengths exactly; the shared parts (the first piece inside the
-    vessel, and where the neck and the arms leave one another) are grids.
-    Wall area by the axis lengths. z from the throat's foot; forward is
-    -y."""
+    """The outlet as the ILC reference images show it (user, 28 Nov 2026;
+    calciner.bas builds it): over the vessel's conical roof a short
+    straight neck (the bore of both legs' area), from whose top two arms
+    rise outward at `arm_angle` from the vertical (the plane of the Y is
+    x-z), turn over by a mitre into two vertical legs that come down
+    over C5's axis (`tower_x5`) to their oblique ends (`leg_cut_angle`,
+    facing the calciner), centred at C5's inlet axis z_end. A mitre joint
+    between equal pipes adds the pipes' axis lengths exactly; the shared
+    parts (arm inside the neck, arm x arm) are grids. Wall area by the
+    axis lengths. z from the throat's foot."""
 
     gn = g["gooseneck"]
     cal = calciner(g)
     r_l = 0.5 * v(gn["D_leg"])
     r_n = gooseneck_neck_radius(g)
     D_n = 2.0 * r_n
-    beta = math.radians(v(gn["neck_slope"]))
-    L1 = v(gn["neck_piece_over_D_neck"]) * D_n       # the two inclined pieces
-    L2 = v(gn["neck_level_over_D_neck"]) * D_n
-    l_ch = v(gn["channel_over_D_neck"]) * D_n        # the vertical channel below the neck
     gamma = math.radians(v(gn["arm_angle"]))
-    run = v(gn["arm_run_over_D_leg"]) * 2.0 * r_l     # each arm's level run to its outlet face
-    z_roof = cal["z_roof"]
-    # the arms' level runs end at C5's inlet axis: C5 stands over the tertiary air duct by
-    # its clearance, its inlet r_leg under its roof (the same rule layout() places C5 by)
+    theta = math.radians(v(gn["leg_cut_angle"]))
+    l_n = v(gn["neck_over_D_neck"]) * D_n
+    s = v(gn["arm_setback_over_D_leg"]) * 2.0 * r_l
+    sg, cg = math.sin(gamma), math.cos(gamma)
+
+    z_n0 = cal["z_neck_base"]                        # the neck's foot, on the roof cone's top
+    z_n = z_n0 + l_n                                 # its top, where the arms' axes cross
+    x_leg = tower_x5(g)                              # the legs' axes
+    t_arm = s + x_leg / sg                           # an arm's axis, start to the mitre node
+    z_j = z_n + x_leg / math.tan(gamma)              # the mitre node
+    # the legs end at C5's inlet axis: C5 stands over the tertiary air duct by its clearance,
+    # its inlet r_leg under its roof (the same rule layout() places C5 by)
     ta, c5h = calciner_inlets(g)["tertiary_air"], cyclone(g, "C5")["height"]
     z_end = ta["z"] + 0.5 * ta["D"] + v(g["layout"]["c5_over_tertiary_air"]) + c5h - r_l
+    l_leg = z_j - z_end                              # a leg's axis, mitre node to its end
+    if l_leg <= r_l * math.tan(theta) + r_l:
+        raise ValueError(f"the gooseneck's legs ({l_leg:.2f} m) are too short to end at z {z_end:.2f} m")
 
-    cb, sb = math.cos(beta), math.sin(beta)
-    # nodes in (forward f = -y, z): N0 on the roof at the axis
-    setback = r_n                                   # the first piece's cap, behind N0 along its axis
-    f0 = _root_forward(r_n, cal["R"], beta, setback)  # N0 in front of the vessel's axis: the cap stays inside it
-    n0 = (f0, z_roof)
-    n1 = (n0[0] + L1 * cb, n0[1] + L1 * sb)
-    n2 = (n1[0] + L2, n1[1])
-    n3 = (n2[0] + L1 * cb, n2[1] - L1 * sb)         # the third piece ends, the channel starts
-    n4 = (n3[0], n3[1] - l_ch)                      # the channel ends, the arms start
-    cap = (n0[0] - setback * cb, n0[1] - setback * sb)
+    # the arch's top: the arm's upper edge where the mitre plane (normal d_arm + d_leg) cuts it
+    d_a, d_b = (sg, cg), (0.0, -1.0)
+    m = (d_a[0] + d_b[0], d_a[1] + d_b[1])
+    mn = math.hypot(*m)
+    m = (m[0] / mn, m[1] / mn)
+    n_up = (-cg, sg)
+    dt = -r_l * (m[0] * n_up[0] + m[1] * n_up[1]) / (m[0] * d_a[0] + m[1] * d_a[1])
+    crown = z_j + dt * cg + r_l * sg
 
-    # the arms, in the plane across the channel's lower end: forward f = n4[0]
-    sg, cg = math.sin(gamma), math.cos(gamma)
-    fall = n4[1] - z_end                             # the arms' fall, channel end to the level run's axis
-    if fall <= 0.0:
-        raise ValueError(f"the gooseneck's level runs at z {z_end} m are not below the channel's end at {n4[1]} m")
-    la = fall / cg                                   # the inclined piece, to the mitre
-    x_bend = fall * math.tan(gamma)                  # where it turns level
-    x_leg = x_bend + run                             # the outlet faces, x
-
-    R = cal["R"]
-    v_in, o_na, o_aa, o_all = _gn_shared(
-        round(r_n, 12), round(r_l, 12), round(R, 12), round(z_roof, 12), round(setback, 12), round(f0, 12), beta,
-        round(L1, 12), round(n4[0], 12), round(n4[1], 12), round(l_ch, 12), gamma, round(la, 12))
-
-    a_n = math.pi * r_n * r_n
-    a_l = math.pi * r_l * r_l
-    neck_len = setback + 2.0 * L1 + L2 + l_ch
-    arm_len = la + run
-    volume = (a_n * neck_len - v_in) + 2.0 * a_l * arm_len - 2.0 * o_na - o_aa + o_all
+    o_na, o_aa, o_all = _gn_shared(
+        round(r_n, 12), round(r_l, 12), round(z_n0, 12), round(z_n, 12), round(s, 12), gamma)
+    a_n, a_l = math.pi * r_n * r_n, math.pi * r_l * r_l
+    arm_len = t_arm + l_leg
+    volume = a_n * l_n + 2.0 * a_l * arm_len - 2.0 * o_na - o_aa + o_all
 
     return {
         "D_leg": 2.0 * r_l,
         "D_neck": D_n,
-        "slope": math.degrees(beta),
-        "piece": L1,
-        "level": L2,
-        "setback": setback,
-        "nodes": (n0, n1, n2, n3, n4),              # (forward, z)
-        "channel": l_ch,
-        "root_forward": f0,
-        "cap": cap,
-        "y_off": n3[0],                             # the channel's lower end, forward of the vessel's axis
-        "z_n3": n3[1],                              # where the third piece ends and the channel starts
-        "z_split": n4[1],                           # where the arms leave the channel
-        "crown": n1[1] + r_n,
+        "neck": l_n,
+        "setback": s,
         "arm_angle": math.degrees(gamma),
-        "arm_piece": la,
-        "arm_run": run,
-        "x_bend": x_bend,
+        "arm_piece": t_arm,
+        "leg": l_leg,
+        "leg_cut_angle": math.degrees(theta),
+        "outlet_area": a_l / math.cos(theta),
         "x_leg": x_leg,
+        "z_neck_base": z_n0,
+        "z_split": z_n,                             # the neck's top
+        "z_node": z_j,                              # the mitre node
+        "crown": crown,
         "z_end": z_end,
         "end_over_H": (z_end - cal["z_throat_top"]) / cal["H"],
-        "fall": fall,
-        "y_front": n3[0] + r_n,                     # the channel's far side, forward (the foremost part)
-        "neck_length": neck_len,
+        "z_leg_foot": z_end - r_l * math.tan(theta),
+        "y_off": 0.0,                               # the Y stands over the vessel's axis
         "arm_length": arm_len,
-        "inside_vessel": v_in,
         "overlap_neck_arm": o_na,
         "overlap_arms": o_aa,
         "overlap_all": o_all,
         "volume": volume,
-        "wall_area": 2.0 * math.pi * r_n * (2.0 * L1 + L2 + l_ch) + 2.0 * 2.0 * math.pi * r_l * arm_len,
+        "wall_area": 2.0 * math.pi * r_n * l_n + 2.0 * 2.0 * math.pi * r_l * arm_len,
     }
 
 
@@ -2223,19 +2159,16 @@ def tower_layout(g):
     c5, c4 = cyclone(g, "C5"), cyclone(g, "C4")
     duct5 = cyclone_duct_inlet(g, "C5")
     yd = 0.5 * (duct5["y_inner"] + duct5["y_outer"])
-    y_arm = -gn["y_off"]
-    y5 = y_arm + yd
+    # user 28 Nov 2026 (the ILC reference images): the gooseneck's leg comes down vertically over
+    # C5's axis, so C5 stands in the Y's plane (y = 0) at x = the leg's, and no duct runs out
+    # of an arm; C4 one column offset behind it (+y)
+    y_arm = 0.0
+    y5 = 0.0
     y4 = y5 + lay["column_offset"]
     gap = v(g["layout"]["tower_calciner_gap"])
     R = cal["R"]
-    x5 = 0.0
-    for r_c, y in ((0.5 * c5["D_barrel"], y5), (0.5 * c4["D_barrel"], y4)):
-        d = R + r_c + gap
-        if d > abs(y):
-            x5 = max(x5, math.sqrt(d * d - y * y))
-    L_in = x5 - gn["x_leg"]
-    if L_in < 0.5:
-        raise ValueError(f"tower_layout: C5's duct from the arm's face would be {L_in:.2f} m")
+    x5 = tower_x5(g)
+    L_in = 0.0
     if 2.0 * x5 - c5["D_barrel"] < gap:
         raise ValueError("tower_layout: the two strings' C5 stand closer than the gap")
     # user 28 Nov 2026: C3 and C2, each with its riser, turned about its own axis so a dust outlet is not
@@ -3584,6 +3517,28 @@ def c1_twin(g):
 # ======================================================================
 # Layout (plant_topology_2d.bas Derive): one string, x > 0 outboard
 # ======================================================================
+def column_offset(g):
+    """The two columns' offset: as far apart as the widest riser asks."""
+    c = {s: cyclone(g, f"C{s}") for s in range(2, 6)}
+    rs = {s: riser_inlet(g, f"C{s}", c[s + 1]["D_vortex"]) for s in (4, 3, 2)}
+    return max(r["offset"] for r in rs.values())
+
+
+def tower_x5(g):
+    """Where C5's axis stands, x (string 1; user, 28 Nov 2026: the gooseneck's
+    leg comes down over it, as the ILC reference images show): the furthest in
+    of C5 and C4 (one column offset behind it, +y) `tower_calciner_gap` clear of
+    the calciner, bore to bore."""
+    cal, c5, c4 = calciner(g), cyclone(g, "C5"), cyclone(g, "C4")
+    gap = v(g["layout"]["tower_calciner_gap"])
+    x = 0.0
+    for r_c, y in ((0.5 * c5["D_barrel"], 0.0), (0.5 * c4["D_barrel"], column_offset(g))):
+        d = cal["R"] + r_c + gap
+        if d > abs(y):
+            x = max(x, math.sqrt(d * d - y * y))
+    return x
+
+
 def layout(g):
     """Where everything stands, z above ground, x from the calciner
     axis on one string's side: the kiln inlet chamber, the calciner on
@@ -3610,13 +3565,12 @@ def layout(g):
     z_ta = z0 + ta["z"]
 
     r_leg = 0.5 * gn["D_leg"]
-    x_inner = gn["x_leg"] + r_leg + v(L["gooseneck_to_c5_gap"]) + 0.5 * c[5]["D_barrel"]
+    x_inner = gn["x_leg"]                         # C5 under the leg (user 28 Nov 2026, the ILC images)
     # R4..R2 (user decision, 17 Nov 2026): each the outlet pipe of the
     # cyclone below, straight up under the inlet of the one above and
     # turning in at its top; the two columns as far apart as the widest
     # riser asks, every riser then set at that spacing
-    rs = {s: riser_inlet(g, f"C{s}", c[s + 1]["D_vortex"]) for s in (4, 3, 2)}
-    offset = max(r["offset"] for r in rs.values())
+    offset = column_offset(g)
     rs = {s: riser_inlet(g, f"C{s}", c[s + 1]["D_vortex"], offset) for s in (4, 3, 2)}
     x_outer = x_inner + offset
     col = {5: x_inner, 4: x_outer, 3: x_inner, 2: x_outer}
@@ -3779,21 +3733,15 @@ def r1_path(g):
 
 
 def gooseneck_plant(g):
-    """The gooseneck as the plant has it (user decisions, 14 Oct and
-    15 Nov 2026): the neck, channel and arms as the CFD's (each arm an
-    inclined piece and a level run), the level run going on from the CFD's
-    outlet face to the C5's barrel at the same height (C5's inlet axis is
-    the arms' axis). The arms stand in front of the vessel (y = -y_off):
-    the C5s stand in their plane (no source places them in y), so no
-    sideways run is added. Volume and wall area, both legs."""
-    gn, L, c5 = gooseneck(g), layout(g), cyclone(g, "C5")
-    D = gn["D_leg"]
-    run = (L["x_inner"] - 0.5 * c5["D_barrel"]) - gn["x_leg"]
-    leg = _pipe(D, run)
+    """The gooseneck as the plant has it (user decisions, 14 Oct 2026 and
+    28 Nov 2026): the neck, arms and legs as the CFD's; each leg comes down
+    over its C5's axis and ends in its oblique cut at C5's inlet axis, so no
+    run is added to the CFD's. Volume and wall area, both legs."""
+    gn = gooseneck(g)
     return {
-        "leg_length": leg["length"],
-        "volume": gn["volume"] + 2.0 * leg["volume"],
-        "wall_area": gn["wall_area"] + 2.0 * leg["wall_area"],
+        "leg_length": 0.0,
+        "volume": gn["volume"],
+        "wall_area": gn["wall_area"],
     }
 
 
