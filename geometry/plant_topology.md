@@ -230,11 +230,12 @@ Değerler (çizimin bütün sayısal Const'ları; çizim kendi Const'larını ke
 | `STAGE_GAP` | 4 | plant_geometry.yaml |
 | `ZIG_DX` | 6.802848 | plant_geometry.yaml |
 | `DUST_OVER_ROOF` | 0.5 | plant_geometry.yaml |
+| `RISER_STUB_OVER_D` | 1 | plant_geometry.yaml |
 | `RISER_SLOPE_DEG` | 45 | plant_geometry.yaml |
 | `RISER_TAPER_DEG` | 15 | plant_geometry.yaml |
-| `R4_RISE_V` | 7.035957 | plant_geometry.yaml |
-| `R3_RISE_V` | 7.035957 | plant_geometry.yaml |
-| `R2_RISE_V` | 7.035957 | plant_geometry.yaml |
+| `R4_RISE_V` | 8.775 | plant_geometry.yaml |
+| `R3_RISE_V` | 8.505 | plant_geometry.yaml |
+| `R2_RISE_V` | 8.505 | plant_geometry.yaml |
 | `RISER_RUN` | 2.95988 | plant_geometry.yaml |
 | `RISER_RUN4` | 2.95988 | plant_geometry.yaml |
 | `RISER_Y` | 4.656 | plant_geometry.yaml |
@@ -311,11 +312,11 @@ Konumlar ve kotlar (z zeminden, x kalsinatör ekseninden, sağ hat):
 | R1 | x = ±18.278 |
 | İkiz C1 | x = ±14.024 ve ±22.531 |
 | C5 toz çıkışı / çıkış borusu tepesi | z 27.041 / 46.597 |
-| C4 toz çıkışı / çıkış borusu tepesi | z 41.572 / 60.527 |
-| C3 toz çıkışı / çıkış borusu tepesi | z 55.672 / 74.627 |
-| C2 toz çıkışı / çıkış borusu tepesi | z 69.772 / 88.727 |
-| C1 toz çıkışı / çıkış borusu tepesi | z 92.727 / 106.867 |
-| Kule tepesi (C1 çıkış dirseklerinin tepesi) | z 111.187 |
+| C4 toz çıkışı / çıkış borusu tepesi | z 43.311 / 62.266 |
+| C3 toz çıkışı / çıkış borusu tepesi | z 58.880 / 77.835 |
+| C2 toz çıkışı / çıkış borusu tepesi | z 74.449 / 93.404 |
+| C1 toz çıkışı / çıkış borusu tepesi | z 97.404 / 111.544 |
+| Kule tepesi (C1 çıkış dirseklerinin tepesi) | z 115.864 |
 | Fırın | (3.400, 10.000) → (63.373, 8.201) |
 | Soğutucu | x 63.373 .. 93.273, z 1.801 .. 4.801 |
 | Fırın başlığı | x 63.373 .. 69.353, z 4.801 .. 12.001 |

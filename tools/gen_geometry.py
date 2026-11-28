@@ -173,6 +173,8 @@ def cyclone_bas(g):
         out += cyclone_case(g, name)
         off = pg.cfd_riser_inlet(g, name)["offset"] if pg.cyclone(g, name)["inlet_riser"] else 0.0
         out.append(der(f"{name}_RISER_IN_OFFSET", off, "riser inlet axis from the barrel axis (the columns' offset)"))
+    out.append(der("RISER_OWN_STUB_OVER_D", pg.cyclone(g, "C4")["outlet_rise_over_Dx"] + pg.v(g["cyclone_domain"]["riser_cfd_stub_over_D"]),
+                   "plant variants: the riser inlet down to the roof below = the outlet pipe's rise + the 1 D stub, x D"))
     out.append(der("C5_PLANT_L_INLET", pg.c5_plant_inlet_L(g), "C5_plant (c5_plant): the level duct run to the gooseneck arm's face"))
     return out
 
@@ -308,6 +310,7 @@ def drawing_bas(g):
         src("STAGE_GAP", lay["stage_gap"]),
         der("ZIG_DX", L["column_offset"], "outer column outboard of the inner: the widest riser's offset"),
         src("DUST_OVER_ROOF", lay["dust_over_roof"], "C4..C2's dust outlet over the roof below"),
+        src("RISER_STUB_OVER_D", g["cyclone_domain"]["riser_cfd_stub_over_D"], "the riser inlet's stub under the seam, x its D: the domains meet face to face"),
         src("RISER_SLOPE_DEG", d["riser_duct_slope_deg"], "R2..R4's inclined duct climbs at this slope into the level duct"),
         src("RISER_TAPER_DEG", d["riser_taper_deg"], "the inclined duct's sides narrow from D to W at this angle at most"),
         der("R4_RISE_V", L["riser_vertical"][4], "R4 vertical, C5's roof to its turn"),

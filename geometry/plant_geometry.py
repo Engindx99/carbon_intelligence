@@ -2255,7 +2255,7 @@ def tower_placement(g):
     solid, turned half round) so its level inlet duct is on the gooseneck
     arm's axis. String 2 is string 1's mirror in x = 0, built from the
     mirrored solids (a file and its mirror swap). C2 = C3 = C4 (one
-    solid, C4.SLDPRT).
+    solid, C4.SLDPRT; C4's own slot C4_r4.SLDPRT, its riser R4 the C5's outlet pipe's bore).
 
     Returns {"parts": [{name, file, R, o}], "joints": [...], ...}; the
     joints are what meets and how (face to face, an overlap of two CFD
@@ -2264,6 +2264,7 @@ def tower_placement(g):
     tl = tower_layout(g)
     c = {n: cyclone(g, f"C{n}") for n in (2, 3, 4, 5)}
     ri = {n: cfd_riser_inlet(g, f"C{n}") for n in (4, 5)}
+    ri4 = cfd_riser_inlet_r4(g)                     # R4 is the C5's outlet pipe's bore, C4_r4.SLDPRT
     tw = c1_twin(g)
     z0 = lay["z_calciner_throat"]
     y_arm = tl["y_arm"]
@@ -2304,13 +2305,19 @@ def tower_placement(g):
     below = 5
     for n in (4, 3, 2):
         d = (axis[below][0] - axis[n][0], axis[below][1] - axis[n][1])     # the riser: towards the cyclone below
-        r = ri[4]
+        r = ri4 if n == 4 else ri[4]
         R = rz(math.atan2(d[1], d[0]) - math.atan2(r["y"], r["x"]))
-        parts.append({"name": f"C{n}_{k}", "file": "C4.SLDPRT", "R": R, "o": axis[n] + (lay["z_dust"][n],)})
+        # user 28 Nov 2026: each riser is one cylindrical duct, owned by the cyclone it feeds: the C4 / C3
+        # slots (C4_r4, C4_s3) and C5_plant have no outlet pipe above their roofs, the riser inlet of the
+        # next slot runs down to that roof (the old pipe and the 1 D stub in one: RISER_OWN_STUB_OVER_D x D);
+        # C2's slot (C4_s2) keeps its outlet pipe (R1, over it, is the twin's)
+        parts.append({"name": f"C{n}_{k}", "file": {4: "C4_r4.SLDPRT", 3: "C4_s3.SLDPRT", 2: "C4_s2.SLDPRT"}[n], "R": R,
+                      "o": axis[n] + (lay["z_dust"][n],)})
         rp = apply(R, (r["x"], r["y"], 0.0))
-        top_below = lay["z_dust"][below] + c[below]["height"] + c[below]["outlet_rise"]
-        foot = lay["z_dust"][n] + c[n]["height"] - r["drop"] - r["stub"]
-        joints.append({"what": f"C{below}_{k} outlet pipe -> C{n}_{k} riser", "kind": "overlap",
+        top_below = lay["z_dust"][below] + c[below]["height"]
+        stub_own = c[below]["outlet_rise"] + r["stub"]
+        foot = lay["z_dust"][n] + c[n]["height"] - r["drop"] - stub_own
+        joints.append({"what": f"C{below}_{k} roof -> C{n}_{k} riser", "kind": "overlap",
                        "L": top_below - foot, "riser_at": (axis[n][0] + rp[0], axis[n][1] + rp[1]),
                        "axis_below": axis[below], "D": (c[below]["D_vortex"], r["D"])})
         below = n
@@ -2405,14 +2412,14 @@ def meal_routes(g):
 
     entry = {}                 # the last into_riser's box (kept on the pipe for the assembly)
 
-    def into_riser(name, p0, drop, below, want_x=None):
+    def into_riser(name, p0, drop, below, want_x=None, D=None):
         """p0 the dust outlet; below: the cyclone whose outlet pipe takes
         the meal; want_x: the x side (+-1) of the riser the pipe comes down on (None: the side the dust outlet is on).
         The meal ends in a dispersion box on that pipe's wall (dispersion_box():
         a cube, its mid height entry_up over the roof below) through a vertical
         run down onto the box's top face centre."""
         A, rp = cols[below], 0.5 * c[below]["D_vortex"]
-        D = mp[int(name[1])]["D"]
+        D = mp[int(name[1])]["D"] if D is None else D
         # user 28 Nov 2026: the meal pipe passes the riser's side face (across the elbow's duct direction),
         # neither the elbow's side nor its back: away = that side's unit vector on the x side asked for
         part_el = next(q for q in tp["parts"] if q["name"] == f"C{below - 1}_1")
@@ -2481,7 +2488,13 @@ def meal_routes(g):
                 pts_t.append((far_xy[0], far_xy[1], z_b))
             pts_t.append((pipe[0], pipe[1], z_c))
         h = math.hypot(pipe[0] - p1[0], pipe[1] - p1[1])
-        p2 = (pipe[0], pipe[1], p1[2] - h * ts)
+        # the last vertical run onto the box at least box_vertical_min: the slanted run is meal_slope or
+        # shallower (down to min_slope) so that the bend stands that high over the box
+        ts_run = ts if h < 1e-9 else min(ts, (p1[2] - box["z_top"] - v(mr["box_vertical_min"])) / h)
+        if ts_run < math.tan(math.radians(v(mr["min_slope"]))) - 1e-9:
+            raise ValueError(f"meal_routes {name}: no room for a {v(mr['box_vertical_min']):g} m vertical run onto "
+                             f"the box under a run at min_slope")
+        p2 = (pipe[0], pipe[1], p1[2] - h * ts_run)
         p3 = (pipe[0], pipe[1], box["z_top"] - 0.1)          # 0.1 m into the box
         if not pts_t and p3[2] >= p2[2]:
             raise ValueError(f"meal_routes {name}: no room to drop onto the dispersion box ({p2[2]:.2f} <= {p3[2]:.2f})")
@@ -2490,13 +2503,26 @@ def meal_routes(g):
         return [p0, p1] + (pts_t if pts_t else [p2]) + [p3]
 
     pipes = []
-    # C1: the twin's two C1 (its frame turned as tower_placement turned it)
+    # C1: the twin's two C1 (its frame turned as tower_placement turned it); user 28 Nov 2026: their pipes
+    # join in a Y over the box, one trunk (the two flows' bore) down onto the one box on R2's side face
     d_c1 = 0.5 * tw["spacing"]
-    for sx in (-1.0, 1.0):
-        q = tuple(twin["o"][k] + sx * d_c1 * twin["R"][0][k] for k in range(3))
-        side = math.copysign(1.0, q[0] - cols[3][0])
-        pipes.append({"name": "C1_out" if side > 0 else "C1_in", "stage": 1, "to": "R2 (C3 outlet pipe)",
-                      "pts": into_riser("C1", q, v(mr["drop"]), 3, side), "entry": dict(entry)})
+    outs = [tuple(twin["o"][k] + sx * d_c1 * twin["R"][0][k] for k in range(3)) for sx in (-1.0, 1.0)]
+    mid = tuple(0.5 * (outs[0][k] + outs[1][k]) for k in range(3))
+    D1, Dt = mp[1]["D"], mp[1]["D"] * math.sqrt(2.0)
+    t_pts = into_riser("C1", mid, v(mr["drop"]), 3, math.copysign(1.0, mid[0] - cols[3][0]), D=Dt)
+    t_entry = dict(entry)
+    J_xy = t_pts[2][:2]
+    drop1 = v(mr["drop"])
+    p1s = [(o[0], o[1], o[2] - drop1) for o in outs]
+    z_J = min(p1[2] - math.hypot(J_xy[0] - p1[0], J_xy[1] - p1[1]) * ts for p1 in p1s)
+    J = (J_xy[0], J_xy[1], z_J)
+    if z_J <= t_pts[-1][2] + 0.2:
+        raise ValueError("meal_routes C1: no room for the Y's trunk over the box")
+    for o, p1 in zip(outs, p1s):
+        pipes.append({"name": "C1_out" if o[0] > mid[0] else "C1_in", "stage": 1, "to": "the Y over R2's box",
+                      "pts": [o, p1, J]})
+    pipes.append({"name": "C1", "stage": 1, "D": Dt, "to": "R2 (C3 outlet pipe), one entry",
+                  "pts": [J] + t_pts[3:], "entry": t_entry})
     # C2 -> R3 over C4, C3 -> R4 over C5: away from the bend (towards the cyclone above it)
     for n, below, bend_to in ((2, 4, 3), (3, 5, 4)):
         p0 = cols[n] + (lay["z_dust"][n],)
@@ -2530,7 +2556,9 @@ def meal_routes(g):
     box = dispersion_box(g, cal["r_throat"], mp[5]["D"], z_mid - 0.5 * box["height"])
     P = (box["rho_pipe"] * u[0], box["rho_pipe"] * u[1])
     p2 = (P[0], P[1], box["z_top"] + v(mr["c5_box_drop"]))
-    p3 = (P[0], P[1], box["z_top"] - 0.1)
+    # (0.3 m into the box, not 0.1: the last run has to be as long as its bend's mitre, 2 r tan(turn / 2),
+    # for the pipe to be one body with no seam, meal_pipes.bas)
+    p3 = (P[0], P[1], box["z_top"] - v(mr["c5_into_box"]))
     if p2[2] >= p1[2]:
         raise ValueError("meal_routes C5: no room to drop onto the throat's dispersion box")
     pipes.append({"name": "C5", "stage": 5, "to": "calciner throat dispersion box", "pts": [p0, p1, p2, p3],
@@ -2538,7 +2566,7 @@ def meal_routes(g):
 
     lo = v(mr["min_slope"])
     for q in pipes:
-        q["D"] = mp[q["stage"]]["D"]
+        q["D"] = q.get("D", mp[q["stage"]]["D"])
         q["string"] = 1
         sl = []
         for a_, b_ in zip(q["pts"], q["pts"][1:]):
@@ -3356,6 +3384,16 @@ def riser_elbow(run, D, W, H, slope_deg, taper_deg, n=4000):
     }
 
 
+def cfd_riser_inlet_r4(g):
+    """C4 as the plant's R4 stands it (C4_r4.SLDPRT, cyclone.bas c4_r4; user
+    28 Nov 2026: a riser's bore is one size all through): the C4 CFD
+    domain's riser inlet with D the C5's outlet pipe's (the cyclone below
+    it), cfd_riser_inlet's offset, stub of riser_cfd_stub_over_D of it."""
+    r = dict(riser_inlet(g, "C4", cyclone(g, "C5")["D_vortex"], layout(g)["column_offset"]))
+    r["stub"] = v(g["cyclone_domain"]["riser_cfd_stub_over_D"]) * r["D"]
+    return r
+
+
 def cfd_riser_inlet(g, name):
     """The riser inlet of the C4 CFD domain (C2-C4 are C4; C5 is it x
     its scale): R2 / R3 as the plant has them -- C4's own D_x, the
@@ -3570,7 +3608,14 @@ def layout(g):
     for s in (4, 3, 2):
         below = s + 1
         roof_below = z_dust[below] + c[below]["height"]
-        step = max(c[s]["height"] + gap, c[below]["outlet_rise"] + rs[s]["drop"])
+        # user 28 Nov 2026: a riser is one cylindrical duct: C(s)'s CFD riser inlet (its gas inlet face,
+        # `stub` under the seam's foot) meets the outlet face of the pipe of the cyclone below, face to
+        # face (no overlap of the two domains' riser); dust_over_roof is then only the least gap
+        stub = v(g["cyclone_domain"]["riser_cfd_stub_over_D"]) * rs[s]["D"]
+        step = c[below]["outlet_rise"] + rs[s]["drop"] + stub
+        if step < c[s]["height"] + gap - 1e-9:
+            raise ValueError(f"layout: C{s}'s dust outlet would stand {step - c[s]['height']:.2f} m over the roof "
+                             f"below, under dust_over_roof")
         z_dust[s] = roof_below + step - c[s]["height"]
         riser_vertical[s] = step - rs[s]["drop"]
 

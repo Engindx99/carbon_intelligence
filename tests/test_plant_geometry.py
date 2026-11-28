@@ -1780,7 +1780,10 @@ class TheTowerStandsOnOneGasPathTest(unittest.TestCase):
             if j["kind"] == "overlap":
                 for a, b in zip(j["riser_at"], j["axis_below"]):
                     self.assertAlmostEqual(a, b, places=6, msg=j["what"])
-                self.assertGreater(j["L"], 0.0, j["what"])            # the two domains share a piece of riser
+                # user 28 Nov 2026: a riser is one cylindrical duct: the upper domain's gas inlet face is the lower
+                # pipe's outlet face, the two domains meet face to face (no shared piece of riser), of one bore
+                self.assertAlmostEqual(j["L"], 0.0, places=9, msg=j["what"])
+                self.assertAlmostEqual(j["D"][0], j["D"][1], places=9, msg=j["what"])
 
     def test_r1_sits_on_c2s_outlet_face(self):
         log = REPO_ROOT / "geometry" / "output" / "2500" / "c1_twin_build.log"
@@ -1872,7 +1875,12 @@ class TheMealPipesFallInTheTowerTest(unittest.TestCase):
     def test_six_pipes_a_string_mirrored(self):
         one = [q for q in self.r if q["string"] == 1]
         two = [q for q in self.r if q["string"] == 2]
-        self.assertEqual(sorted(q["name"] for q in one), ["C1_in", "C1_out", "C2", "C3", "C4", "C5"])
+        # C1's two pipes join in a Y (user 28 Nov 2026): the two branches and one trunk
+        self.assertEqual(sorted(q["name"] for q in one), ["C1", "C1_in", "C1_out", "C2", "C3", "C4", "C5"])
+        br = {q["name"]: q for q in one if q["name"] in ("C1_in", "C1_out", "C1")}
+        self.assertEqual(br["C1_in"]["pts"][-1], br["C1_out"]["pts"][-1])             # the branches end at one point
+        self.assertEqual(br["C1_in"]["pts"][-1], br["C1"]["pts"][0])                  # where the trunk starts
+        self.assertAlmostEqual(br["C1"]["D"], br["C1_in"]["D"] * math.sqrt(2.0), places=9)   # the two flows, one bore
         for a, b in zip(one, two):
             for p, m in zip(a["pts"], b["pts"]):
                 self.assertEqual(m, (-p[0], p[1], p[2]))
@@ -1881,6 +1889,8 @@ class TheMealPipesFallInTheTowerTest(unittest.TestCase):
         lay = pg.layout(self.g)
         for q in self.r:
             if q["string"] == 1:
+                if q["name"] == "C1":                       # the Y's trunk starts at the junction, not an outlet
+                    continue
                 self.assertAlmostEqual(q["pts"][0][2], lay["z_dust"][q["stage"]], places=9, msg=q["name"])
                 if q["stage"] > 1:
                     self.assertEqual(q["pts"][0][:2], self.tl["cols"][q["stage"]])
@@ -1888,7 +1898,7 @@ class TheMealPipesFallInTheTowerTest(unittest.TestCase):
     def test_riser_pipes_drop_onto_a_dispersion_box_over_the_roof_below(self):
         lay = pg.layout(self.g)
         mr = self.g["meal_route"]
-        into = {"C1_in": 3, "C1_out": 3, "C2": 4, "C3": 5}
+        into = {"C1": 3, "C2": 4, "C3": 5}
         for q in self.r:
             if q["string"] == 1 and q["name"] in into:
                 b = into[q["name"]]
@@ -1913,7 +1923,7 @@ class TheMealPipesFallInTheTowerTest(unittest.TestCase):
         one = {q["name"]: q for q in self.r if q["string"] == 1}
         for k in ("width", "pipe_rise", "D"):
             self.assertAlmostEqual(one["C2"]["entry"]["box"][k], one["C3"]["entry"]["box"][k], places=9, msg=k)
-        self.assertEqual(len(pg.meal_dispersion_boxes(self.g)), 10)            # C1 x2, C2, C3, C5 a string, two strings
+        self.assertEqual(len(pg.meal_dispersion_boxes(self.g)), 8)             # C1 (one, the Y), C2, C3, C5 a string, two strings
 
     def test_c4_and_c5_end_in_their_targets(self):
         lay, sec = pg.layout(self.g), pg.chamber_section(self.g)
@@ -1930,7 +1940,7 @@ class TheMealPipesFallInTheTowerTest(unittest.TestCase):
         z0 = lay["z_calciner_throat"]
         self.assertAlmostEqual(box["z_centre"], z0 + 0.5 * cal["z_throat_top"] - pg.v(self.g["meal_route"]["c5_box_below_mid"]), places=9)
         self.assertAlmostEqual(math.hypot(*q["pts"][-1][:2]), box["rho_pipe"], places=9)
-        self.assertAlmostEqual(q["pts"][-1][2], box["z_top"] - 0.1, places=9)
+        self.assertAlmostEqual(q["pts"][-1][2], box["z_top"] - pg.v(self.g["meal_route"]["c5_into_box"]), places=9)
         self.assertGreater(box["z_bottom"], z0)
         self.assertLess(box["z_top"], z0 + cal["z_throat_top"])                    # the box stays in the straight throat
 

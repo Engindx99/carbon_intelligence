@@ -130,6 +130,7 @@ Const C5_L_INLET_CASE              As Double  = 2.063492     ' C4 x 1.031746 [de
 Const C5_RISER_IN_ON               As Boolean = True         ' as C4
 Const C5_BOI_RADIUS                As Double  = 1.03         ' [model, preheater/cyclone_C5.md]
 Const C5_RISER_IN_OFFSET           As Double  = 7.018812     ' riser inlet axis from the barrel axis (the columns' offset) [derived]
+Const RISER_OWN_STUB_OVER_D        As Double  = 2.7          ' plant variants: the riser inlet down to the roof below = the outlet pipe's rise + the 1 D stub, x D [derived]
 Const C5_PLANT_L_INLET             As Double  = 2.820416     ' C5_plant (c5_plant): the level duct run to the gooseneck arm's face [derived]
 ' END GENERATED
 
@@ -554,6 +555,10 @@ Dim zFeedStart As Double, lFeed As Double   ' chute start on the riser axis, its
 Dim xFeedEnd As Double, zFeedEnd As Double  ' centre of the chute's end face, the meal_feed
 Dim zRiserBendTop As Double                 ' highest point of the riser bend
 Dim outName As String                       ' file name the solid is written under
+Dim riserSlot As String                     ' plant variants' file suffix (c4_s3, c4_s2)
+Dim outletOff As Boolean                    ' plant variants: no outlet pipe above the roof (the riser above is the next cyclone's whole)
+Dim riserOwn As Boolean                     ' plant variants: the riser inlet runs down to the roof of the cyclone below (RISER_OWN_STUB_OVER_D)
+Dim riserDOverride As Double                ' c4_r4: the riser inlet's D when it is not the cyclone's own D_x (0: its own)
 Dim plantInlet As Boolean                   ' c5_plant: C5 as the plant has it (no riser, the duct to the gooseneck arm)
 Dim rRi As Double, xRi As Double, runRi As Double   ' riser inlet: radius, axis x (y = yMid), axis to duct face
 Dim zRiTop As Double, zRiBot As Double      ' riser inlet: the seam's foot (inclined floor at its axis), its gas inlet face
@@ -651,6 +656,47 @@ Sub c5()
     CYCLONE_NAME = ""
 End Sub
 
+' C4 as the plant's R4 stands it (user, 28 Nov 2026: a riser's bore is one
+' size all through): its riser inlet the C5's outlet pipe's D_x (C5_D_VORTEX,
+' 3.25 m) instead of its own, written as C4_r4.*; the C4 slot of the plant
+' assembly. C2 and C3 (C4.*, R2 / R3 on the 3.15 m pipes) are unchanged.
+Sub c4_r4()
+    CYCLONE_NAME = "C4"
+    riserDOverride = C5_D_VORTEX
+    outletOff = True: riserOwn = True
+    main
+    outletOff = False: riserOwn = False
+    riserDOverride = 0#
+    CYCLONE_NAME = ""
+End Sub
+
+' C4 as the plant's C3 and C2 slots stand it (user, 28 Nov 2026: each riser
+' is ONE cylindrical duct, owned by the cyclone it feeds): the riser inlet
+' runs down to the roof of the cyclone below (RISER_OWN_STUB_OVER_D x D, the
+' pipe above that roof and the stub of the C4.* domain in one), the C3 slot
+' (C4_s3.*) without an outlet pipe above its roof (R2, over it, is the C2
+' slot's), the C2 slot (C4_s2.*) with its outlet pipe, R1's feed. C4.* (the
+' CFD domain, outlet pipe and a 1 D stub) is unchanged.
+Sub c4_s3()
+    CYCLONE_NAME = "C4"
+    riserSlot = "_s3"
+    outletOff = True: riserOwn = True
+    main
+    outletOff = False: riserOwn = False
+    riserSlot = ""
+    CYCLONE_NAME = ""
+End Sub
+
+Sub c4_s2()
+    CYCLONE_NAME = "C4"
+    riserSlot = "_s2"
+    riserOwn = True
+    main
+    riserOwn = False
+    riserSlot = ""
+    CYCLONE_NAME = ""
+End Sub
+
 ' C5 as the plant has it, for the plant assembly (plant_assembly.bas; user,
 ' 23 Nov 2026: the gooseneck arm and C5 must meet): no riser under the
 ' duct, the level duct run back to the gooseneck arm's outlet face
@@ -658,7 +704,9 @@ End Sub
 Sub c5_plant()
     CYCLONE_NAME = "C5"
     plantInlet = True
+    outletOff = True            ' R4, over it, is the C4 slot's whole
     main
+    outletOff = False
     plantInlet = False
     CYCLONE_NAME = ""
 End Sub
@@ -728,7 +776,7 @@ Private Sub WriteLog(ByVal outcome As String)
     If Dir(OUT_ROOT, vbDirectory) = "" Then MkDir OUT_ROOT
     If Dir(OUT_ROOT & LINE_KEY, vbDirectory) = "" Then MkDir OUT_ROOT & LINE_KEY
     fn = FreeFile
-    Open OUT_ROOT & LINE_KEY & "\" & CYCLONE_NAME & IIf(plantInlet, "_plant", "") & "_cyclone_build.log" For Output As #fn
+    Open OUT_ROOT & LINE_KEY & "\" & CYCLONE_NAME & IIf(plantInlet, "_plant", "") & IIf(riserDOverride > 0#, "_r4", "") & riserSlot & "_cyclone_build.log" For Output As #fn
     Print #fn, outcome & vbLf & buildLog;
     Close #fn
 End Sub
@@ -944,6 +992,7 @@ Private Sub Derive()
         RISER_IN_ON = False
         L_INLET_C = C5_PLANT_L_INLET
     End If
+    If outletOff Then OUTLET_EXT_OVER_VORTEX_D = 0#          ' the outlet face is the disc in the roof's plane
 
     R = 0.5 * D_BARREL
     rDust = 0.5 * D_DUST
@@ -1064,6 +1113,7 @@ Private Sub Derive()
     ' ellipse, its foot zRiTop at the riser's sides. Roofs meet at xRmRi,
     ' floors at xFmRi (the mitre).
     rRi = rVortex
+    If riserDOverride > 0# Then rRi = 0.5 * riserDOverride
     If RISER_IN_ON And RISER_IN_OFFSET > Abs(yMid) Then
         runRi = Sqr(RISER_IN_OFFSET * RISER_IN_OFFSET - yMid * yMid) - L_INLET_C
         xRi = -(runRi + L_INLET_C)
@@ -1072,7 +1122,7 @@ Private Sub Derive()
         w0Ri = MaxD(2# * rRi, W_INLET)
         zRiTop = RiFloorZ(xRi)
         zRiHigh = RiFloorZ(xRi) + H_INLET / Cos(RISER_SLOPE_DEG * PI / 180#)
-        zRiBot = zRiTop - RISER_IN_STUB_OVER_D * 2# * rRi
+        zRiBot = zRiTop - IIf(riserOwn, RISER_OWN_STUB_OVER_D, RISER_IN_STUB_OVER_D) * 2# * rRi
     End If
 
     ' ---- closed-form volumes, one per build stage ----
@@ -1205,6 +1255,8 @@ Private Sub Derive()
         xBoxMin = MinD(xRi - rRi, XOutMin())
         yBoxMax = MaxD(MaxD(R, yHi2), yMid + rRi)
         outName = CYCLONE_NAME
+        If riserDOverride > 0# Then outName = CYCLONE_NAME & "_r4"
+        If riserSlot <> "" Then outName = CYCLONE_NAME & riserSlot
     Else
         vFinal = vStage6
         outName = CYCLONE_NAME
@@ -1506,9 +1558,9 @@ End Sub
 Private Sub OutletPreChecks()
 
     If OUTLET_TURN_DEG = 0# Then
-        If OUTLET_EXT_OVER_VORTEX_D <= 0# Then
+        If OUTLET_EXT_OVER_VORTEX_D < 0# Then
             Fail "OUTLET_EXT_OVER_VORTEX_D is " & Fmt(OUTLET_EXT_OVER_VORTEX_D) & "; the straight " & _
-                 "outlet needs a pipe above the roof."
+                 "outlet cannot be under the roof."
         End If
         Exit Sub
     End If
@@ -1604,7 +1656,7 @@ Private Sub RiserPreChecks()
     If zRiHigh >= zRoof Then
         Fail "the riser inlet's top reaches z = " & Fmt(zRiHigh) & " m, over the roof."
     End If
-    If zRiBot <= 0# Then
+    If zRiBot <= 0# And Not riserOwn Then          ' (a plant variant's riser runs down past the dust outlet's plane to the roof below)
         Fail "the riser inlet's gas inlet face is at z = " & Fmt(zRiBot) & " m, at or below the dust outlet."
     End If
     End If
@@ -1760,12 +1812,14 @@ Private Sub Build()
                xLo2, yLo2, 0#, xHi2, yHi2, zDuctTop
 
     '--- 4. outlet pipe above the roof ------------------------------
-    Set f = RevolveProfile(planeX0, Array( _
-        0#, zRoof, _
-        rVortex, zRoof, _
-        rVortex, zOutletTop, _
-        0#, zOutletTop), False)
-    If f Is Nothing Then Fail "FeatureRevolve2 failed on the outlet pipe."
+    If OUTLET_EXT_OVER_VORTEX_D > 0# Then
+        Set f = RevolveProfile(planeX0, Array( _
+            0#, zRoof, _
+            rVortex, zRoof, _
+            rVortex, zOutletTop, _
+            0#, zOutletTop), False)
+        If f Is Nothing Then Fail "FeatureRevolve2 failed on the outlet pipe."
+    End If
     CheckStage "4  + outlet pipe", vStage4, _
                xLo2, yLo2, 0#, xHi2, yHi2, zOutletTop
 
@@ -1830,12 +1884,12 @@ Private Sub Build()
         '--- 7. round riser stub under the duct ----------------------
         Set f = ExtrudeRiserIn(planeRiserIn)
         CheckBodies "7  + riser inlet stub", 2, vStage7, _
-                    xBoxMin, yLo2, 0#, xBoxMax, yBoxMax, zElbowTop
+                    xBoxMin, yLo2, IIf(riserOwn, zRiBot, 0#), xBoxMax, yBoxMax, zElbowTop
 
         '--- 8. the inclined duct into the level duct ----------------
         Set f = RiserDuctIn(planeRiserC, planeRiserIn)
         CheckStage "8  + riser inlet turn", vFinal, _
-                   xBoxMin, yLo2, 0#, xBoxMax, yBoxMax, zElbowTop
+                   xBoxMin, yLo2, IIf(riserOwn, zRiBot, 0#), xBoxMax, yBoxMax, zElbowTop
     End If
 
     swSkMgr.AddToDB = False
@@ -3648,7 +3702,8 @@ Private Sub TagBoundaryFaces()
                        ((OUTLET_SIDE > 0# And FaceXMin(face) > R) Or (OUTLET_SIDE < 0# And FaceXMax(face) < -R)) Then
                     Paint face, 0.2, 0.45, 0.85           ' gas_outlet, the drop's end
                     nGas = nGas + 1: aGas = aGas + face.GetArea
-                ElseIf OUTLET_TURN_DEG = 0# And Abs(pz - zOutletTop) < 0.0001 Then
+                ElseIf OUTLET_TURN_DEG = 0# And Abs(pz - zOutletTop) < 0.0001 And _
+                       (OUTLET_EXT_OVER_VORTEX_D > 0# Or face.GetArea < 1.01 * PI * rVortex * rVortex) Then
                     Paint face, 0.2, 0.45, 0.85           ' gas_outlet, the straight pipe's top
                     nGas = nGas + 1: aGas = aGas + face.GetArea
                 ElseIf RISER_IN_ON And Abs(pz - zRiBot) < 0.0001 Then

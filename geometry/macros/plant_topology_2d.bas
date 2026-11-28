@@ -110,11 +110,12 @@ Const C1_OUT_R                     As Double  = 3.24         ' C1 outlet 180 deg
 Const STAGE_GAP                    As Double  = 4#           ' [schematic, plant_topology.md]
 Const ZIG_DX                       As Double  = 6.802848     ' outer column outboard of the inner: the widest riser's offset [derived]
 Const DUST_OVER_ROOF               As Double  = 0.5          ' C4..C2's dust outlet over the roof below [schematic, plant_topology.md]
+Const RISER_STUB_OVER_D            As Double  = 1#           ' the riser inlet's stub under the seam, x its D: the domains meet face to face [model, preheater/cyclone_C4.md]
 Const RISER_SLOPE_DEG              As Double  = 45#          ' R2..R4's inclined duct climbs at this slope into the level duct [schematic, preheater/cyclone_C4.md]
 Const RISER_TAPER_DEG              As Double  = 15#          ' the inclined duct's sides narrow from D to W at this angle at most [cfd_decision, preheater/cyclone_C4.md]
-Const R4_RISE_V                    As Double  = 7.035957     ' R4 vertical, C5's roof to its turn [derived]
-Const R3_RISE_V                    As Double  = 7.035957     ' R3 vertical, C4's roof to its turn [derived]
-Const R2_RISE_V                    As Double  = 7.035957     ' R2 vertical, C3's roof to its turn [derived]
+Const R4_RISE_V                    As Double  = 8.775        ' R4 vertical, C5's roof to its turn [derived]
+Const R3_RISE_V                    As Double  = 8.505        ' R3 vertical, C4's roof to its turn [derived]
+Const R2_RISE_V                    As Double  = 8.505        ' R2 vertical, C3's roof to its turn [derived]
 Const RISER_RUN                    As Double  = 2.95988      ' R2/R3's transition: horizontal run, riser axis to the level duct's face [derived]
 Const RISER_RUN4                   As Double  = 2.95988      ' R4's transition: horizontal run [derived]
 Const RISER_Y                      As Double  = 4.656        ' a riser's axis across from its cyclone's axis (depth): under the duct [derived]
@@ -469,11 +470,12 @@ Private Sub Derive()
     ' C4..C2 (user decision, 17 Nov 2026): each over the cyclone below,
     ' its dust outlet DUST_OVER_ROOF over that roof (the cyclone two
     ' below shares its column, its riser's top just under this roof),
-    ' or as high as the CFD outlet pipe below and the riser's turn ask;
+    ' as high as the CFD outlet pipe below, the riser's turn and its inlet stub ask
+    ' (28 Nov 2026: face to face with the pipe below, one cylindrical duct);
     ' C1 over C2's stub
     For s = 4 To 2 Step -1
         zDust(s) = zDust(s + 1) + (CycHeight(s + 1) - CfdRise(s + 1)) _
-                 + Max2(Kc(s) * (C4_HC + C4_HB) + DUST_OVER_ROOF, CfdRise(s + 1) + RiserDrop(s)) _
+                 + (CfdRise(s + 1) + RiserDrop(s) + RISER_STUB_OVER_D * 2# * StubR(s + 1)) _
                  - Kc(s) * (C4_HC + C4_HB)
     Next s
     zDust(1) = zDust(2) + CycHeight(2) + STAGE_GAP

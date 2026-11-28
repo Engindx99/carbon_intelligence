@@ -32,20 +32,20 @@ Const LINE_KEY As String = "2500"
 ' BEGIN GENERATED (tools/gen_geometry.py) -- do not edit by hand.
 ' From geometry/plant_geometry.yaml through geometry/plant_geometry.py;
 ' change the source and run: python3 tools/gen_geometry.py
-Const N_BODIES                     As Double  = 46           ' bodies in the part [derived]
-Const MLP_1                        As String  = "meal_C1_out_1_1|cyl|18.498678979|-4.366093711|92.727335263|0|0|-1|0.299990052|2.080382092|0.588175169|18.198688927|-4.666083763|90.646953171|18.798669031|-4.066103659|92.727335263|0.93|0.55|0.13;meal_C1_out_1_2|cyl|18.53780427|-4.375287831|90.796948197|-0.486741378|0.114380205|-0.866025404|0.299990052|10.24692223|2.89705686|13.28814808|-4.673309063|81.772858209|18.799859417|-2.905221531|90.946943223|0.93|0.55|0.13;meal_C1_out_1_3|cyl|13.589328518|-3.212436883|82.072848261|0|0|-1|0.299990052|10.751015483|3.039576417|13.289338466|-3.512426935|71.321832778|13.88931857|-2.912446831|82.072848261|0.93|0.55|0.13;meal_C1_in_1_1|cyl|9.991292619|-4.366093711|92.727335263|0|0|-1|0.299990052|2.080382092|0.588175169|9.691302567|-4.666083763|90.646953171|10.291282671|-4.066103659|92.727335263|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
-Const MLP_2                        As String  = "meal_C1_in_1_2|cyl|10.011899031|-4.331587249|90.796948197|-0.256355766|-0.429280469|-0.866025404|0.299990052|0.891908385|0.25216443|9.493288041|-4.985408484|89.874537852|10.301864165|-4.060644863|90.946943223|0.93|0.55|0.13;meal_C1_in_1_3|cyl|9.803859587|-4.679959636|90.174527904|0|0|-1|0.299990052|18.852695126|5.330120452|9.503869535|-4.979949688|71.321832778|10.103849639|-4.379969585|90.174527904|0.93|0.55|0.13;meal_C2_1_1|cyl|14.244985799|2.36129265|69.772335263|0|0|-1|0.42425|2.113677445|1.195177167|13.820735799|1.93704265|67.658657818|14.669235799|2.78554265|69.772335263|0.93|0.55|0.13;meal_C2_1_2|cyl|14.299287395|2.344500477|67.870782818|-0.477681353|0.14771772|-0.866025404|0.42425|11.378093726|6.433733709|8.491466492|1.924904685|57.804939605|14.672005091|4.444842337|68.082907818|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
-Const MLP_3                        As String  = "meal_C2_1_3|cyl|8.918485784|4.008454372|58.229189605|0|0|-1|0.42425|0.738326148|0.417485911|8.494235784|3.584204372|57.490863457|9.342735784|4.432704372|58.229189605|0.93|0.55|0.13;meal_C3_1_1|cyl|11.696594052|-3.94619826|55.672335263|0|0|-1|0.42425|2.113677445|1.195177167|11.272344052|-4.37044826|53.558657818|12.120844052|-3.52194826|55.672335263|0.93|0.55|0.13;meal_C3_1_2|cyl|11.750515119|-3.964174882|53.770782818|-0.474333908|0.158137106|-0.866025404|0.42425|4.008563861|2.266639128|9.475630987|-4.383086614|50.087139682|12.124001491|-2.911360464|53.982907818|0.93|0.55|0.13;meal_C3_1_3|cyl|9.903038426|-3.348248818|50.511389682|0|0|-1|0.42425|7.120526225|4.026295679|9.478788426|-3.772498818|43.390863457|10.327288426|-2.923998818|50.511389682|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
-Const MLP_4                        As String  = "meal_C4_1_1|cyl|8.29517001|1.945241|41.572335263|0|0|-1|0.42425|2.083773734|1.178268138|7.87092001|1.520991|39.488561529|8.71942001|2.369491|41.572335263|0.93|0.55|0.13;meal_C4_1_2|cyl|8.324287858|1.958129657|39.649821209|-0.347577299|-0.153850809|-0.924943214|0.42425|12.811231386|7.244100217|3.473596074|-0.432087574|27.638899993|8.722086436|2.377328574|39.811080889|0.93|0.55|0.13;meal_C4_1_3|cyl|3.9005125|0|27.961419353|0|0|-1|0.42425|2.183773734|1.234813056|3.4762625|-0.42425|25.777645619|4.3247625|0.42425|27.961419353|0.93|0.55|0.13;meal_C5_1_1|cyl|8.29517001|-4.857607085|27.040589231|0|0|-1|0.348756357|2.109142601|0.80593512|7.946413653|-5.206363442|24.93144663|8.643926367|-4.508850728|27.040589231|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
-Const MLP_5                        As String  = "meal_C5_1_2|cyl|8.348860086|-4.889047706|25.13026069|-0.491925931|0.288069188|-0.821599064|0.348756357|13.570832146|5.185619137|1.369375638|-5.223020141|13.781663648|8.652500292|-0.645736674|25.32907475|0.93|0.55|0.13;meal_C5_1_3|cyl|1.726705921|-1.01114973|14.179291768|0|0|-1|0.348756357|0.209142601|0.079916534|1.377949564|-1.359906087|13.970149167|2.075462278|-0.662393373|14.179291768|0.93|0.55|0.13;meal_C1_out_2_1|cyl|-18.498678979|-4.366093711|92.727335263|0|0|-1|0.299990052|2.080382092|0.588175169|-18.798669031|-4.666083763|90.646953171|-18.198688927|-4.066103659|92.727335263|0.93|0.55|0.13;meal_C1_out_2_2|cyl|-18.53780427|-4.375287831|90.796948197|0.486741378|0.114380205|-0.866025404|0.299990052|10.24692223|2.89705686|-18.799859417|-4.673309063|81.772858209|-13.28814808|-2.905221531|90.946943223|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
-Const MLP_6                        As String  = "meal_C1_out_2_3|cyl|-13.589328518|-3.212436883|82.072848261|0|0|-1|0.299990052|10.751015483|3.039576417|-13.88931857|-3.512426935|71.321832778|-13.289338466|-2.912446831|82.072848261|0.93|0.55|0.13;meal_C1_in_2_1|cyl|-9.991292619|-4.366093711|92.727335263|0|0|-1|0.299990052|2.080382092|0.588175169|-10.291282671|-4.666083763|90.646953171|-9.691302567|-4.066103659|92.727335263|0.93|0.55|0.13;meal_C1_in_2_2|cyl|-10.011899031|-4.331587249|90.796948197|0.256355766|-0.429280469|-0.866025404|0.299990052|0.891908385|0.25216443|-10.301864165|-4.985408484|89.874537852|-9.493288041|-4.060644863|90.946943223|0.93|0.55|0.13;meal_C1_in_2_3|cyl|-9.803859587|-4.679959636|90.174527904|0|0|-1|0.299990052|18.852695126|5.330120452|-10.103849639|-4.979949688|71.321832778|-9.503869535|-4.379969585|90.174527904|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
-Const MLP_7                        As String  = "meal_C2_2_1|cyl|-14.244985799|2.36129265|69.772335263|0|0|-1|0.42425|2.113677445|1.195177167|-14.669235799|1.93704265|67.658657818|-13.820735799|2.78554265|69.772335263|0.93|0.55|0.13;meal_C2_2_2|cyl|-14.299287395|2.344500477|67.870782818|0.477681353|0.14771772|-0.866025404|0.42425|11.378093726|6.433733709|-14.672005091|1.924904685|57.804939605|-8.491466492|4.444842337|68.082907818|0.93|0.55|0.13;meal_C2_2_3|cyl|-8.918485784|4.008454372|58.229189605|0|0|-1|0.42425|0.738326148|0.417485911|-9.342735784|3.584204372|57.490863457|-8.494235784|4.432704372|58.229189605|0.93|0.55|0.13;meal_C3_2_1|cyl|-11.696594052|-3.94619826|55.672335263|0|0|-1|0.42425|2.113677445|1.195177167|-12.120844052|-4.37044826|53.558657818|-11.272344052|-3.52194826|55.672335263|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
-Const MLP_8                        As String  = "meal_C3_2_2|cyl|-11.750515119|-3.964174882|53.770782818|0.474333908|0.158137106|-0.866025404|0.42425|4.008563861|2.266639128|-12.124001491|-4.383086614|50.087139682|-9.475630987|-2.911360464|53.982907818|0.93|0.55|0.13;meal_C3_2_3|cyl|-9.903038426|-3.348248818|50.511389682|0|0|-1|0.42425|7.120526225|4.026295679|-10.327288426|-3.772498818|43.390863457|-9.478788426|-2.923998818|50.511389682|0.93|0.55|0.13;meal_C4_2_1|cyl|-8.29517001|1.945241|41.572335263|0|0|-1|0.42425|2.083773734|1.178268138|-8.71942001|1.520991|39.488561529|-7.87092001|2.369491|41.572335263|0.93|0.55|0.13;meal_C4_2_2|cyl|-8.324287858|1.958129657|39.649821209|0.347577299|-0.153850809|-0.924943214|0.42425|12.811231386|7.244100217|-8.722086436|-0.432087574|27.638899993|-3.473596074|2.377328574|39.811080889|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
-Const MLP_9                        As String  = "meal_C4_2_3|cyl|-3.9005125|0|27.961419353|0|0|-1|0.42425|2.183773734|1.234813056|-4.3247625|-0.42425|25.777645619|-3.4762625|0.42425|27.961419353|0.93|0.55|0.13;meal_C5_2_1|cyl|-8.29517001|-4.857607085|27.040589231|0|0|-1|0.348756357|2.109142601|0.80593512|-8.643926367|-5.206363442|24.93144663|-7.946413653|-4.508850728|27.040589231|0.93|0.55|0.13;meal_C5_2_2|cyl|-8.348860086|-4.889047706|25.13026069|0.491925931|0.288069188|-0.821599064|0.348756357|13.570832146|5.185619137|-8.652500292|-5.223020141|13.781663648|-1.369375638|-0.645736674|25.32907475|0.93|0.55|0.13;meal_C5_2_3|cyl|-1.726705921|-1.01114973|14.179291768|0|0|-1|0.348756357|0.209142601|0.079916534|-2.075462278|-1.359906087|13.970149167|-1.377949564|-0.662393373|14.179291768|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
-Const MLP_10                       As String  = "dbox_C1_out_1|owedge|13.449717918|-3.266560094|70.122837748|0.932387221|0.36146102|1.295957024|0.889444271|1.298995029|60|0.139469141|0.866057888|12.800845707|-4.031476695|70.122837748|14.098590128|-2.501643493|71.421832778|0.55|0.55|0.6;dbox_C1_in_1|owedge|9.943470187|-4.625836426|70.122837748|-0.932387221|-0.36146102|1.295957024|0.889444271|1.298995029|60|0.139469141|0.866057888|9.294597977|-5.390753027|70.122837748|10.592342397|-3.860919825|71.421832778|0.55|0.55|0.6;dbox_C2_1|owedge|8.861508455|3.819855924|55.753807069|0.289199721|0.957268782|1.83276|1.354659467|1.837056388|60|0.294034467|2.775480174|7.788402918|2.906452475|55.753807069|9.934613992|4.733259374|57.590863457|0.55|0.55|0.6;" ' plant_geometry.meal_pipe_bodies() bodies
-Const MLP_11                       As String  = "dbox_C3_1|owedge|9.763405539|-3.47932674|41.653807069|0.729088696|0.684419223|1.83276|1.343659018|1.837056388|60|0.283034018|2.738442945|8.646394151|-4.607262071|41.653807069|10.880416928|-2.35139141|43.490863457|0.55|0.55|0.6;dbox_C5_1|owedge|1.643334944|-0.962328133|12.559989842|0.862928384|-0.505326235|1.506627462|1.065118923|1.510159324|60|0.193228031|1.431525386|0.803105077|-1.881500201|12.559989842|2.483564812|-0.043156065|14.070149167|0.55|0.55|0.6;dbox_C1_out_2|owedge|-13.449717918|-3.266560094|70.122837748|-0.932387221|0.36146102|1.295957024|0.889444271|1.298995029|60|0.139469141|0.866057888|-14.098590128|-4.031476695|70.122837748|-12.800845707|-2.501643493|71.421832778|0.55|0.55|0.6;" ' plant_geometry.meal_pipe_bodies() bodies
-Const MLP_12                       As String  = "dbox_C1_in_2|owedge|-9.943470187|-4.625836426|70.122837748|0.932387221|-0.36146102|1.295957024|0.889444271|1.298995029|60|0.139469141|0.866057888|-10.592342397|-5.390753027|70.122837748|-9.294597977|-3.860919825|71.421832778|0.55|0.55|0.6;dbox_C2_2|owedge|-8.861508455|3.819855924|55.753807069|-0.289199721|0.957268782|1.83276|1.354659467|1.837056388|60|0.294034467|2.775480174|-9.934613992|2.906452475|55.753807069|-7.788402918|4.733259374|57.590863457|0.55|0.55|0.6;dbox_C3_2|owedge|-9.763405539|-3.47932674|41.653807069|-0.729088696|0.684419223|1.83276|1.343659018|1.837056388|60|0.283034018|2.738442945|-10.880416928|-4.607262071|41.653807069|-8.646394151|-2.35139141|43.490863457|0.55|0.55|0.6;" ' plant_geometry.meal_pipe_bodies() bodies
-Const MLP_13                       As String  = "dbox_C5_2|owedge|-1.643334944|-0.962328133|12.559989842|-0.862928384|-0.505326235|1.506627462|1.065118923|1.510159324|60|0.193228031|1.431525386|-2.483564812|-1.881500201|12.559989842|-0.803105077|-0.043156065|14.070149167|0.55|0.55|0.6;" ' plant_geometry.meal_pipe_bodies() bodies
+Const N_BODIES                     As Double  = 42           ' bodies in the part [derived]
+Const MLP_1                        As String  = "meal_C1_out_1_1|cyl|18.498678979|-4.366093711|97.404463359|0|0|-1|0.299990052|2.080382092|0.588175169|18.198688927|-4.666083763|95.324081266|18.798669031|-4.066103659|97.404463359|0.93|0.55|0.13;meal_C1_out_1_2|cyl|18.537668428|-4.375847843|95.474076292|-0.485051427|0.121347077|-0.866025404|0.299990052|9.960775855|2.816156244|13.443842897|-4.67362101|86.697796335|18.800005417|-2.869363637|95.624071318|0.93|0.55|0.13;meal_C1_in_1_1|cyl|9.991292619|-4.366093711|97.404463359|0|0|-1|0.299990052|2.065196128|0.583881723|9.691302567|-4.666083763|95.339267231|10.291282671|-4.066103659|97.404463359|0.93|0.55|0.13;meal_C1_in_1_2|cyl|9.965540829|-4.374404942|95.46377865|0.394989565|0.127480441|-0.909797769|0.299990052|9.470222483|2.677464745|9.689944286|-4.671947401|86.723279941|13.981776428|-2.869594346|95.588290069|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
+Const MLP_2                        As String  = "meal_C1_1_1|cyl|13.706179886|-3.167136804|86.84779136|0|0|-1|0.42425|12.048842507|6.813008054|13.281929886|-3.591386804|74.798948854|14.130429886|-2.742886804|86.84779136|0.93|0.55|0.13;meal_C2_1_1|cyl|14.244985799|2.36129265|74.449463359|0|0|-1|0.42425|2.113677445|1.195177167|13.820735799|1.93704265|72.335785914|14.669235799|2.78554265|74.449463359|0.93|0.55|0.13;meal_C2_1_2|cyl|14.299287395|2.344500477|72.547910914|-0.477681353|0.14771772|-0.866025404|0.42425|11.378093726|6.433733709|8.491466492|1.924904685|62.4820677|14.672005091|4.444842337|72.760035914|0.93|0.55|0.13;meal_C2_1_3|cyl|8.918485784|4.008454372|62.9063177|0|0|-1|0.42425|3.676411545|2.078823875|8.494235784|3.584204372|59.229906155|9.342735784|4.432704372|62.9063177|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
+Const MLP_3                        As String  = "meal_C3_1_1|cyl|11.696594052|-3.94619826|58.88042066|0|0|-1|0.42425|2.113677445|1.195177167|11.272344052|-4.37044826|56.766743215|12.120844052|-3.52194826|58.88042066|0.93|0.55|0.13;meal_C3_1_2|cyl|11.750515119|-3.964174882|56.978868215|-0.474333908|0.158137106|-0.866025404|0.42425|4.008563861|2.266639128|9.475630987|-4.383086614|53.295225079|12.124001491|-2.911360464|57.190993215|0.93|0.55|0.13;meal_C3_1_3|cyl|9.903038426|-3.348248818|53.719475079|0|0|-1|0.42425|10.328611622|5.840304919|9.478788426|-3.772498818|43.390863457|10.327288426|-2.923998818|53.719475079|0.93|0.55|0.13;meal_C4_1_1|cyl|8.29517001|1.945241|43.311377962|0|0|-1|0.42425|2.073603762|1.172517536|7.87092001|1.520991|41.2377742|8.71942001|2.369491|43.311377962|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
+Const MLP_4                        As String  = "meal_C4_1_2|cyl|8.317841316|1.955276174|41.380680349|-0.308018307|-0.136340508|-0.941560401|0.42425|14.414728045|8.150796079|3.474218046|-0.430323542|27.665437082|8.721464463|2.375564542|41.523586499|0.93|0.55|0.13;meal_C4_1_3|cyl|3.9005125|0|27.951249381|0|0|-1|0.42425|2.173603762|1.229062454|3.4762625|-0.42425|25.777645619|4.3247625|0.42425|27.951249381|0.93|0.55|0.13;meal_C5_1_1|cyl|8.29517001|-4.857607085|27.040589231|0|0|-1|0.348756357|2.109142601|0.80593512|7.946413653|-5.206363442|24.93144663|8.643926367|-4.508850728|27.040589231|0.93|0.55|0.13;meal_C5_1_2|cyl|8.348860086|-4.889047706|25.13026069|-0.491925931|0.288069188|-0.821599064|0.348756357|13.570832146|5.185619137|1.369375638|-5.223020141|13.781663648|8.652500292|-0.645736674|25.32907475|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
+Const MLP_5                        As String  = "meal_C5_1_3|cyl|1.726705921|-1.01114973|14.179291768|0|0|-1|0.348756357|0.409142601|0.156339544|1.377949564|-1.359906087|13.770149167|2.075462278|-0.662393373|14.179291768|0.93|0.55|0.13;meal_C1_out_2_1|cyl|-18.498678979|-4.366093711|97.404463359|0|0|-1|0.299990052|2.080382092|0.588175169|-18.798669031|-4.666083763|95.324081266|-18.198688927|-4.066103659|97.404463359|0.93|0.55|0.13;meal_C1_out_2_2|cyl|-18.537668428|-4.375847843|95.474076292|0.485051427|0.121347077|-0.866025404|0.299990052|9.960775855|2.816156244|-18.800005417|-4.67362101|86.697796335|-13.443842897|-2.869363637|95.624071318|0.93|0.55|0.13;meal_C1_in_2_1|cyl|-9.991292619|-4.366093711|97.404463359|0|0|-1|0.299990052|2.065196128|0.583881723|-10.291282671|-4.666083763|95.339267231|-9.691302567|-4.066103659|97.404463359|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
+Const MLP_6                        As String  = "meal_C1_in_2_2|cyl|-9.965540829|-4.374404942|95.46377865|-0.394989565|0.127480441|-0.909797769|0.299990052|9.470222483|2.677464745|-13.981776428|-4.671947401|86.723279941|-9.689944286|-2.869594346|95.588290069|0.93|0.55|0.13;meal_C1_2_1|cyl|-13.706179886|-3.167136804|86.84779136|0|0|-1|0.42425|12.048842507|6.813008054|-14.130429886|-3.591386804|74.798948854|-13.281929886|-2.742886804|86.84779136|0.93|0.55|0.13;meal_C2_2_1|cyl|-14.244985799|2.36129265|74.449463359|0|0|-1|0.42425|2.113677445|1.195177167|-14.669235799|1.93704265|72.335785914|-13.820735799|2.78554265|74.449463359|0.93|0.55|0.13;meal_C2_2_2|cyl|-14.299287395|2.344500477|72.547910914|0.477681353|0.14771772|-0.866025404|0.42425|11.378093726|6.433733709|-14.672005091|1.924904685|62.4820677|-8.491466492|4.444842337|72.760035914|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
+Const MLP_7                        As String  = "meal_C2_2_3|cyl|-8.918485784|4.008454372|62.9063177|0|0|-1|0.42425|3.676411545|2.078823875|-9.342735784|3.584204372|59.229906155|-8.494235784|4.432704372|62.9063177|0.93|0.55|0.13;meal_C3_2_1|cyl|-11.696594052|-3.94619826|58.88042066|0|0|-1|0.42425|2.113677445|1.195177167|-12.120844052|-4.37044826|56.766743215|-11.272344052|-3.52194826|58.88042066|0.93|0.55|0.13;meal_C3_2_2|cyl|-11.750515119|-3.964174882|56.978868215|0.474333908|0.158137106|-0.866025404|0.42425|4.008563861|2.266639128|-12.124001491|-4.383086614|53.295225079|-9.475630987|-2.911360464|57.190993215|0.93|0.55|0.13;meal_C3_2_3|cyl|-9.903038426|-3.348248818|53.719475079|0|0|-1|0.42425|10.328611622|5.840304919|-10.327288426|-3.772498818|43.390863457|-9.478788426|-2.923998818|53.719475079|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
+Const MLP_8                        As String  = "meal_C4_2_1|cyl|-8.29517001|1.945241|43.311377962|0|0|-1|0.42425|2.073603762|1.172517536|-8.71942001|1.520991|41.2377742|-7.87092001|2.369491|43.311377962|0.93|0.55|0.13;meal_C4_2_2|cyl|-8.317841316|1.955276174|41.380680349|0.308018307|-0.136340508|-0.941560401|0.42425|14.414728045|8.150796079|-8.721464463|-0.430323542|27.665437082|-3.474218046|2.375564542|41.523586499|0.93|0.55|0.13;meal_C4_2_3|cyl|-3.9005125|0|27.951249381|0|0|-1|0.42425|2.173603762|1.229062454|-4.3247625|-0.42425|25.777645619|-3.4762625|0.42425|27.951249381|0.93|0.55|0.13;meal_C5_2_1|cyl|-8.29517001|-4.857607085|27.040589231|0|0|-1|0.348756357|2.109142601|0.80593512|-8.643926367|-5.206363442|24.93144663|-7.946413653|-4.508850728|27.040589231|0.93|0.55|0.13;" ' plant_geometry.meal_pipe_bodies() bodies
+Const MLP_9                        As String  = "meal_C5_2_2|cyl|-8.348860086|-4.889047706|25.13026069|0.491925931|0.288069188|-0.821599064|0.348756357|13.570832146|5.185619137|-8.652500292|-5.223020141|13.781663648|-1.369375638|-0.645736674|25.32907475|0.93|0.55|0.13;meal_C5_2_3|cyl|-1.726705921|-1.01114973|14.179291768|0|0|-1|0.348756357|0.409142601|0.156339544|-2.075462278|-1.359906087|13.770149167|-1.377949564|-0.662393373|14.179291768|0.93|0.55|0.13;dbox_C1_1|owedge|13.522483535|-3.238350855|73.061892466|0.932387221|0.36146102|1.83276|1.354659467|1.837056388|60|0.294034467|2.775480174|12.559714296|-4.337600153|73.061892466|14.485252773|-2.139101556|74.898948854|0.55|0.55|0.6;dbox_C2_1|owedge|8.861508455|3.819855924|57.492849768|0.289199721|0.957268782|1.83276|1.354659467|1.837056388|60|0.294034467|2.775480174|7.788402918|2.906452475|57.492849768|9.934613992|4.733259374|59.329906155|0.55|0.55|0.6;" ' plant_geometry.meal_pipe_bodies() bodies
+Const MLP_10                       As String  = "dbox_C3_1|owedge|9.763405539|-3.47932674|41.653807069|0.729088696|0.684419223|1.83276|1.343659018|1.837056388|60|0.283034018|2.738442945|8.646394151|-4.607262071|41.653807069|10.880416928|-2.35139141|43.490863457|0.55|0.55|0.6;dbox_C5_1|owedge|1.643334944|-0.962328133|12.559989842|0.862928384|-0.505326235|1.506627462|1.065118923|1.510159324|60|0.193228031|1.431525386|0.803105077|-1.881500201|12.559989842|2.483564812|-0.043156065|14.070149167|0.55|0.55|0.6;dbox_C1_2|owedge|-13.522483535|-3.238350855|73.061892466|-0.932387221|0.36146102|1.83276|1.354659467|1.837056388|60|0.294034467|2.775480174|-14.485252773|-4.337600153|73.061892466|-12.559714296|-2.139101556|74.898948854|0.55|0.55|0.6;" ' plant_geometry.meal_pipe_bodies() bodies
+Const MLP_11                       As String  = "dbox_C2_2|owedge|-8.861508455|3.819855924|57.492849768|-0.289199721|0.957268782|1.83276|1.354659467|1.837056388|60|0.294034467|2.775480174|-9.934613992|2.906452475|57.492849768|-7.788402918|4.733259374|59.329906155|0.55|0.55|0.6;dbox_C3_2|owedge|-9.763405539|-3.47932674|41.653807069|-0.729088696|0.684419223|1.83276|1.343659018|1.837056388|60|0.283034018|2.738442945|-10.880416928|-4.607262071|41.653807069|-8.646394151|-2.35139141|43.490863457|0.55|0.55|0.6;dbox_C5_2|owedge|-1.643334944|-0.962328133|12.559989842|-0.862928384|-0.505326235|1.506627462|1.065118923|1.510159324|60|0.193228031|1.431525386|-2.483564812|-1.881500201|12.559989842|-0.803105077|-0.043156065|14.070149167|0.55|0.55|0.6;" ' plant_geometry.meal_pipe_bodies() bodies
+Const MLP_12                       As String  = ""           ' plant_geometry.meal_pipe_bodies() bodies
+Const MLP_13                       As String  = ""           ' plant_geometry.meal_pipe_bodies() bodies
 Const MLP_14                       As String  = ""           ' plant_geometry.meal_pipe_bodies() bodies
 Const MLP_15                       As String  = ""           ' plant_geometry.meal_pipe_bodies() bodies
 Const MLP_16                       As String  = ""           ' plant_geometry.meal_pipe_bodies() bodies
@@ -69,6 +69,8 @@ Dim mu      As SldWorks.MathUtility
 Dim nB As Long
 Dim bName() As String, bKind() As String
 Dim bP() As Double, bV() As Double, bBox() As Double, bRGB() As Double
+Dim nG As Long                    ' joined bodies in the part: a pipe's cylinders (one per straight run) are one body
+Dim gName() As String, gFirst() As Long, gLast() As Long
 
 ' CreateBodyFromBox3's conventions, probed: width along y (not x)?
 ' the given point the base's centre (not the box's)?
@@ -113,6 +115,7 @@ Sub main()
 
 Failed:
     why = Err.Description
+    If Len(why) = 0 Then why = "VBA error " & Err.Number & " in " & Err.Source
     Restore
     WriteLog PART_NAME & " ABORTED while " & phase & ": " & why
     If Dir(OUT_ROOT & "quiet.flag") = "" Then
@@ -158,6 +161,27 @@ Private Sub ReadBodies()
     Next j
     If i <> nB Then Fail i & " body records, N_BODIES says " & nB & "."
     Note nB & " bodies read from the generated block"
+    MakeGroups
+End Sub
+
+
+' A pipe's runs (kind cyl, named <pipe>_<n>) follow each other: one group, joined into one body (user,
+' 28 Nov 2026: no seams at the bends); every other body its own group.
+Private Sub MakeGroups()
+    Dim i As Long, key As String, prev As String
+    ReDim gName(nB - 1): ReDim gFirst(nB - 1): ReDim gLast(nB - 1)
+    nG = 0: prev = ""
+    For i = 0 To nB - 1
+        key = bName(i)
+        If bKind(i) = "cyl" Then key = Left$(key, InStrRev(key, "_") - 1)
+        If bKind(i) = "cyl" And key = prev And nG > 0 Then
+            gLast(nG - 1) = i
+        Else
+            gName(nG) = key: gFirst(nG) = i: gLast(nG) = i: nG = nG + 1
+        End If
+        prev = IIf(bKind(i) = "cyl", key, "")
+    Next i
+    Note nG & " bodies after joining each pipe's runs"
 End Sub
 
 
@@ -165,7 +189,8 @@ End Sub
 ' Build: each body a temporary modeler body, then a body of the part
 '==================================================================
 Private Sub Build()
-    Dim i As Long, b As SldWorks.Body2, f As SldWorks.Feature
+    Dim i As Long, gi As Long, b As SldWorks.Body2, f As SldWorks.Feature, acc As SldWorks.Body2, res As Variant, e As Long
+    Dim trial As SldWorks.Body2, mode As Long, ok As Boolean
 
     Set swModel = swApp.NewPart
     If swModel Is Nothing Then Fail "could not create a new part. Check the default part template."
@@ -174,15 +199,47 @@ Private Sub Build()
     Set mu = swApp.GetMathUtility
 
     ProbeBox
-    For i = 0 To nB - 1
-        Set b = MakeBody(i)
-        If b Is Nothing Then Fail "could not make " & bName(i) & "."
-        If Not BoxIs(b, i) Then Fail bName(i) & " came out at " & BoxText(b) & ", expected " & WantText(i) & "."
-        Set f = swPart.CreateFeatureFromBody3(b, False, 0)
-        If f Is Nothing Then Fail "CreateFeatureFromBody3 failed on " & bName(i) & "."
-        NameNewBody i
-    Next i
-    Note "built " & nB & " bodies"
+    For gi = 0 To nG - 1
+        ' the bend's mitre (user, 28 Nov 2026: no seams, no corners standing out): each run, lengthened past the
+        ' vertex by r tan(turn / 2), is cut flush at the plane that bisects the turn, then joined to the pipe so
+        ' far. Where the kernel will not join the bodies (error 1058: the mitre's edge lies exactly on the other
+        ' cylinder's surface) the pipe is built again from its lengthened runs as they are, the corners standing out
+        For mode = 0 To 1
+            Set acc = Nothing
+            ok = True
+            For i = gFirst(gi) To gLast(gi)
+                Set b = MakeBody(i)
+                If b Is Nothing Then Fail "could not make " & bName(i) & "."
+                If Not BoxIs(b, i) Then Fail bName(i) & " came out at " & BoxText(b) & ", expected " & WantText(i) & "."
+                If bKind(i) = "cyl" And mode = 0 Then
+                    If i > gFirst(gi) Then Set b = MitreCut(b, i - 1, i, False, 0#)
+                    If i < gLast(gi) Then Set b = MitreCut(b, i, i + 1, True, 0#)
+                End If
+                If acc Is Nothing Then
+                    Set acc = b
+                Else
+                    Set trial = acc.Copy
+                    res = trial.Operations2(SWBODYADD, b, e)
+                    If e = swBodyOperationNoError And Not IsEmpty(res) Then
+                        If UBound(res) = 0 Then Set acc = res(0) Else ok = False
+                    Else
+                        ok = False
+                    End If
+                End If
+                If Not ok Then
+                    If mode = 1 Then Fail bName(i) & ": the join into " & gName(gi) & " failed (" & e & ")."
+                    Note "  " & gName(gi) & ": the mitre join failed at " & bName(i) & " (" & e & "); built again from the lengthened runs"
+                    Exit For
+                End If
+            Next i
+            If ok Then Exit For
+        Next mode
+        Set f = swPart.CreateFeatureFromBody3(acc, False, 0)
+        If f Is Nothing Then Fail "CreateFeatureFromBody3 failed on " & gName(gi) & "."
+        Note "  feature " & gName(gi)
+        NameNewBody gi
+    Next gi
+    Note "built " & nB & " bodies, joined into " & nG
 End Sub
 
 
@@ -263,6 +320,79 @@ Private Function WedgeBody(ByVal i As Long) As SldWorks.Body2
         If BoxIs(w2, i) Then Set WedgeBody = w2: Exit Function
     Next m
     Fail bName(i) & ": neither reading of the turn put it at " & WantText(i) & "."
+End Function
+
+
+' The vertex of two runs i and j = i + 1 (their axes' closest approach) and the plane that bisects the turn
+' there (normal a_i + a_j). Cuts away of run `b`: (beyond = True) what lies past the plane along the pipe's
+' direction at the vertex (the end of run i), or (beyond = False) what lies before it (the start of run j).
+Private Function MitreCut(b As SldWorks.Body2, ByVal i As Long, ByVal j As Long, ByVal beyond As Boolean, ByVal back As Double) As SldWorks.Body2
+    Dim ax As Double, ay As Double, az As Double, cx As Double, cy As Double, cz As Double
+    Dim wx As Double, wy As Double, wz As Double, qa As Double, qb As Double, qc As Double, qd As Double, qe As Double
+    Dim den As Double, tt As Double, uu As Double, vx As Double, vy As Double, vz As Double
+    Dim nx As Double, ny As Double, nz As Double, nn As Double, sgv As Double
+    Dim res As Variant, e1 As Long, k As Long, cut As SldWorks.Body2, hs As SldWorks.Body2
+    Dim ux As Double, uy As Double, uz As Double, wvx As Double, wvy As Double, wvz As Double
+    Dim px As Double, py As Double, pz As Double, big As Double, t(15) As Double
+
+    ax = bP(i, 3): ay = bP(i, 4): az = bP(i, 5)
+    cx = bP(j, 3): cy = bP(j, 4): cz = bP(j, 5)
+    ' closest points of the two axes: P = b_i + t a_i, Q = b_j + u a_j
+    wx = bP(i, 0) - bP(j, 0): wy = bP(i, 1) - bP(j, 1): wz = bP(i, 2) - bP(j, 2)
+    qa = ax * ax + ay * ay + az * az: qb = ax * cx + ay * cy + az * cz: qc = cx * cx + cy * cy + cz * cz
+    qd = ax * wx + ay * wy + az * wz: qe = cx * wx + cy * wy + cz * wz
+    den = qa * qc - qb * qb
+    If Abs(den) < 0.000001 Then Set MitreCut = b: Exit Function        ' straight on: no turn, no cut
+    tt = (qb * qe - qc * qd) / den: uu = (qa * qe - qb * qd) / den
+    vx = 0.5 * ((bP(i, 0) + tt * ax) + (bP(j, 0) + uu * cx))
+    vy = 0.5 * ((bP(i, 1) + tt * ay) + (bP(j, 1) + uu * cy))
+    vz = 0.5 * ((bP(i, 2) + tt * az) + (bP(j, 2) + uu * cz))
+    nx = ax + cx: ny = ay + cy: nz = az + cz
+    nn = Sqr(nx * nx + ny * ny + nz * nz)
+    If nn < 0.000001 Then Fail bName(i) & ": the pipe turns back on itself."
+    nx = nx / nn: ny = ny / nn: nz = nz / nn
+    Note bName(i) & "/" & bName(j) & ": vertex (" & Fmt(vx) & ", " & Fmt(vy) & ", " & Fmt(vz) & "), mitre normal (" & Fmt(nx) & ", " & Fmt(ny) & ", " & Fmt(nz) & ")"
+    ' the half-space box covers the side to remove: {(p - V) . n >= 0} past the end of run i,
+    ' {(p - V) . n <= 0} before the start of run j. Its local +z is the box's outward normal w.
+    ' the start cut may sit `back` m back into the run before it: the two runs overlap by a sliver, so the join
+    ' never meets two coincident faces (a body join of those fails)
+    If Not beyond And back > 0# Then vx = vx - back * nx: vy = vy - back * ny: vz = vz - back * nz
+    sgv = IIf(beyond, -1#, 1#)
+    wvx = sgv * nx: wvy = sgv * ny: wvz = sgv * nz
+    If Abs(wvz) < 0.9 Then
+        ux = wvy: uy = -wvx: uz = 0#                  ' w x z
+    Else
+        ux = 0#: uy = wvz: uz = -wvy                  ' w x x
+    End If
+    nn = Sqr(ux * ux + uy * uy + uz * uz): ux = ux / nn: uy = uy / nn: uz = uz / nn
+    big = 30#
+    For k = 0 To 1
+        Set hs = BoxBody(-big, big, -big, big, -2# * big, 0#)
+        ' the rotation's rows u, v, w (or its columns): the box's top face has to end up on the plane
+        If k = 0 Then
+            t(0) = ux: t(1) = uy: t(2) = uz
+            t(3) = wvy * uz - wvz * uy: t(4) = wvz * ux - wvx * uz: t(5) = wvx * uy - wvy * ux
+            t(6) = wvx: t(7) = wvy: t(8) = wvz
+        Else
+            t(0) = ux: t(3) = uy: t(6) = uz
+            t(1) = wvy * uz - wvz * uy: t(4) = wvz * ux - wvx * uz: t(7) = wvx * uy - wvy * ux
+            t(2) = wvx: t(5) = wvy: t(8) = wvz
+        End If
+        t(9) = vx: t(10) = vy: t(11) = vz: t(12) = 1#
+        hs.ApplyTransform mu.CreateTransform(t)
+        Note "  reading " & k & ": the box's extreme along w at " & BoxText(hs)
+        If hs.GetExtremePoint(wvx, wvy, wvz, px, py, pz) Then
+            If Abs((px - vx) * wvx + (py - vy) * wvy + (pz - vz) * wvz) < 0.001 Then
+                Set cut = b.Copy
+                res = cut.Operations2(SWBODYCUT, hs, e1)
+                If e1 = swBodyOperationNoError And Not IsEmpty(res) Then
+                    If UBound(res) = 0 Then Set MitreCut = res(0): Exit Function
+                End If
+                Fail bName(i) & ": the mitre cut failed (" & e1 & ")."
+            End If
+        End If
+    Next k
+    Fail bName(i) & ": neither reading of the frame put the cutter's face on the mitre plane."
 End Function
 
 
@@ -378,28 +508,28 @@ End Function
 
 
 ' The body the last feature made: the one not yet named. Named, painted.
-Private Sub NameNewBody(ByVal i As Long)
+Private Sub NameNewBody(ByVal gi As Long)
     Dim bodies As Variant, body As SldWorks.Body2, found As SldWorks.Body2
     Dim k As Long, n As Long
     bodies = swPart.GetBodies2(swSolidBody, True)
-    If IsEmpty(bodies) Then Fail "no body after making " & bName(i) & "."
-    If UBound(bodies) + 1 <> i + 1 Then _
-        Fail "after " & bName(i) & " the part has " & (UBound(bodies) + 1) & " bodies, expected " & (i + 1) & " (a body merged)."
+    If IsEmpty(bodies) Then Fail "no body after making " & gName(gi) & "."
+    If UBound(bodies) + 1 <> gi + 1 Then _
+        Fail "after " & gName(gi) & " the part has " & (UBound(bodies) + 1) & " bodies, expected " & (gi + 1) & " (a body merged)."
     For k = 0 To UBound(bodies)
         Set body = bodies(k)
-        If Not IsTaken(body.Name, i) Then Set found = body: n = n + 1
+        If Not IsTaken(body.Name, gi) Then Set found = body: n = n + 1
     Next k
-    If n <> 1 Then Fail n & " unnamed bodies after " & bName(i) & ", expected 1."
-    found.Name = bName(i)
-    If found.Name <> bName(i) Then Fail "a body did not take the name " & bName(i) & "."
-    PaintBody found, bRGB(i, 0), bRGB(i, 1), bRGB(i, 2)
+    If n <> 1 Then Fail n & " unnamed bodies after " & gName(gi) & ", expected 1."
+    found.Name = gName(gi)
+    If found.Name <> gName(gi) Then Fail "a body did not take the name " & gName(gi) & "."
+    PaintBody found, bRGB(gFirst(gi), 0), bRGB(gFirst(gi), 1), bRGB(gFirst(gi), 2)
 End Sub
 
 
 Private Function IsTaken(ByVal nm As String, ByVal upTo As Long) As Boolean
     Dim j As Long
     For j = 0 To upTo - 1
-        If nm = bName(j) Then IsTaken = True: Exit Function
+        If nm = gName(j) Then IsTaken = True: Exit Function
     Next j
 End Function
 
@@ -409,27 +539,57 @@ End Function
 '==================================================================
 Private Sub Verify()
     Dim bodies As Variant, body As SldWorks.Body2, mp As Variant
-    Dim i As Long, k As Long, hit As Long, vSum As Double
+    Dim gi As Long, i As Long, k As Long, hit As Long, vSum As Double, vG As Double, vMax As Double
+    Dim lo(2) As Double, hi(2) As Double, x As Variant, ok As Boolean
     bodies = swPart.GetBodies2(swSolidBody, True)
     If IsEmpty(bodies) Then Fail "the part has no solid body."
-    If UBound(bodies) + 1 <> nB Then Fail "the part has " & (UBound(bodies) + 1) & " bodies, not " & nB & "."
-    For i = 0 To nB - 1
+    If UBound(bodies) + 1 <> nG Then Fail "the part has " & (UBound(bodies) + 1) & " bodies, not " & nG & "."
+    For gi = 0 To nG - 1
+        vG = 0#: vMax = 0#
+        For k = 0 To 2: lo(k) = 1E+30: hi(k) = -1E+30: Next k
+        For i = gFirst(gi) To gLast(gi)
+            vG = vG + bV(i)
+            If bV(i) > vMax Then vMax = bV(i)
+            For k = 0 To 2
+                If bBox(i, k) < lo(k) Then lo(k) = bBox(i, k)
+                If bBox(i, 3 + k) > hi(k) Then hi(k) = bBox(i, 3 + k)
+            Next k
+        Next i
         hit = 0
         For k = 0 To UBound(bodies)
             Set body = bodies(k)
-            If body.Name = bName(i) Then
+            If body.Name = gName(gi) Then
                 hit = hit + 1
                 mp = body.GetMassProperties(1#)
-                If Abs(mp(3) - bV(i)) > VOL_TOL * bV(i) Then _
-                    Fail bName(i) & " is " & Fmt(mp(3)) & " m3, expected " & Fmt(bV(i)) & " m3."
-                If Not BoxIs(body, i) Then Fail bName(i) & " sits at " & BoxText(body) & ", expected " & WantText(i) & "."
+                If gFirst(gi) = gLast(gi) Then
+                    If Abs(mp(3) - vG) > VOL_TOL * vG Then Fail gName(gi) & " is " & Fmt(mp(3)) & " m3, expected " & Fmt(vG) & " m3."
+                Else
+                    ' the joined runs overlap at the bends (a run is lengthened by r tan(turn / 2)): the union is
+                    ' under the sum of the runs, over the largest, and within a few percent of the sum
+                    If mp(3) > vG * (1# + VOL_TOL) Or mp(3) < 0.9 * vG Or mp(3) < vMax Then _
+                        Fail gName(gi) & " is " & Fmt(mp(3)) & " m3 joined, its runs add to " & Fmt(vG) & " m3."
+                End If
+                x = ExactBox(body)
+                ok = True
+                For i = 0 To 2
+                    If gFirst(gi) = gLast(gi) Then
+                        If Abs(x(i) - lo(i)) > BOX_TOL Or Abs(x(3 + i) - hi(i)) > BOX_TOL Then ok = False
+                    Else
+                        ' joined at the mitres: inside the runs' joint box (their lengthened caps are cut flush),
+                        ' and as long as it in every direction but the bends' own
+                        If x(i) < lo(i) - BOX_TOL Or x(3 + i) > hi(i) + BOX_TOL Then ok = False
+                        If (x(3 + i) - x(i)) < 0.9 * (hi(i) - lo(i)) Then ok = False
+                    End If
+                Next i
+                If Not ok Then Fail gName(gi) & " sits at " & BoxText(body) & ", expected x " & Fmt(lo(0)) & " .. " & Fmt(hi(0)) & _
+                    ", y " & Fmt(lo(1)) & " .. " & Fmt(hi(1)) & ", z " & Fmt(lo(2)) & " .. " & Fmt(hi(2)) & "."
                 vSum = vSum + mp(3)
+                Note "body " & gName(gi) & " (" & bKind(gFirst(gi)) & ", " & (gLast(gi) - gFirst(gi) + 1) & " run(s)): " & Fmt(mp(3)) & " m3 (runs " & Fmt(vG) & ")"
             End If
         Next k
-        If hit <> 1 Then Fail hit & " bodies named " & bName(i) & ", expected 1."
-        Note "body " & bName(i) & " (" & bKind(i) & "): " & Fmt(bV(i)) & " m3, " & WantText(i)
-    Next i
-    Note nB & " bodies, each its volume and extent; " & Fmt(vSum) & " m3 in all"
+        If hit <> 1 Then Fail hit & " bodies named " & gName(gi) & ", expected 1."
+    Next gi
+    Note nG & " bodies, each its volume and extent; " & Fmt(vSum) & " m3 in all"
 End Sub
 
 
