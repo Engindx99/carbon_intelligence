@@ -85,9 +85,9 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
         self.near(gn["D_neck"], 4.950, 0.001)
         self.near(gn["neck"], 2.475, 0.001)          # 0.5 neck D (the ILC reference images, 28 Nov 2026)
         self.near(cal["h_roof"], 1.067, 0.001)       # 50 deg roof cone, R 3.370 -> r_neck 2.475
-        self.near(gn["x_leg"], 6.120, 0.001)         # R + r_leg + 1 m (leg_calciner_gap); the elbow carries the flow 1.697 m on to the housing at 7.817
+        self.near(gn["x_leg"], 7.620, 0.001)         # R + r_leg + 2.5 m (leg_calciner_gap, 30 Nov 2026); the elbow carries the flow 1.697 m on to the housing at 9.317
         self.near(gn["y_off"], 0.0, 1e-12)
-        self.near(gn["z_end"], 32.522, 0.001)        # the mouth's centre: C5's roof plane (c5_over_tertiary_air 9.0 since 29 Nov 2026)
+        self.near(gn["z_end"], 34.522, 0.001)        # the mouth centre: C5 roof plane (c5_over_tertiary_air 11.0 since 30 Nov 2026)
         self.near(gn["outlet_area"], 13.606, 0.001)  # pi r^2 / cos 45 deg
 
     def test_the_gooseneck_pieces(self):
