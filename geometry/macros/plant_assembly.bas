@@ -35,8 +35,8 @@ Const LINE_KEY As String = "2500"
 ' From geometry/plant_geometry.yaml through geometry/plant_geometry.py;
 ' change the source and run: python3 tools/gen_geometry.py
 Const N_PARTS                      As Double  = 15           ' the tower's components [derived]
-Const TWR_1                        As String  = "kiln_inlet_chamber|kiln_inlet_chamber.SLDPRT|0|0|1|1|0|0|0|1|0|0|6.6|0;calciner|calciner.SLDPRT|1|0|0|0|0|-1|0|1|0|0|12.550030915|0;C5_1|C5_plant.SLDPRT|1|0|0|0|0|-1|0|1|0|8.3702|27.240589231|4.802222222;C4_1|C4_r4.SLDPRT|-0.684419223|0|-0.729088696|-0.729088696|0|0.684419223|0|1|0|8.3702|41.772335263|-2.000625863;C3_1|C4_s3.SLDPRT|0.957268782|0|0.289199721|0.289199721|0|-0.957268782|0|1|0|11.771624043|55.872335263|3.890813397;C2_1|C4_s2.SLDPRT|-0.36146102|0|-0.932387221|-0.932387221|0|0.36146102|0|1|0|14.320015789|69.972335263|-2.416677513;C1_twin_1|C1_twin.SLDPRT|-1|0|0|0|0|1|0|1|0|14.320015789|91.289721624|4.310708848;C5_2|C5_plant_m.SLDPRT|1|0|0|0|0|-1|0|1|0|-8.3702|27.240589231|4.802222222;C4_2|C4_r4_m.SLDPRT|-0.684419223|0|0.729088696|0.729088696|0|0.684419223|0|1|0|-8.3702|41.772335263|-2.000625863;" ' plant_geometry.tower_placement() parts
-Const TWR_2                        As String  = "C3_2|C4_s3_m.SLDPRT|0.957268782|0|-0.289199721|-0.289199721|0|-0.957268782|0|1|0|-11.771624043|55.872335263|3.890813397;C2_2|C4_s2_m.SLDPRT|-0.36146102|0|0.932387221|0.932387221|0|0.36146102|0|1|0|-14.320015789|69.972335263|-2.416677513;C1_twin_2|C1_twin_m.SLDPRT|-1|0|0|0|0|1|0|1|0|-14.320015789|91.289721624|4.310708848;kiln_outlet|kiln_outlet_assembly.SLDASM|1|0|0|0|0.999550304|0.029986509|0|-0.029986509|0.999550304|0|10|3.4;meal_pipes|meal_pipes.SLDPRT|1|0|0|0|0|-1|0|1|0|0|0|0;ta_duct|ta_duct.SLDPRT|1|0|0|0|0|-1|0|1|0|0|0|0;" ' plant_geometry.tower_placement() parts
+Const TWR_1                        As String  = "kiln_inlet_chamber|kiln_inlet_chamber.SLDPRT|0|0|-1|-1|0|0|0|1|0|0|6.6|0;calciner|calciner.SLDPRT|-1|0|0|0|0|1|0|1|0|0|12.550030915|0;C5_1|C5_plant.SLDPRT|1|0|0|0|0|-1|0|1|0|11.492130009|31.040589231|4.802222222;C4_1|C4_r4.SLDPRT|0.125159199|0|0.992136671|0.992136671|0|-0.125159199|0|1|0|7.493516231|45.572335263|10.305841933;C3_1|C4_s3.SLDPRT|0.54185565|0|-0.840471566|-0.840471566|0|-0.54185565|0|1|0|14.094290654|59.672335263|8.660084029;C2_1|C4_s2.SLDPRT|0.125159199|0|0.992136671|0.992136671|0|-0.125159199|0|1|0|10.095676876|73.772335263|14.16370374;C1_twin_1|C1_twin.SLDPRT|0.809016994|0|0.587785252|0.587785252|0|-0.809016994|0|1|0|14.049935366|95.089721624|8.721133846;C5_2|C5_plant_m.SLDPRT|1|0|0|0|0|-1|0|1|0|-11.492130009|31.040589231|4.802222222;C4_2|C4_r4_m.SLDPRT|0.125159199|0|-0.992136671|-0.992136671|0|-0.125159199|0|1|0|-7.493516231|45.572335263|10.305841933;" ' plant_geometry.tower_placement() parts
+Const TWR_2                        As String  = "C3_2|C4_s3_m.SLDPRT|0.54185565|0|0.840471566|0.840471566|0|-0.54185565|0|1|0|-14.094290654|59.672335263|8.660084029;C2_2|C4_s2_m.SLDPRT|0.125159199|0|-0.992136671|-0.992136671|0|-0.125159199|0|1|0|-10.095676876|73.772335263|14.16370374;C1_twin_2|C1_twin_m.SLDPRT|0.809016994|0|-0.587785252|-0.587785252|0|-0.809016994|0|1|0|-14.049935366|95.089721624|8.721133846;kiln_outlet|kiln_outlet_assembly.SLDASM|-1|0|0|0|0.999550304|-0.029986509|0|-0.029986509|-0.999550304|0|10|-3.4;meal_pipes|meal_pipes.SLDPRT|1|0|0|0|0|-1|0|1|0|0|0|0;ta_duct|ta_duct.SLDPRT|1|0|0|0|0|-1|0|1|0|0|0|0;" ' plant_geometry.tower_placement() parts
 Const TWR_3                        As String  = ""           ' plant_geometry.tower_placement() parts
 Const TWR_4                        As String  = ""           ' plant_geometry.tower_placement() parts
 ' END GENERATED
@@ -249,3 +249,26 @@ End Sub
 Private Function Fmt(ByVal v As Double) As String
     Fmt = Format(v, "0.###")
 End Function
+
+
+' Close-up views of the gooseneck over the calciner and its C5s (plant frame x +-13, y -9..9, z 34..50 m ->
+' the SW frame (x, z, -y)): python3 tools/sw_run.py plant_assembly.closeup. Opens the saved assembly, writes
+' plant_assembly_closeup_<view>.jpg next to it.
+Sub closeup()
+    Dim swApp As SldWorks.SldWorks, doc As SldWorks.ModelDoc2, e As Long, w As Long
+    Dim outDir As String, vn As Variant, vw As Variant, k As Long
+    Set swApp = Application.SldWorks
+    outDir = OUT_ROOT & LINE_KEY & "\"
+    Set doc = swApp.OpenDoc6(outDir & "plant_assembly.SLDASM", swDocASSEMBLY, swOpenDocOptions_Silent, "", e, w)
+    If doc Is Nothing Then Exit Sub
+    vn = Array("front", "back", "right", "left", "isometric")
+    k = 0
+    For Each vw In Array(swFrontView, swBackView, swRightView, swLeftView, swIsometricView)
+        doc.ShowNamedView2 "", CLng(vw)
+        doc.ViewZoomTo2 -14#, 38#, -9#, 14#, 58#, 9#
+        doc.GraphicsRedraw2
+        doc.Extension.SaveAs outDir & "plant_assembly_closeup_" & vn(k) & ".jpg", swSaveAsCurrentVersion, swSaveAsOptions_Silent, Nothing, e, w
+        k = k + 1
+    Next vw
+    swApp.CloseDoc doc.GetTitle
+End Sub

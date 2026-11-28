@@ -480,37 +480,51 @@ def gooseneck(g):
     r_n = gooseneck_neck_radius(g)
     D_n = 2.0 * r_n
     gamma = math.radians(v(gn["arm_angle"]))
-    theta = math.radians(v(gn["leg_cut_angle"]))
+    eps = math.radians(v(gn["elbow_angle"]))
+    L_e = v(gn["elbow_length"])
+    x_run = L_e * math.sin(eps)                      # the elbow's run away from the calciner
     l_n = v(gn["neck_over_D_neck"]) * D_n
     s = v(gn["arm_setback_over_D_leg"]) * 2.0 * r_l
     sg, cg = math.sin(gamma), math.cos(gamma)
 
     z_n0 = cal["z_neck_base"]                        # the neck's foot, on the roof cone's top
     z_n = z_n0 + l_n                                 # its top, where the arms' axes cross
-    x_leg = tower_x5(g) - c5_leg_to_axis(g)          # the legs' axes: C5's inlet duct starts under them
-    t_arm = s + x_leg / sg                           # an arm's axis, start to the mitre node
-    z_j = z_n + x_leg / math.tan(gamma)              # the mitre node
-    # the legs end at C5's inlet axis: C5 stands over the tertiary air duct by its clearance,
-    # its inlet r_leg under its roof (the same rule layout() places C5 by)
+    x_leg = tower_x5(g) - c5_leg_to_axis(g) - x_run  # the legs' axes; the elbow carries the flow x_run on, over C5's housing
+    # arm (rising at gamma from the vertical) -> level piece -> piece falling at delta below the horizontal
+    # -> vertical leg; nodes A (arm/level), B (level/descent), C (descent/leg)
+    delta = math.radians(v(gn["descent_angle"]))
+    La, Lh = v(gn["arm_axis_length"]), v(gn["level_length"])
+    t_arm = s + La                                   # an arm's axis, start to node A
+    x_a, z_a = La * sg, z_n + La * cg
+    x_b = x_a + Lh
+    if x_leg - x_b <= 0.0:
+        raise ValueError(f"the gooseneck's arm and level piece ({x_b:.2f} m) reach past the legs' x ({x_leg:.2f} m)")
+    l_desc = (x_leg - x_b) / math.cos(delta)
+    z_c = z_a - (x_leg - x_b) * math.tan(delta)      # node C, the leg's top
+    z_j = z_a                                        # (the highest node)
     ta, c5h = calciner_inlets(g)["tertiary_air"], cyclone(g, "C5")["height"]
-    z_end = ta["z"] + 0.5 * ta["D"] + v(g["layout"]["c5_over_tertiary_air"]) + c5h - r_l
-    l_leg = z_j - z_end                              # a leg's axis, mitre node to its end
-    if l_leg <= r_l * math.tan(theta) + r_l:
-        raise ValueError(f"the gooseneck's legs ({l_leg:.2f} m) are too short to end at z {z_end:.2f} m")
+    z_end = ta["z"] + 0.5 * ta["D"] + v(g["layout"]["c5_over_tertiary_air"]) + c5h   # the mouth's centre: C5's roof plane
+    z_e = z_end + L_e * math.cos(eps)                # the leg's foot, the mitre into the elbow
+    l_leg = z_c - z_e                                # a leg's axis, node C to the elbow's mitre
+    e_c = r_l * math.tan(0.5 * (0.5 * math.pi - delta))
+    e_e = r_l * math.tan(0.5 * eps)
+    if l_leg <= e_c + e_e:
+        raise ValueError(f"the gooseneck's legs ({l_leg:.2f} m) are too short for their mitres ({e_c + e_e:.2f} m)")
 
-    # the arch's top: the arm's upper edge where the mitre plane (normal d_arm + d_leg) cuts it
-    d_a, d_b = (sg, cg), (0.0, -1.0)
-    m = (d_a[0] + d_b[0], d_a[1] + d_b[1])
-    mn = math.hypot(*m)
-    m = (m[0] / mn, m[1] / mn)
-    n_up = (-cg, sg)
-    dt = -r_l * (m[0] * n_up[0] + m[1] * n_up[1]) / (m[0] * d_a[0] + m[1] * d_a[1])
-    crown = z_j + dt * cg + r_l * sg
+    # the arch's top: the outer corner of the mitre at A, r (n_a + n_b) / (1 + d_a . d_b) off the node
+    if Lh > 0.0:
+        n_a, n_b, dd = (-cg, sg), (0.0, 1.0), sg
+    else:                                            # no level piece: the apex's one mitre, arm into the falling piece
+        n_a, n_b, dd = (-cg, sg), (math.sin(delta), math.cos(delta)), math.sin(gamma - delta)
+        e_a = r_l * math.tan(0.5 * ((0.5 * math.pi - gamma) + delta))
+        if l_desc <= e_a + e_c or t_arm - s <= e_a:
+            raise ValueError("the gooseneck's apex mitre does not fit the arm and the falling piece")
+    crown = z_a + r_l * (n_a[1] + n_b[1]) / (1.0 + dd)
 
     o_na, o_aa, o_all = _gn_shared(
         round(r_n, 12), round(r_l, 12), round(z_n0, 12), round(z_n, 12), round(s, 12), gamma)
     a_n, a_l = math.pi * r_n * r_n, math.pi * r_l * r_l
-    arm_len = t_arm + l_leg
+    arm_len = t_arm + Lh + l_desc + l_leg + L_e
     volume = a_n * l_n + 2.0 * a_l * arm_len - 2.0 * o_na - o_aa + o_all
 
     return {
@@ -520,17 +534,24 @@ def gooseneck(g):
         "setback": s,
         "arm_angle": math.degrees(gamma),
         "arm_piece": t_arm,
+        "level": Lh,
+        "descent": l_desc,
+        "descent_angle": math.degrees(delta),
+        "x_level_end": x_b,
+        "z_leg_top": z_c,
         "leg": l_leg,
-        "leg_cut_angle": math.degrees(theta),
-        "outlet_area": a_l / math.cos(theta),
+        "elbow": L_e,
+        "elbow_angle": math.degrees(eps),
+        "x_mouth": x_leg + x_run,
+        "z_elbow_top": z_e,
+        "outlet_area": a_l / math.cos(eps),
         "x_leg": x_leg,
         "z_neck_base": z_n0,
         "z_split": z_n,                             # the neck's top
-        "z_node": z_j,                              # the mitre node
+        "z_node": z_j,                              # node A (arm / level piece), the highest
         "crown": crown,
         "z_end": z_end,
         "end_over_H": (z_end - cal["z_throat_top"]) / cal["H"],
-        "z_leg_foot": z_end - r_l * math.tan(theta),
         "y_off": 0.0,                               # the Y stands over the vessel's axis
         "arm_length": arm_len,
         "overlap_neck_arm": o_na,
@@ -2164,7 +2185,8 @@ def tower_layout(g):
     # in front of it (-y) by the duct's offset, c5_inlet_duct_L out along +x; C4 one column offset behind C5 (+y)
     y_arm = 0.0
     y5 = y_arm - yd
-    y4 = y5 + lay["column_offset"]
+    ph = math.radians(v(g["layout"]["tower_c4_dir_deg"]))
+    y4 = y5 + lay["column_offset"] * math.sin(ph)
     gap = v(g["layout"]["tower_calciner_gap"])
     R = cal["R"]
     x5 = tower_x5(g)
@@ -2178,12 +2200,16 @@ def tower_layout(g):
     off = lay["column_offset"]
     s3 = math.radians(v(g["layout"]["tower_swing_deg"]))
     s2 = math.radians(v(g["layout"]["tower_swing_c2_deg"]))
-    c3 = (x5 + off * math.sin(s3), y4 - off * math.cos(s3))
-    c2 = (c3[0] - off * math.sin(s2), c3[1] + off * math.cos(s2))
-    cols = {5: (x5, y5), 4: (x5, y4), 3: c3, 2: c2}
+    # (the swings are measured from the column's direction u = C5 -> C4: C3 is off from C4, turned s3 from -u;
+    # C2 off from C3, turned -s2 from u; with u = +y these are the formulas of 24-28 Nov)
+    ux, uy = math.cos(ph), math.sin(ph)
+    p4 = (x5 + off * ux, y4)
+    c3 = (p4[0] + off * (-ux * math.cos(s3) + uy * math.sin(s3)), p4[1] + off * (-uy * math.cos(s3) - ux * math.sin(s3)))
+    c2 = (c3[0] + off * (ux * math.cos(s2) - uy * math.sin(s2)), c3[1] + off * (uy * math.cos(s2) + ux * math.sin(s2)))
+    cols = {5: (x5, y5), 4: p4, 3: c3, 2: c2}
     return {"cols": cols, "x": x5, "y_arm": y_arm, "yd": yd, "c5_duct_L": L_in,
             "clear_c5": math.hypot(x5, y5) - R - 0.5 * c5["D_barrel"],
-            "clear_c4": math.hypot(x5, y4) - R - 0.5 * c4["D_barrel"]}
+            "clear_c4": math.hypot(p4[0], y4) - R - 0.5 * c4["D_barrel"]}
 
 
 def c5_plant_inlet_L(g):
@@ -2194,6 +2220,93 @@ def c5_plant_inlet_L(g):
     arm's face x_leg). The arm is round (D_leg), the duct rectangular
     (W x H_inlet): the face is where they meet, no transition piece."""
     return tower_layout(g)["c5_duct_L"]
+
+
+def tower_plan_clearance(g):
+    """The smallest plan clearance of string 1's cyclones (barrels) to the calciner's wall and to the other
+    string (the mirror in x = 0), and of C5, C4 and C3, C2 to each other's neighbours' strings:
+    what a column turned about C5 (layout.tower_c4_dir_deg) must keep positive."""
+    tl, cal = tower_layout(g), calciner(g)
+    m = 1e9
+    for n in (5, 4, 3, 2):
+        r = 0.5 * cyclone(g, f"C{n}")["D_barrel"]
+        x, y = tl["cols"][n]
+        m = min(m, math.hypot(x, y) - cal["R"] - r)          # to the calciner's wall
+        m = min(m, 2.0 * x - 2.0 * r)                        # to the same cyclone of the other string
+        for n2 in (5, 4, 3, 2):
+            r2 = 0.5 * cyclone(g, f"C{n2}")["D_barrel"]
+            x2, y2 = tl["cols"][n2]
+            if n2 != n and abs(n2 - n) != 2:
+                m = min(m, math.hypot(x + x2, y - y2) - r - r2)     # to the other string's n2
+    return m
+
+
+def volute_contains(g, name, x, y):
+    """Whether the point (x, y) of a cyclone's own frame (barrel axis at the origin, gas
+    entering along +x) is inside its roof-level footprint: the barrel, the inlet duct, or the
+    volute's scroll (cyclone.bas: r = rS - W phi / pi, phi clockwise from +y over the +x side)."""
+    c = cyclone(g, name)
+    d = cyclone_duct_inlet(g, name)
+    R = 0.5 * c["D_barrel"]
+    if math.hypot(x, y) <= R:
+        return True
+    if -c["inlet_duct_length"] <= x <= 0.0 and d["y_inner"] <= y <= d["y_outer"]:
+        return True
+    if c["volute"] and x >= 0.0:
+        phi = math.atan2(x, y)                      # clockwise from +y
+        if 0.0 <= phi <= math.pi:
+            r_s = d["y_outer"]
+            return math.hypot(x, y) <= r_s - c["W_inlet"] * phi / math.pi
+    return False
+
+
+def gooseneck_hits(g, pad=0.3, meal=True):
+    """What the gooseneck's arms and legs (string 1) run into in the tower, as a list of
+    (what, point): the volute footprints (with their duct) of C4, C3 and C2 at the heights they
+    share, `pad` outside the pipe's wall, and the meal pipes. Sampled on rings round the axis."""
+    gn, lay, t = gooseneck(g), layout(g), tower_placement(g)
+    z0, rl = lay["z_calciner_throat"], 0.5 * gn["D_leg"]
+    zs, zn, ze, xl = z0 + gn["z_split"], z0 + gn["z_node"], z0 + gn["z_end"], gn["x_leg"]
+
+    def seg(a, b, n):
+        return [tuple(a[i] + (b[i] - a[i]) * k / n for i in range(3)) for k in range(n + 1)]
+
+    # the arms' axis, then the leg's up to the arch's crown (the mitre's outer corner stands over it) and down to its end
+    xa, xb = gn["x_level_end"] - gn["level"], gn["x_level_end"]
+    zc = z0 + gn["z_leg_top"]
+    axis = (seg((0.0, 0.0, zs), (xa, 0.0, zn), 60) + seg((xa, 0.0, zn), (xb, 0.0, zn), 30)
+            + seg((xb, 0.0, zn), (xl, 0.0, zc), 60) + seg((xl, 0.0, zc), (xl, 0.0, z0 + gn["z_elbow_top"]), 120)
+            + seg((xl, 0.0, z0 + gn["z_elbow_top"]), (gn["x_mouth"], 0.0, ze), 60))
+    hits = []
+    parts = {q["name"]: q for q in t["parts"]}
+    for n in (4, 3, 2):
+        q = parts[f"C{n}_1"]
+        R, o = q["R"], q["o"]
+        c = cyclone(g, f"C{n}")
+        z_hi = lay["z_roof"][n]
+        z_lo = z_hi - c["H_inlet"]
+        for a in axis:
+            if not z_lo - pad <= a[2] <= z_hi + pad:
+                continue
+            for k in range(24):
+                th = 2.0 * math.pi * k / 24
+                px, py = a[0] + (rl + pad) * math.cos(th), a[1] + (rl + pad) * math.sin(th)
+                dx, dy = px - o[0], py - o[1]
+                lx = dx * R[0][0] + dy * R[0][1]
+                ly = dx * R[1][0] + dy * R[1][1]
+                if volute_contains(g, f"C{n}", lx, ly):
+                    hits.append((f"C{n} volute", (round(px, 2), round(py, 2), round(a[2], 2))))
+                    break
+    for qm in (meal_routes(g) if meal else []):
+        if qm["string"] != 1:
+            continue
+        r = 0.5 * qm["D"]
+        for i in range(len(qm["pts"]) - 1):
+            for p_ in seg(qm["pts"][i], qm["pts"][i + 1], 40):
+                if any(math.dist(a, p_) - r - rl < pad for a in axis[::4]):
+                    hits.append((f"meal {qm['name']}", tuple(round(x, 2) for x in p_)))
+                    break
+    return hits
 
 
 def tower_placement(g):
@@ -2229,6 +2342,11 @@ def tower_placement(g):
         ct, st = math.cos(th), math.sin(th)
         return ((ct, st, 0.0), (-st, ct, 0.0), (0.0, 0.0, 1.0))
 
+    # the kiln line (chamber, calciner's tertiary stub, kiln, cooler) turned about the calciner's axis
+    # by layout.kiln_turn_deg (0: the kiln runs to -y; 180: to +y, user 29 Nov 2026)
+    kiln_turn = math.radians(v(g["layout"]["kiln_turn_deg"]))
+    fk = round(math.cos(kiln_turn))             # +1 / -1 (the turn is 0 or 180 deg)
+
     def apply(R, p):
         return tuple(sum(p[i] * R[i][k] for i in range(3)) for k in range(3))
 
@@ -2240,8 +2358,8 @@ def tower_placement(g):
 
     parts = [
         {"name": "kiln_inlet_chamber", "file": "kiln_inlet_chamber.SLDPRT",
-         "R": ((0.0, -1.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)), "o": (0.0, 0.0, lay["z_chamber_floor"])},
-        {"name": "calciner", "file": "calciner.SLDPRT", "R": rz(0.0), "o": (0.0, 0.0, z0)},
+         "R": ((0.0, -fk, 0.0), (fk, 0.0, 0.0), (0.0, 0.0, 1.0)), "o": (0.0, 0.0, lay["z_chamber_floor"])},
+        {"name": "calciner", "file": "calciner.SLDPRT", "R": rz(kiln_turn), "o": (0.0, 0.0, z0)},
     ]
     joints = []
     k = 1
@@ -2253,7 +2371,7 @@ def tower_placement(g):
     fc = duct5["face_centre"]
     face = apply(R5, (-c5_plant_inlet_L(g), fc[1], fc[2]))
     joints.append({"what": f"gooseneck arm {k} -> C5_{k} inlet duct", "kind": "face",
-                   "L": math.hypot(axis[5][0] + face[0] - gn["x_leg"], axis[5][1] + face[1] - y_arm),
+                   "L": math.hypot(axis[5][0] + face[0] - gn["x_mouth"], axis[5][1] + face[1] - y_arm),
                    "z": (z_arm, lay["z_dust"][5] + face[2]),
                    "note": "round arm (D_leg) on the rectangular duct (W x H_inlet), no transition"})
     below = 5
@@ -2276,7 +2394,8 @@ def tower_placement(g):
                        "axis_below": axis[below], "D": (c[below]["D_vortex"], r["D"])})
         below = n
     # the C1 twin, turned half round (its C1 either side of C3's riser): R1 on C2's axis
-    Rt = rz(math.pi)
+    # (turned with the column: layout.tower_c4_dir_deg 90 deg is the original)
+    Rt = rz(math.pi + math.radians(v(g["layout"]["tower_c4_dir_deg"]) - 90.0))
     r1 = apply(Rt, (0.0, tw["y_branch"], 0.0))
     o = (axis[2][0] - r1[0], axis[2][1] - r1[1], lay["z_dust"][1])
     parts.append({"name": f"C1_twin_{k}", "file": "C1_twin.SLDPRT", "R": Rt, "o": o})
@@ -2311,8 +2430,8 @@ def tower_placement(g):
     sec = chamber_section(g)
     al = sec["alpha"]
     sa, ca = math.sin(al), math.cos(al)
-    Rk = ((1.0, 0.0, 0.0), (0.0, -sa, ca), (0.0, -ca, -sa))
-    ok = (0.0, -sec["a"], lay["z_chamber_floor"] + sec["z_axis"])
+    Rk = ((fk, 0.0, 0.0), (0.0, -fk * sa, ca), (0.0, -fk * ca, -sa))
+    ok = (0.0, -fk * sec["a"], lay["z_chamber_floor"] + sec["z_axis"])
     parts.append({"name": "kiln_outlet", "file": "kiln_outlet_assembly.SLDASM", "R": Rk, "o": ok})
     # the meal pipes (meal_pipes.SLDPRT, built in the plant frame; meal_routes())
     parts.append({"name": "meal_pipes", "file": "meal_pipes.SLDPRT",
@@ -2322,7 +2441,7 @@ def tower_placement(g):
                   "R": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), "o": (0.0, 0.0, 0.0)})
     # the chamber's stub end (kiln_gas_inlet) is kiln.SLDPRT's back face (kiln_back, z_cfd0)
     se = sec["stub_end"]
-    p_ch = (0.0, -se[0], lay["z_chamber_floor"] + se[1])
+    p_ch = (0.0, -fk * se[0], lay["z_chamber_floor"] + se[1])
     p_kl = tuple(ok[i] + kl["z_cfd0"] * Rk[2][i] for i in range(3))
     joints.append({"what": "kiln_inlet_chamber kiln_gas_inlet -> kiln kiln_back", "kind": "face",
                    "L": math.dist(p_ch, p_kl)})
@@ -2366,6 +2485,10 @@ def meal_routes(g):
 
     entry = {}                 # the last into_riser's box (kept on the pipe for the assembly)
 
+    # the column's own x: +x turned with the column (tower_c4_dir_deg 90 deg: +x itself), what `want_x` sides mean
+    ph_c = math.radians(v(g["layout"]["tower_c4_dir_deg"]) - 90.0)
+    ex = (math.cos(ph_c), math.sin(ph_c))
+
     def into_riser(name, p0, drop, below, want_x=None, D=None):
         """p0 the dust outlet; below: the cyclone whose outlet pipe takes
         the meal; want_x: the x side (+-1) of the riser the pipe comes down on (None: the side the dust outlet is on).
@@ -2379,7 +2502,7 @@ def meal_routes(g):
         part_el = next(q for q in tp["parts"] if q["name"] == f"C{below - 1}_1")
         e_el = (part_el["R"][0][0], part_el["R"][0][1])
         away = (-e_el[1], e_el[0])
-        toward = (away[0] * (p0[0] - A[0]) + away[1] * (p0[1] - A[1])) if want_x is None else away[0] * want_x
+        toward = (away[0] * (p0[0] - A[0]) + away[1] * (p0[1] - A[1])) if want_x is None else (away[0] * ex[0] + away[1] * ex[1]) * want_x
         if toward < 0.0:
             away = (-away[0], -away[1])
         z_in = lay["z_roof"][below] + v(mr["entry_up"])
@@ -2447,7 +2570,8 @@ def meal_routes(g):
         ts_run = ts if h < 1e-9 else min(ts, (p1[2] - box["z_top"] - v(mr["box_vertical_min"])) / h)
         if ts_run < math.tan(math.radians(v(mr["min_slope"]))) - 1e-9:
             raise ValueError(f"meal_routes {name}: no room for a {v(mr['box_vertical_min']):g} m vertical run onto "
-                             f"the box under a run at min_slope")
+                             f"the box under a run at min_slope (plan run {h:.2f} m, drops from z {p1[2]:.2f} to the box top "
+                             f"{box['z_top']:.2f}: {p1[2] - box['z_top']:.2f} m)")
         p2 = (pipe[0], pipe[1], p1[2] - h * ts_run)
         p3 = (pipe[0], pipe[1], box["z_top"] - v(mr["box_entry_into"]))          # into the box, the pipe's outer edge kept over the ramp floor
         if not pts_t and p3[2] >= p2[2]:
@@ -2463,7 +2587,7 @@ def meal_routes(g):
     outs = [tuple(twin["o"][k] + sx * d_c1 * twin["R"][0][k] for k in range(3)) for sx in (-1.0, 1.0)]
     mid = tuple(0.5 * (outs[0][k] + outs[1][k]) for k in range(3))
     D1, Dt = mp[1]["D"], mp[1]["D"] * math.sqrt(2.0)
-    t_pts = into_riser("C1", mid, v(mr["drop"]), 3, math.copysign(1.0, mid[0] - cols[3][0]), D=Dt)
+    t_pts = into_riser("C1", mid, v(mr["drop"]), 3, math.copysign(1.0, (mid[0] - cols[3][0]) * ex[0] + (mid[1] - cols[3][1]) * ex[1]), D=Dt)
     t_entry = dict(entry)
     J_xy = t_pts[2][:2]
     drop1 = v(mr["drop"])
@@ -2569,7 +2693,8 @@ def tertiary_air_duct(g):
         raise ValueError("tertiary_air_duct: the hood's mouth is not vertical")
     ta = calciner_inlets(g)["tertiary_air"]
     z0 = layout(g)["z_calciner_throat"]
-    E = (ta["centre"][0], ta["centre"][1], z0 + ta["centre"][2])
+    fk = round(math.cos(math.radians(v(g["layout"]["kiln_turn_deg"]))))
+    E = (fk * ta["centre"][0], fk * ta["centre"][1], z0 + ta["centre"][2])
     D = ta["D"]
     r = 0.5 * D
     Rb = v(g["tertiary_air_duct"]["bend_R_over_D"]) * D
@@ -3524,16 +3649,21 @@ def column_offset(g):
     return max(r["offset"] for r in rs.values())
 
 
+def c5_mouth_a(g):
+    """The elbow's mouth (the horizontal cut of the leaning pipe) is an ellipse: its semi-axis along x."""
+    return 0.5 * v(g["gooseneck"]["D_leg"]) / math.cos(math.radians(v(g["gooseneck"]["elbow_angle"])))
+
+
 def c5_leg_to_axis(g):
     """The leg's axis to C5's barrel axis plane along the inlet duct (x): the leg's
     radius and the duct's straight run (yaml gooseneck.c5_inlet_run)."""
-    return 0.5 * v(g["gooseneck"]["D_leg"]) + v(g["gooseneck"]["c5_inlet_run"])
+    return c5_mouth_a(g) + v(g["gooseneck"]["c5_inlet_run"])
 
 
 def c5_inlet_duct_L(g):
     """C5's level inlet duct as the plant has it (C5_plant): its face back from the
     barrel's axis plane -- the leg's axis, the leg's radius and the back wall."""
-    return c5_leg_to_axis(g) + 0.5 * v(g["gooseneck"]["D_leg"]) + v(g["gooseneck"]["c5_inlet_back_wall"])
+    return c5_leg_to_axis(g) + c5_mouth_a(g) + v(g["gooseneck"]["c5_inlet_back_wall"])
 
 
 def c5_housing(g):
@@ -3545,7 +3675,7 @@ def c5_housing(g):
     barrel is clear of it, checked), `volume` that times the duct's height; midpoint rule."""
     gn = g["gooseneck"]
     c5, duct = cyclone(g, "C5"), cyclone_duct_inlet(g, "C5")
-    r_h = 0.5 * v(gn["D_leg"]) + v(gn["c5_housing_clearance"])
+    r_h = c5_mouth_a(g) + v(gn["c5_housing_clearance"])
     a = c5_leg_to_axis(g)
     cy = 0.5 * (duct["y_inner"] + duct["y_outer"])
     L_in = c5_inlet_duct_L(g)
@@ -3574,13 +3704,17 @@ def tower_x5(g):
     yd = 0.5 * (duct5["y_inner"] + duct5["y_outer"])
     gap = v(g["layout"]["tower_calciner_gap"])
     x = 0.0
-    for r_c, y in ((0.5 * c5["D_barrel"], -yd), (0.5 * c4["D_barrel"], column_offset(g) - yd)):
+    ph = math.radians(v(g["layout"]["tower_c4_dir_deg"]))
+    off = column_offset(g)
+    # (barrel radius, y, C4's x offset from C5's axis)
+    for r_c, y, dx in ((0.5 * c5["D_barrel"], -yd, 0.0), (0.5 * c4["D_barrel"], -yd + off * math.sin(ph), off * math.cos(ph))):
         d = cal["R"] + r_c + gap
         if d > abs(y):
-            x = max(x, math.sqrt(d * d - y * y))
+            x = max(x, math.sqrt(d * d - y * y) - dx)
     # the legs, at y = 0, stand leg_calciner_gap clear of the vessel's wall
     x_leg_min = cal["R"] + 0.5 * v(g["gooseneck"]["D_leg"]) + v(g["gooseneck"]["leg_calciner_gap"])
-    return max(x, x_leg_min + c5_leg_to_axis(g))
+    x_run = v(g["gooseneck"]["elbow_length"]) * math.sin(math.radians(v(g["gooseneck"]["elbow_angle"])))
+    return max(x, x_leg_min + x_run + c5_leg_to_axis(g))
 
 
 def layout(g):
@@ -3691,7 +3825,7 @@ def layout(g):
         "z_dust": z_dust,
         "z_roof": {s: z_dust[s] + c[s]["height"] for s in z_dust},
         "z_top": {s: top(s) for s in z_dust},
-        "z_c5_inlet": z_dust[5] + c[5]["height"] - r_leg,
+        "z_c5_inlet": z_dust[5] + c[5]["height"],
         "x_r1": x_outer,
         "d_c1": d_c1,
         "x_c1": (x_outer - d_c1, x_outer + d_c1),

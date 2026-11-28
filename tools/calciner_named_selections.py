@@ -115,12 +115,12 @@ def targets(g):
     """Each boundary: (centroid, area, a length its tolerance scales on)."""
     cal, gn, inl = pg.calciner(g), pg.gooseneck(g), pg.calciner_inlets(g)
     ta, meal, fuel = inl["tertiary_air"], inl["meal"], inl["fuel"]
-    leg_area = gn["outlet_area"]               # the legs' oblique ends: pi r^2 / cos(cut)
+    leg_area = gn["outlet_area"]               # the legs' oblique ends: pi r^2 / cos(elbow lean)
     (xm, zm), (yf, zf) = meal["end"], fuel["end"]
     return {
         "kiln_gas_inlet": ((0.0, 0.0, 0.0), math.pi * cal["r_throat"] ** 2, cal["D_throat"]),
-        "gas_outlet_1": ((gn["x_leg"], -gn["y_off"], gn["z_end"]), leg_area, gn["D_leg"]),
-        "gas_outlet_2": ((-gn["x_leg"], -gn["y_off"], gn["z_end"]), leg_area, gn["D_leg"]),
+        "gas_outlet_1": ((gn["x_mouth"], -gn["y_off"], gn["z_end"]), leg_area, gn["D_leg"]),
+        "gas_outlet_2": ((-gn["x_mouth"], -gn["y_off"], gn["z_end"]), leg_area, gn["D_leg"]),
         "tertiary_air_inlet": (ta["centre"], ta["end_area"], ta["D"]),
         "meal_feed_1": ((xm, 0.0, zm), meal["end_area"], meal["D"]),
         "meal_feed_2": ((-xm, 0.0, zm), meal["end_area"], meal["D"]),

@@ -131,10 +131,10 @@ Const C5_RISER_IN_ON               As Boolean = True         ' as C4
 Const C5_BOI_RADIUS                As Double  = 1.03         ' [model, preheater/cyclone_C5.md]
 Const C5_RISER_IN_OFFSET           As Double  = 7.018812     ' riser inlet axis from the barrel axis (the columns' offset) [derived]
 Const RISER_OWN_STUB               As Double  = 7.035957     ' plant variants: the riser inlet's vertical, from the roof below to the elbow's seam [m] [derived]
-Const C5_PLANT_L_INLET             As Double  = 4.1          ' C5_plant (c5_plant): the level duct run to the gooseneck arm's face [derived]
-Const C5_PLANT_HOUSING_R           As Double  = 1.95         ' C5_plant: the inlet housing's radius, on the leg's axis [derived]
-Const C5_PLANT_HOUSING_AX          As Double  = 2.25         ' C5_plant: the leg's axis, back from the barrel's axis plane (x = -this) [derived]
-Const C5_PLANT_V_HOUSING           As Double  = 5.62944      ' C5_plant: what the housing adds to the duct, m3 (plant_geometry.c5_housing) [derived]
+Const C5_PLANT_L_INLET             As Double  = 6.249747     ' C5_plant (c5_plant): the level duct run to the gooseneck arm's face [derived]
+Const C5_PLANT_HOUSING_R           As Double  = 2.674874     ' C5_plant: the inlet housing's radius, on the leg's axis [derived]
+Const C5_PLANT_HOUSING_AX          As Double  = 3.674874     ' C5_plant: the leg's axis, back from the barrel's axis plane (x = -this) [derived]
+Const C5_PLANT_V_HOUSING           As Double  = 25.931492    ' C5_plant: what the housing adds to the duct, m3 (plant_geometry.c5_housing) [derived]
 ' END GENERATED
 
 ' Per-cyclone values, assigned in SelectCyclone. Catalogue

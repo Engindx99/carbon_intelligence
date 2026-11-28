@@ -73,14 +73,14 @@ Koordinatlar: eksen **z**, fırın gazı giriş yüzü (boğazın altı) **z = 0
 | Gövde (koni + silindirler + halka + çatı konisi) |  | **1009.711** |
 | 1 domen (boğaz + gövde) |  | 1033.797 |
 | 2 + boyun | Ø4.950 düz, boy 2.475, z 33.533 .. 36.007 (çatı konisinin tepesinden) | 1081.419 (+47.622) |
-| 3a + kol +x | Ø3.5, boyun tepesinden (0.525 geriden başlayan eksen) x–z düzleminde düşeyden 45° yukarı-dışa, eksen 9.180, mitre düğümü z 42.128 (kemer tepesi z 46.352), dikey bacak 15.155 (x = 6.120), eğik uç 45° (eksen noktası z 26.972) → gas_outlet_1 | 1308.950 (+234.135 − ortak 6.604) |
-| 3b + kol −x | boyunla ortak 6.604, kolların ortak hacmi 13.176, üçünün 1.924 (sayısal) → gas_outlet_2 | 1525.230 |
-| 5a / 5b + farin dağıtma kutusu ve dikey borusu ±x | Ø0.8485 dikey boru, 1 m, kutunun üst yüzünde; kutu kama: genişlik 1.833, arka yüz ρ 4.431, yüksekliği 0.000; taban ρ 3.243'den teğet düzleme (ρ 3.370) düz, sonra 60° rampa (teğet düzlemdeki pencere 1.837 yüksek, gövdeye açık), z 10.491 .. 12.328; boru ekseni ρ 3.901, üst yüzü (meal_feed) (±3.901, 0, 13.328) | 1527.723 / 1530.215 (+2.4924 her biri: kutu 1.9269, boru 0.5654) |
-| 6 + tersiyer hava | Ø2.4393, teğetsel, ekseni y boyunca, x -2.101, z 8.271; üst kenarı z 9.491, yüzü y -6.370 (−y'den, fırına paralel) | 1548.302 (+18.087) |
-| 7a / 7b + yakıt boruları ±y | Ø0.2828, 30°, eksenleri duvarı z 11.409'da keser; uç yüzleri (0, ±4.236, 11.909) | 1548.365 / 1548.427 (+0.0629 her biri) |
+| 3a + kol +x | Ø3.5, boyun tepesinden (0.525 geriden başlayan eksen) x–z düzleminde düşeyden 36° yukarı-dışa, eksen 7.525, düğüm A z 41.671 (kemer tepesi z 44.357), yatay 0.000, 45° aşağı eğimli 2.836, düğüm C z 39.665, dikey bacak 5.445 (x = 6.120), dirsek 2.400 (45° kalsinatörden uzağa), ağız yatay kesim, merkez x 7.817, z 32.522 (C5 çatısı) → gas_outlet_1 | 1250.800 (+175.171 − ortak 5.790) |
+| 3b + kol −x | boyunla ortak 5.790, kolların ortak hacmi 15.553, üçünün 1.985 (sayısal) → gas_outlet_2 | 1406.613 |
+| 5a / 5b + farin dağıtma kutusu ve dikey borusu ±x | Ø0.8485 dikey boru, 1 m, kutunun üst yüzünde; kutu kama: genişlik 1.833, arka yüz ρ 4.431, yüksekliği 0.000; taban ρ 3.243'den teğet düzleme (ρ 3.370) düz, sonra 60° rampa (teğet düzlemdeki pencere 1.837 yüksek, gövdeye açık), z 10.491 .. 12.328; boru ekseni ρ 3.901, üst yüzü (meal_feed) (±3.901, 0, 13.328) | 1409.106 / 1411.598 (+2.4924 her biri: kutu 1.9269, boru 0.5654) |
+| 6 + tersiyer hava | Ø2.4393, teğetsel, ekseni y boyunca, x -2.101, z 8.271; üst kenarı z 9.491, yüzü y -6.370 (−y'den, fırına paralel) | 1429.684 (+18.087) |
+| 7a / 7b + yakıt boruları ±y | Ø0.2828, 30°, eksenleri duvarı z 11.409'da keser; uç yüzleri (0, ±4.236, 11.909) | 1429.747 / 1429.810 (+0.0629 her biri) |
 | **Uyarı: eski CFD sonuçları** | Bu belgedeki CFD sonuçları (η, p_CO2, VDZ) 15 Kas 2026 öncesi, doğrudan Y gooseneck'iyle alındı; kaz boynu + düşey kanal + Y + yatay kollu bu katıyla yeniden koşulmalı | — |
-| Yeniden koşu: domen | geometry/output/2500/calciner.step; sınır adları ve yüz boyutları geometry/output/2500/calciner_named_selections.py | 1548.427 |
-| Yeniden koşu: çıkışlar | gas_outlet_1 / gas_outlet_2: bacağın eğik ucu (45°, kalsinatöre bakar), merkez x = ±6.120, y = 0, z 26.972 | 13.606 m² her biri |
+| Yeniden koşu: domen | geometry/output/2500/calciner.step; sınır adları ve yüz boyutları geometry/output/2500/calciner_named_selections.py | 1429.810 |
+| Yeniden koşu: çıkışlar | gas_outlet_1 / gas_outlet_2: dirseğin yatay ağzı (C5 çatısında, 45° eğik borunun kesiti), merkez x = ±7.817, y = 0, z 32.522 | 13.606 m² her biri |
 <!-- END GENERATED -->
 
 Kollar x–z düzleminde ayna simetriktir; başlangıç diskleri boynun içinde, kendi tarafında boynun kenarına teğettir. Tersiyer hava kanalı −y tarafında, +x'ten (başlık tarafı) gelir. Farin boruları ±x'te, y = 0 düzleminde; yakıt boruları ±y'de, x = 0 düzlemindedir. Hepsinin ekseni gövdeden dışarı doğru yükselir. Boğazın boyu `THROAT_LEN_OVER_D` (modelleme parametresi).

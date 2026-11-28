@@ -85,9 +85,9 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
         self.near(gn["D_neck"], 4.950, 0.001)
         self.near(gn["neck"], 2.475, 0.001)          # 0.5 neck D (the ILC reference images, 28 Nov 2026)
         self.near(cal["h_roof"], 1.067, 0.001)       # 50 deg roof cone, R 3.370 -> r_neck 2.475
-        self.near(gn["x_leg"], 6.120, 0.001)         # R + r_leg + 1 m (leg_calciner_gap); C5 at 8.370 = leg + r_leg + 0.5 m run
+        self.near(gn["x_leg"], 6.120, 0.001)         # R + r_leg + 1 m (leg_calciner_gap); the elbow carries the flow 1.697 m on to the housing at 7.817
         self.near(gn["y_off"], 0.0, 1e-12)
-        self.near(gn["z_end"], 26.972, 0.001)        # C5's inlet axis (c5_over_tertiary_air 5.2 since 28 Nov 2026)
+        self.near(gn["z_end"], 32.522, 0.001)        # the mouth's centre: C5's roof plane (c5_over_tertiary_air 9.0 since 29 Nov 2026)
         self.near(gn["outlet_area"], 13.606, 0.001)  # pi r^2 / cos 45 deg
 
     def test_the_gooseneck_pieces(self):
@@ -103,13 +103,22 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
         self.near(gn["z_neck_base"], cal["z_neck_base"], 1e-9)
         self.near(cal["z_neck_base"], cal["z_roof"] + cal["h_roof"], 1e-9)
         self.near(gn["z_split"], gn["z_neck_base"] + gn["neck"], 1e-9)
-        # the arm: its axis crosses the neck's top centre `setback` after its start and
-        # reaches the legs' x at the mitre node
-        self.near(gn["arm_piece"], gn["setback"] + gn["x_leg"] / math.sin(gam), 1e-9)
-        self.near(gn["z_node"], gn["z_split"] + gn["x_leg"] / math.tan(gam), 1e-9)
-        self.near(gn["leg"], gn["z_node"] - gn["z_end"], 1e-9)
+        # the arm: its axis crosses the neck's top centre `setback` after its start and reaches node A
+        # arm_axis_length on; then the level piece, then the piece falling at descent_angle out to the
+        # legs' x (node C), then the vertical leg to the end
+        dl = math.radians(gn["descent_angle"])
+        La = pg.v(self.g["gooseneck"]["arm_axis_length"])
+        self.near(gn["arm_piece"], gn["setback"] + La, 1e-9)
+        self.near(gn["z_node"], gn["z_split"] + La * math.cos(gam), 1e-9)
+        self.near(gn["x_level_end"], La * math.sin(gam) + gn["level"], 1e-9)
+        self.near(gn["descent"] * math.cos(dl), gn["x_leg"] - gn["x_level_end"], 1e-9)
+        self.near(gn["z_leg_top"], gn["z_node"] - gn["descent"] * math.sin(dl), 1e-9)
+        eps = math.radians(gn["elbow_angle"])
+        self.near(gn["z_elbow_top"], gn["z_end"] + gn["elbow"] * math.cos(eps), 1e-9)
+        self.near(gn["x_mouth"], gn["x_leg"] + gn["elbow"] * math.sin(eps), 1e-9)
+        self.near(gn["leg"], gn["z_leg_top"] - gn["z_elbow_top"], 1e-9)
         # a mitre between equal pipes adds the axis lengths
-        self.near(gn["arm_length"], gn["arm_piece"] + gn["leg"], 1e-9)
+        self.near(gn["arm_length"], gn["arm_piece"] + gn["level"] + gn["descent"] + gn["leg"] + gn["elbow"], 1e-9)
         # the arm's start disc lies inside the neck's cylinder
         s = gn["setback"]
         self.assertLess(s * math.sin(gam) + r_l * math.cos(gam), r_n)
@@ -117,20 +126,19 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
         # the legs stand clear of the vessel, over the start of C5's inlet duct: the leg's axis is the leg's
         # radius and the duct's straight run short of C5's axis (the tower's x)
         self.assertGreater(gn["x_leg"] - r_l, cal["R"])
-        self.near(gn["x_leg"], pg.tower_layout(self.g)["x"] - r_l - pg.v(self.g["gooseneck"]["c5_inlet_run"]), 1e-9)
-        # the arch's crown, by points: the highest point of the arm's surface where the mitre plane
-        # (normal d_arm + d_leg through the node) cuts it
+        self.near(gn["x_mouth"], pg.tower_layout(self.g)["x"] - pg.c5_mouth_a(self.g) - pg.v(self.g["gooseneck"]["c5_inlet_run"]), 1e-9)
+        # the arch's crown, by points: the highest point of the arm's surface where the mitre plane at A
+        # (normal d_arm + d_level through the node) cuts it
         d_a = (math.sin(gam), math.cos(gam))
-        m = (d_a[0], d_a[1] - 1.0)
+        d_b = (1.0, 0.0) if gn["level"] > 0.0 else (math.cos(dl), -math.sin(dl))     # no level piece: the apex's one mitre
+        m = (d_a[0] + d_b[0], d_a[1] + d_b[1])
         mn = math.hypot(*m)
         m = (m[0] / mn, m[1] / mn)
         n_up = (-math.cos(gam), math.sin(gam))
         best = -1e9
         for k in range(3600):
             f = 2.0 * math.pi * k / 3600
-            # a point of the arm's surface: axis point t along d_arm, offset r (cos f n_up + sin f y)
             off = (r_l * math.cos(f) * n_up[0], r_l * math.cos(f) * n_up[1])
-            # the mitre plane keeps m.(P - node) <= 0 ; the axis parameter at which the plane cuts this line
             t = -(m[0] * off[0] + m[1] * off[1]) / (m[0] * d_a[0] + m[1] * d_a[1])
             best = max(best, gn["z_node"] + t * d_a[1] + off[1])
         self.near(gn["crown"], best, 1e-3)
@@ -220,7 +228,7 @@ class TheMacrosAgreeWithTheSourceTest(unittest.TestCase):
             (gn_d["end_over_H"], "GN_OUTLET_AT_VESSEL_H"),
             (pg.v(gn["roof_angle"]), "GN_ROOF_DEG"), (pg.v(gn["neck_over_D_neck"]), "GN_NECK_OVER_D"),
             (pg.v(gn["arm_angle"]), "GN_ARM_DEG"), (pg.v(gn["arm_setback_over_D_leg"]), "GN_SETBACK_OVER_D"),
-            (pg.v(gn["leg_cut_angle"]), "GN_CUT_DEG"), (gn_d["x_leg"], "GN_X_LEG"),
+            (pg.v(gn["elbow_angle"]), "GN_ELBOW_DEG"), (pg.v(gn["elbow_length"]), "GN_ELBOW_LEN"), (gn_d["x_leg"], "GN_X_LEG"),
             (gn_d["overlap_neck_arm"], "GN_OVERLAP_NECK_ARM"), (gn_d["overlap_arms"], "GN_OVERLAP_ARMS"),
             (gn_d["overlap_all"], "GN_OVERLAP_ALL"),
             (pg.v(c["constriction_D_over_D"]), "RING_D_OVER_D"), (pg.v(c["constriction_wall_angle"]), "RING_WALL_DEG"),
@@ -417,15 +425,15 @@ class TheCalcinerSolidIsTheSourcesTest(unittest.TestCase):
             (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[1], gn["arm_angle"], "arm angle"),
             (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[2], gn["arm_piece"], "arm axis"),
             (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[3], gn["setback"], "arm setback"),
-            (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[4], gn["x_leg"], "legs x"),
+            (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[4], gn["x_level_end"] - gn["level"], "node A x"),
             (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[5], gn["z_node"], "mitre node z"),
             (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[6], gn["crown"], "crown"),
             (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[7], gn["overlap_neck_arm"], "neck x arm"),
             (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[8], gn["overlap_arms"], "arm x arm"),
             (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[9], gn["overlap_all"], "all three"),
-            (self.num(r"gooseneck legs: vertical, # m, ending in an oblique cut at # deg centred at z = # m \(outlet faces\)")[0], gn["leg"], "leg length"),
-            (self.num(r"gooseneck legs: vertical, # m, ending in an oblique cut at # deg centred at z = # m \(outlet faces\)")[1], gn["leg_cut_angle"], "leg cut angle"),
-            (self.num(r"gooseneck legs: vertical, # m, ending in an oblique cut at # deg centred at z = # m \(outlet faces\)")[2], gn["z_end"], "legs' end z"),
+            (self.num(r"gooseneck legs: vertical, # m, then the elbow # m leaning # deg away from the calciner to the mouth\'s centre at x = \+-# m, z = # m \(outlet faces, horizontal cut\)")[0], gn["leg"], "leg length"),
+            (self.num(r"gooseneck legs: vertical, # m, then the elbow # m leaning # deg away from the calciner to the mouth\'s centre at x = \+-# m, z = # m \(outlet faces, horizontal cut\)")[2], gn["elbow_angle"], "elbow lean"),
+            (self.num(r"gooseneck legs: vertical, # m, then the elbow # m leaning # deg away from the calciner to the mouth\'s centre at x = \+-# m, z = # m \(outlet faces, horizontal cut\)")[4], gn["z_end"], "legs' end z"),
             (x_ta, ta["x"], "tertiary air x"),
             (z_ta, ta["z"], "tertiary air z"),
             (y_ta, ta["y_end"], "tertiary air face y"),
@@ -476,9 +484,9 @@ class TheCalcinerSolidIsTheSourcesTest(unittest.TestCase):
             with self.subTest(added=tag.strip()):
                 self.assertAlmostEqual(expected, dv, delta=1e-5 * max(1.0, dv))
                 # what a pipe adds is the difference of two ~1600 m3 volumes, good to ~1e-6 of
-                # themselves (calciner.bas' ADD_NOISE floor, 1.5e-5 of the body since 24 Nov 2026): the fuel pipe
+                # themselves (calciner.bas' ADD_NOISE floor, 4e-5 of the body since 29 Nov 2026): the fuel pipe
                 # read 1.5, 2.9 and 8 % off on three builds
-                self.assertAlmostEqual(got, dv, delta=1e-2 * dv + 1.5e-5 * steps["1 "] * 1.6)
+                self.assertAlmostEqual(got, dv, delta=1e-2 * dv + 4e-5 * steps["1 "] * 1.6)
 
     def test_the_boundary_faces(self):
         """Each named face found once, with the area of what it is."""
@@ -1788,10 +1796,21 @@ class TheTowerStandsOnOneGasPathTest(unittest.TestCase):
     def test_the_gooseneck_arm_meets_c5s_inlet_level(self):
         for j in self.t["joints"]:
             if j["what"].startswith("gooseneck"):
-                # the arm's axis r_leg under C5's roof, the duct's H_inlet / 2: 4 mm apart (D_leg 3.50 vs H 3.508)
-                self.assertAlmostEqual(j["z"][0], j["z"][1], delta=0.01)
+                # the elbow's mouth stands on C5's roof plane (29 Nov 2026), the housing's top
+                self.assertAlmostEqual(j["z"][0], pg.layout(self.g)["z_roof"][5], places=6)
                 # (j["L"], the leg's distance to C5's inlet face, is step 2b of the calciner redesign: the leg's
                 # oblique end into C5's inlet housing; until then it is C5's duct offset from its axis)
+
+    def test_the_gooseneck_clears_the_cyclones_and_meal_pipes(self):
+        """The calciner's arms and legs must not pass through the tower (28-29 Nov 2026: the leg at y = 0
+        ran through C4's volute drum, r = 6.1 m about the barrel at the roof): the column leans back behind
+        C5 (layout.tower_c4_dir_deg), as the user's reference render shows."""
+        self.assertEqual(pg.gooseneck_hits(self.g), [])
+
+    def test_the_column_keeps_its_plan_clearances(self):
+        """C5, C4, C3, C2 clear of the calciner's wall and of the other string (29 Nov 2026: a column
+        turned about C5 can run into either)."""
+        self.assertGreater(pg.tower_plan_clearance(self.g), 1.0)
 
     def test_c5_inlet_housing(self):
         """User 28 Nov 2026 (the images' wide box round the leg's foot): a cylinder on the leg's axis,
@@ -1801,14 +1820,14 @@ class TheTowerStandsOnOneGasPathTest(unittest.TestCase):
         d = pg.cyclone_duct_inlet(self.g, "C5")
         L_in = pg.c5_plant_inlet_L(self.g)
         r_l = 0.5 * pg.v(self.g["gooseneck"]["D_leg"])
-        self.assertAlmostEqual(h["r"], r_l + pg.v(self.g["gooseneck"]["c5_housing_clearance"]), places=12)
+        self.assertAlmostEqual(h["r"], pg.c5_mouth_a(self.g) + pg.v(self.g["gooseneck"]["c5_housing_clearance"]), places=12)
         self.assertGreater(math.hypot(h["a"], h["y"]) - h["r"], 0.5 * c5["D_barrel"])      # clear of the barrel
         self.assertGreater(h["protrusion"], 0.0)                                           # behind the duct's face
         self.assertLess(h["y"] - h["r"], d["y_inner"])                                     # out past its sides
         self.assertGreater(h["y"] + h["r"], d["y_outer"])
         # the leg stands inside the housing
         gn = pg.gooseneck(self.g)
-        self.assertAlmostEqual(h["a"], pg.tower_layout(self.g)["x"] - gn["x_leg"], places=9)
+        self.assertAlmostEqual(h["a"], pg.tower_layout(self.g)["x"] - gn["x_mouth"], places=9)
         self.assertLess(r_l, h["r"])
         # area: circle less the strip's part, by a coarse grid
         n, tot = 400, 0.0
@@ -1866,7 +1885,8 @@ class TheTowerStandsOnOneGasPathTest(unittest.TestCase):
         lay, kl = pg.layout(self.g), pg.kiln(self.g)
         k = next(p for p in self.t["parts"] if p["name"] == "kiln_outlet")
         end = tuple(k["o"][i] + kl["L"] * k["R"][2][i] for i in range(3))
-        self.assertAlmostEqual(-end[1], lay["kiln_end"][0], places=6)
+        fk = round(math.cos(math.radians(pg.v(self.g["layout"]["kiln_turn_deg"]))))
+        self.assertAlmostEqual(-fk * end[1], lay["kiln_end"][0], places=6)
         self.assertAlmostEqual(end[0], 0.0, places=9)
         self.assertAlmostEqual(end[2], lay["kiln_end"][1], places=6)
 

@@ -56,7 +56,7 @@ def params(g, name="calciner"):
     level_k = pv.primary(g, "gooseneck.neck_over_D_neck", "Neck length over the neck D")
     slope_k = pv.primary(g, "gooseneck.roof_angle", "Roof cone wall angle")
     arm_k = pv.primary(g, "gooseneck.arm_angle", "Arm angle to the vertical")
-    armp_k = pv.primary(g, "gooseneck.leg_cut_angle", "Leg's oblique end to the horizontal")
+    armp_k = pv.primary(g, "gooseneck.elbow_angle", "Elbow lean from the vertical")
     chan_k = pv.primary(g, "layout.tower_calciner_gap", "C5 and C4 clear of the calciner")
     # the arms' level runs stand at C5's inlet axis, which the tertiary air duct's clearance over
     # C5's height sets (the layout's schematic clearance): the heights and x derived from it are not

@@ -60,16 +60,20 @@ Const X_CO2                        As Double  = 0.13         ' [literature, calc
 Const U_THROAT                     As Double  = 29#          ' m/s [literature, calciner/calciner.md]
 Const THROAT_LEN_OVER_D            As Double  = 1#           ' [model, calciner/calciner.md]
 Const D_GOOSENECK_SRC              As Double  = 3.5          ' each leg [published, preheater/gooseneck.md]
-Const GN_OUTLET_AT_VESSEL_H        As Double  = 0.794740905621 ' the arms' level runs' axis, x H_VESSEL (C5's inlet axis, plant_geometry.py) [derived]
+Const GN_OUTLET_AT_VESSEL_H        As Double  = 0.979740905621 ' the arms' level runs' axis, x H_VESSEL (C5's inlet axis, plant_geometry.py) [derived]
 Const GN_ROOF_DEG                  As Double  = 50#          ' the roof cone's wall, to the horizontal [model, preheater/gooseneck.md]
 Const GN_NECK_OVER_D               As Double  = 0.5          ' the neck's length, x neck D [model, preheater/gooseneck.md]
-Const GN_ARM_DEG                   As Double  = 45#          ' each arm's angle to the vertical [model, preheater/gooseneck.md]
+Const GN_ARM_DEG                   As Double  = 36#          ' each arm's angle to the vertical [model, preheater/gooseneck.md]
+Const GN_ARM_LEN                   As Double  = 7#           ' each arm's axis, from the neck's top centre to its first mitre node A [model, preheater/gooseneck.md]
+Const GN_LEVEL_LEN                 As Double  = 0#           ' the level piece's axis, node A to node B [model, preheater/gooseneck.md]
+Const GN_DESC_DEG                  As Double  = 45#          ' the falling piece's angle below the horizontal, node B to the leg's top C [model, preheater/gooseneck.md]
 Const GN_SETBACK_OVER_D            As Double  = 0.15         ' an arm's axis starts this far behind the neck's top centre, x leg D [model, preheater/gooseneck.md]
-Const GN_CUT_DEG                   As Double  = 45#          ' each leg's oblique end, its plane to the horizontal; it faces the calciner [model, preheater/gooseneck.md]
+Const GN_ELBOW_DEG                 As Double  = 45#          ' the elbow's lean from the vertical, away from the calciner [model, preheater/gooseneck.md]
+Const GN_ELBOW_LEN                 As Double  = 2.4          ' the elbow's axis, the leg's mitre to the mouth's centre (the mouth is the horizontal cut at C5's roof) [model, preheater/gooseneck.md]
 Const GN_X_LEG                     As Double  = 6.1202       ' the legs' axes, x (over C5's axis, plant_geometry.tower_x5) [derived]
-Const GN_OVERLAP_NECK_ARM          As Double  = 6.603778     ' neck x one arm, m3 (grid, plant_geometry.py) [derived]
-Const GN_OVERLAP_ARMS              As Double  = 13.17563     ' arm x arm, m3 [derived]
-Const GN_OVERLAP_ALL               As Double  = 1.923963     ' neck x both arms, m3 [derived]
+Const GN_OVERLAP_NECK_ARM          As Double  = 5.790111     ' neck x one arm, m3 (grid, plant_geometry.py) [derived]
+Const GN_OVERLAP_ARMS              As Double  = 15.552815    ' arm x arm, m3 [derived]
+Const GN_OVERLAP_ALL               As Double  = 1.985037     ' neck x both arms, m3 [derived]
 Const D_TA                         As Double  = 2.4393       ' tertiary air duct [derived_from_reference, calciner/calciner.md]
 Const TA_CONE_CLEARANCE            As Double  = 0.05         ' its lower edge over the cone's top [model, calciner/calciner.md]
 Const TA_WALL_RELIEF               As Double  = 0.05         ' its outer wall inside the vessel's [model, calciner/calciner.md]
@@ -229,8 +233,9 @@ Const FEED_VOL_TOL As Double = 0.01
 ' 1.5 and 2.9 % off on two builds of the same pipe; with the shorter gooseneck
 ' (24 Nov 2026, ~1536 m3) the +y one read 0.0773 (23 %, 0.0145 m3 = 0.9e-5 of the
 ' body). So the check has this much of the body's volume as a floor; the end face's
-' area still checks the pipe, CheckStageVol the whole to VOL_TOL.
-Const ADD_NOISE As Double = 0.000015
+' area still checks the pipe, CheckStageVol the whole to VOL_TOL. 29 Nov 2026 (the arch with a level and a falling
+' piece, wider legs, ~1420 m3): the +y pipe read 0.104 (0.041 m3 = 2.9e-5 of the body), the whole body within 1e-5.
+Const ADD_NOISE As Double = 0.00004
 Const AREA_TOL As Double = 0.002   ' relative, on face areas
 Const BOX_TOL  As Double = 0.005   ' absolute [m]; GetBodyBox may overstate curved faces
 Const DIR_TOL  As Double = 0.000001
@@ -278,7 +283,11 @@ Dim zGnOut As Double                        ' the arms' level runs' axis, z (the
 Dim zGnApex As Double                       ' highest point of the neck: the level piece's top
 Dim eNeck As Double, eArm As Double         ' how far a mitred pipe runs on past its joint (eNeck: unused since the arch)
 Dim hRoof As Double, zNeckBase As Double, gnNeck As Double   ' the roof cone's height, the neck's foot z, the neck's length
-Dim zNode As Double, legLen As Double, cutAng As Double, eEnd As Double   ' the arms' mitre node z, a leg's axis, the leg end's cut angle, its run past
+Dim levLen As Double, descLen As Double, descAng As Double, zLegTop As Double, xA As Double, xLevEnd As Double   ' the level piece, the falling piece, its angle, node C's z, node A's x, node B's x
+Dim apexMode As Boolean
+Dim eB As Double, eC As Double              ' the mitres' run past at B and C (eArm: at A)
+Dim elbAng As Double, elbLen As Double, zElb As Double, xMouth As Double, eE As Double   ' the elbow's lean, axis, the leg's foot z, the mouth's centre x, the mitre's run past
+Dim zNode As Double, legLen As Double, eEnd As Double   ' the arms' mitre node z, a leg's axis, the leg end's cut angle, its run past
 Dim vRoofCone As Double, vNeck As Double
 Dim xBoxMax As Double                       ' the arms' outlet faces, |x|
 Dim yBoxMin As Double                       ' the channel's front wall (the foremost part), y
@@ -454,28 +463,42 @@ Private Sub Derive()
     gnNeck = GN_NECK_OVER_D * 2# * rNeck
     zSplit = zNeckBase + gnNeck                  ' the neck's top, where the arms' axes cross
     armAng = GN_ARM_DEG * PI / 180#
-    cutAng = GN_CUT_DEG * PI / 180#
+    elbAng = GN_ELBOW_DEG * PI / 180#
+    elbLen = GN_ELBOW_LEN
     gnSet = GN_SETBACK_OVER_D * 2# * rGn
     xGnLeg = GN_X_LEG
-    armLa = gnSet + xGnLeg / Sin(armAng)         ' an arm's axis, from its start to the mitre node
-    zNode = zSplit + xGnLeg / Tan(armAng)
+    armLa = gnSet + GN_ARM_LEN                   ' an arm's axis, from its start to node A
+    zNode = zSplit + GN_ARM_LEN * Cos(armAng)    ' node A, the arm / level piece joint, the highest
+    xA = GN_ARM_LEN * Sin(armAng)
+    levLen = GN_LEVEL_LEN
+    xLevEnd = xA + levLen                        ' node B, the level / falling piece joint
+    descAng = GN_DESC_DEG * PI / 180#
+    descLen = (xGnLeg - xLevEnd) / Cos(descAng)
+    zLegTop = zNode - (xGnLeg - xLevEnd) * Tan(descAng)    ' node C, the falling piece / leg joint
     zGnOut = zThroatTop + GN_OUTLET_AT_VESSEL_H * H_VESSEL
-    legLen = zNode - zGnOut
-    eArm = rGn * Tan((PI - armAng) / 2#)         ' the mitre turns by 180 deg less the arm's angle
-    eEnd = rGn * Tan(cutAng)
+    zElb = zGnOut + elbLen * Cos(elbAng)         ' the leg's foot: the mitre into the elbow
+    xMouth = xGnLeg + elbLen * Sin(elbAng)       ' the mouth's centre, on C5's housing
+    legLen = zLegTop - zElb
+    eArm = rGn * Tan((PI / 2# - armAng) / 2#)    ' the mitre at A turns by 90 deg less the arm's angle
+    eB = rGn * Tan(descAng / 2#)                 ' at B by the falling angle
+    apexMode = (levLen <= 0#)                    ' no level piece: one mitre at the apex, the arm turns straight into the falling piece
+    If apexMode Then
+        eArm = rGn * Tan(((PI / 2# - armAng) + descAng) / 2#)
+        eB = eArm
+    End If
+    eC = rGn * Tan((PI / 2# - descAng) / 2#)     ' at C by 90 deg less it
+    eE = rGn * Tan(elbAng / 2#)                  ' the mitre leg / elbow
+    eEnd = rGn * Tan(elbAng)                     ' the horizontal cut's run past the mouth's centre
     gnYoff = 0#                                  ' the Y stands over the vessel's axis (plane y = 0)
-    Dim mx As Double, mz As Double, mn As Double, dt As Double
-    mx = Sin(armAng): mz = Cos(armAng) - 1#
-    mn = Sqr(mx * mx + mz * mz): mx = mx / mn: mz = mz / mn
-    dt = -rGn * (mx * (-Cos(armAng)) + mz * Sin(armAng)) / (mx * Sin(armAng) + mz * Cos(armAng))
-    zGnApex = zNode + dt * Cos(armAng) + rGn * Sin(armAng)     ' the arch's outer corner
-    xBoxMax = xGnLeg + rGn
+    zGnApex = zNode + rGn                        ' the arch's outer corner at A (the level piece's top)
+    If apexMode Then zGnApex = zNode + rGn * (Sin(armAng) + Cos(descAng)) / (1# + Sin(armAng - descAng))   ' the apex's outer corner
+    xBoxMax = xMouth + rGn / Cos(elbAng)
     yBoxMin = -R                                 ' the vessel's wall is the foremost part
 
     vNeck = PI * rNeck * rNeck * gnNeck
     vVessel = vVessel + vRoofCone
     vRun = 0#
-    vArmRun = PI * rGn * rGn * legLen
+    vArmRun = PI * rGn * rGn * (levLen + descLen + legLen + elbLen)
     vArmPiece = PI * rGn * rGn * armLa
 
     vStage1 = vThroat + vVessel + vNeck    ' throat + cone + cylinders + ring + roof cone + neck (one revolve)
@@ -604,11 +627,11 @@ Private Sub PreChecks()
     If gnSet * Sin(armAng) + rGn * Cos(armAng) >= rNeck Or gnSet * Cos(armAng) + rGn * Sin(armAng) >= gnNeck Then
         Fail "an arm's start disc is not inside the neck's cylinder (setback " & Fmt(gnSet) & " m, neck " & Fmt(gnNeck) & " m long)."
     End If
-    If armLa <= eArm Or legLen <= eArm + eEnd Then
-        Fail "the arm (" & Fmt(armLa) & " m) or the leg (" & Fmt(legLen) & " m) is shorter than its mitre needs (" & Fmt(eArm) & " m)."
+    If armLa <= eArm Or legLen <= eC + eE Or (Not apexMode And levLen <= eArm + eB) Or descLen <= eB + eC Or xLevEnd >= xGnLeg Then
+        Fail "a piece of the arch (arm " & Fmt(armLa) & ", level " & Fmt(levLen) & ", falling " & Fmt(descLen) & ", leg " & Fmt(legLen) & " m) is shorter than its mitres need."
     End If
-    If GN_CUT_DEG <= 0# Or GN_CUT_DEG >= 90# Then
-        Fail "GN_CUT_DEG is " & Fmt(GN_CUT_DEG) & "; the leg's oblique end has to lie between the horizontal and the vertical."
+    If GN_ELBOW_DEG <= 0# Or GN_ELBOW_DEG >= 90# Then
+        Fail "GN_ELBOW_DEG is " & Fmt(GN_ELBOW_DEG) & "; the elbow has to lean between the vertical and the horizontal."
     End If
     If xGnLeg - rGn <= R Then
         Fail "the legs (x = +-" & Fmt(xGnLeg) & " m) are not clear of the vessel."
@@ -681,11 +704,13 @@ Private Sub PreChecks()
     Note "roof cone " & Fmt(GN_ROOF_DEG) & " deg, " & Fmt(hRoof) & " m tall, z " & Fmt(zRoof) & " .. " & Fmt(zNeckBase) & " m"
     Note "gooseneck neck: D " & Fmt(2# * rNeck) & " m, straight, " & Fmt(gnNeck) & " m long, z " & Fmt(zNeckBase) & " .. " & Fmt(zSplit) & " m"
     Note "gooseneck arms: 2 arms D " & Fmt(2# * rGn) & " m rising at " & Fmt(GN_ARM_DEG) & " deg from the vertical, axis " & _
-         Fmt(armLa) & " m (starting " & Fmt(gnSet) & " m behind the neck's top centre) to the mitre node at x = +-" & Fmt(xGnLeg) & _
+         Fmt(armLa) & " m (starting " & Fmt(gnSet) & " m behind the neck's top centre) to the mitre node at x = +-" & Fmt(xA) & _
          " m, z = " & Fmt(zNode) & " m; crown z = " & Fmt(zGnApex) & " m (neck x arm " & Fmt(GN_OVERLAP_NECK_ARM) & _
          " m3, arms " & Fmt(GN_OVERLAP_ARMS) & " m3, all " & Fmt(GN_OVERLAP_ALL) & " m3 shared)"
-    Note "gooseneck legs: vertical, " & Fmt(legLen) & " m, ending in an oblique cut at " & Fmt(GN_CUT_DEG) & _
-         " deg centred at z = " & Fmt(zGnOut) & " m (outlet faces)"
+    Note "gooseneck level piece: " & Fmt(levLen) & " m to x = +-" & Fmt(xLevEnd) & " m; falling piece: " & Fmt(descLen) & " m at " & Fmt(GN_DESC_DEG) & _
+         " deg below the horizontal to the leg's top at x = +-" & Fmt(xGnLeg) & " m, z = " & Fmt(zLegTop) & " m"
+    Note "gooseneck legs: vertical, " & Fmt(legLen) & " m, then the elbow " & Fmt(elbLen) & " m leaning " & Fmt(GN_ELBOW_DEG) & _
+         " deg away from the calciner to the mouth's centre at x = +-" & Fmt(xMouth) & " m, z = " & Fmt(zGnOut) & " m (outlet faces, horizontal cut)"
     Note "tertiary air: duct D " & Fmt(D_TA) & " m, tangential, axis at x = " & Fmt(xTA) & _
          " m, z = " & Fmt(zTA) & " m, face at y = " & Fmt(yTAEnd) & " m, " & Fmt(vTA) & _
          " m3 outside the vessel"
@@ -780,16 +805,26 @@ Private Sub Build()
     ' plane (normal sg*(sin cut), 0, cos cut towards the kept side).
     Dim cuts(11) As Double
     Dim q0(2) As Double, q1(2) As Double
-    Dim da(2) As Double, db(2) As Double, ma(2) As Double, nda(2) As Double, nend(2) As Double, mend(2) As Double
+    Dim d0(2) As Double, d1(2) As Double, d2(2) As Double, d3(2) As Double
+    Dim jA(2) As Double, jB(2) As Double, jC(2) As Double, nend(2) As Double, jE(2) As Double, d4(2) As Double, mjE(2) As Double
+    Dim mA(2) As Double, mB(2) As Double, mC(2) As Double, mend(2) As Double
     For i = 0 To 1
         sg = 1# - 2# * i
-        da(0) = sg * Sin(armAng): da(1) = 0#: da(2) = Cos(armAng)
-        db(0) = 0#: db(1) = 0#: db(2) = -1#
-        nda(0) = sg * xGnLeg: nda(1) = 0#: nda(2) = zNode
-        BisectorOf da, db, ma
+        d0(0) = sg * Sin(armAng): d0(1) = 0#: d0(2) = Cos(armAng)
+        d1(0) = sg: d1(1) = 0#: d1(2) = 0#
+        d2(0) = sg * Cos(descAng): d2(1) = 0#: d2(2) = -Sin(descAng)
+        d3(0) = 0#: d3(1) = 0#: d3(2) = -1#
+        jA(0) = sg * xA: jA(1) = 0#: jA(2) = zNode
+        jB(0) = sg * xLevEnd: jB(1) = 0#: jB(2) = zNode
+        jC(0) = sg * xGnLeg: jC(1) = 0#: jC(2) = zLegTop
+        If apexMode Then BisectorOf d0, d2, mA Else BisectorOf d0, d1, mA
+        BisectorOf d1, d2, mB
+        If apexMode Then jB(0) = jA(0): jB(2) = jA(2): mB(0) = mA(0): mB(1) = mA(1): mB(2) = mA(2)
+        BisectorOf d2, d3, mC
+        ' the arm: from behind the neck's top to node A
         q0(0) = -sg * gnSet * Sin(armAng): q0(1) = 0#: q0(2) = zSplit - gnSet * Cos(armAng)
-        q1(0) = nda(0) + eArm * da(0): q1(1) = 0#: q1(2) = nda(2) + eArm * da(2)
-        PutJointCut cuts, 0, nda, ma, -1#
+        q1(0) = jA(0) + eArm * d0(0): q1(1) = 0#: q1(2) = jA(2) + eArm * d0(2)
+        PutJointCut cuts, 0, jA, mA, -1#
         If i = 0 Then
             MitrePiece planeYoff, uSignO, vSignO, False, q0, q1, rGn, cuts, 1, _
                        PI * rGn * rGn * armLa - GN_OVERLAP_NECK_ARM, "3 arm piece"
@@ -797,15 +832,37 @@ Private Sub Build()
             MitrePiece planeYoff, uSignO, vSignO, False, q0, q1, rGn, cuts, 1, _
                        PI * rGn * rGn * armLa - GN_OVERLAP_NECK_ARM - GN_OVERLAP_ARMS + GN_OVERLAP_ALL, "3 arm piece"
         End If
-        ' the leg: from above the node (the mitre's run past) down to below the oblique end's axis point
-        nend(0) = sg * xGnLeg: nend(1) = 0#: nend(2) = zGnOut
-        mend(0) = sg * Sin(cutAng): mend(1) = 0#: mend(2) = Cos(cutAng)
-        q0(0) = nda(0) - eArm * db(0): q0(1) = 0#: q0(2) = nda(2) - eArm * db(2)
-        q1(0) = nend(0): q1(1) = 0#: q1(2) = zGnOut - eEnd
-        PutJointCut cuts, 0, nda, ma, 1#
+        If Not apexMode Then
+            ' the level piece, A to B
+            q0(0) = jA(0) - eArm * d1(0): q0(1) = 0#: q0(2) = jA(2) - eArm * d1(2)
+            q1(0) = jB(0) + eB * d1(0): q1(1) = 0#: q1(2) = jB(2) + eB * d1(2)
+            PutJointCut cuts, 0, jA, mA, 1#
+            PutJointCut cuts, 1, jB, mB, -1#
+            MitrePiece planeYoff, uSignO, vSignO, False, q0, q1, rGn, cuts, 2, PI * rGn * rGn * levLen, "3 level piece"
+        End If
+        ' the falling piece, B to C
+        q0(0) = jB(0) - eB * d2(0): q0(1) = 0#: q0(2) = jB(2) - eB * d2(2)
+        q1(0) = jC(0) + eC * d2(0): q1(1) = 0#: q1(2) = jC(2) + eC * d2(2)
+        PutJointCut cuts, 0, jB, mB, 1#
+        PutJointCut cuts, 1, jC, mC, -1#
+        MitrePiece planeYoff, uSignO, vSignO, False, q0, q1, rGn, cuts, 2, PI * rGn * rGn * descLen, "3 falling piece"
+        ' the leg: from above node C down to its mitre with the elbow
+        d4(0) = sg * Sin(elbAng): d4(1) = 0#: d4(2) = -Cos(elbAng)
+        jE(0) = sg * xGnLeg: jE(1) = 0#: jE(2) = zElb
+        BisectorOf d3, d4, mjE
+        q0(0) = jC(0) - eC * d3(0): q0(1) = 0#: q0(2) = jC(2) - eC * d3(2)
+        q1(0) = jE(0) + eE * d3(0): q1(1) = 0#: q1(2) = jE(2) + eE * d3(2)
+        PutJointCut cuts, 0, jC, mC, 1#
+        PutJointCut cuts, 1, jE, mjE, -1#
+        MitrePiece planeYoff, uSignO, vSignO, False, q0, q1, rGn, cuts, 2, PI * rGn * rGn * legLen, "3 arm leg"
+        ' the elbow: from the mitre on, ending in the horizontal cut at C5's roof (the mouth)
+        nend(0) = sg * xMouth: nend(1) = 0#: nend(2) = zGnOut
+        mend(0) = 0#: mend(1) = 0#: mend(2) = 1#
+        q0(0) = jE(0) - eE * d4(0): q0(1) = 0#: q0(2) = jE(2) - eE * d4(2)
+        q1(0) = nend(0) + eEnd * d4(0): q1(1) = 0#: q1(2) = nend(2) + eEnd * d4(2)
+        PutJointCut cuts, 0, jE, mjE, 1#
         PutJointCut cuts, 1, nend, mend, 1#
-        MitrePiece planeYoff, uSignO, vSignO, False, q0, q1, rGn, cuts, 2, _
-                   PI * rGn * rGn * legLen, "3 arm leg"
+        MitrePiece planeYoff, uSignO, vSignO, False, q0, q1, rGn, cuts, 2, PI * rGn * rGn * elbLen, "3 elbow"
         If i = 0 Then
             CheckStageVol "3a + gooseneck arm and leg, +x", vStage3a
         Else
@@ -2110,16 +2167,14 @@ Private Sub TagBoundaryFaces()
                     k = 4                       ' the meal pipes' top faces face up
                 ElseIf Not PipeEndFace(face, 0, -1#, 0#, 1#, xFeedEnd, zFeedEnd) Is Nothing Then
                     k = 5
+                ElseIf Abs(p(5) - zGnOut) < 0.0001 Then
+                    ' a mouth: the horizontal cut at C5's roof, at +x or -x
+                    Dim bxm As Variant
+                    bxm = face.GetBox
+                    If bxm(0) + bxm(3) > 0# Then k = 1 Else k = 2
                 End If
             ElseIf Abs(e0) < DIR_TOL And Abs(e2) < DIR_TOL And Abs(p(4) - yTAEnd) < 0.0001 Then
                 k = 3
-            ElseIf Abs(e1) < DIR_TOL And Abs(Abs(e0) - Sin(cutAng)) < 0.00001 And Abs(Abs(e2) - Cos(cutAng)) < 0.00001 Then
-                ' a leg's oblique end: the plane through (+-xGnLeg, 0, zGnOut)
-                If Abs(e0 * (xGnLeg - p(3)) + e2 * (zGnOut - p(5))) < 0.0001 Then
-                    k = 1
-                ElseIf Abs(e0 * (-xGnLeg - p(3)) + e2 * (zGnOut - p(5))) < 0.0001 Then
-                    k = 2
-                End If
             ElseIf Not PipeEndFace(face, 1, 1#, uc, us, yFuelEnd, zFuelEnd) Is Nothing Then
                 k = 6
             ElseIf Not PipeEndFace(face, 1, -1#, uc, us, yFuelEnd, zFuelEnd) Is Nothing Then
@@ -2133,7 +2188,7 @@ Private Sub TagBoundaryFaces()
 
     ' Exactly one of each. Two would mean an end cap survived a merge
     ' and blocks an opening; none, that a face merged away.
-    want = Array(PI * rThroat * rThroat, PI * rGn * rGn / Cos(cutAng), PI * rGn * rGn / Cos(cutAng), PI * rTA * rTA, _
+    want = Array(PI * rThroat * rThroat, PI * rGn * rGn / Cos(elbAng), PI * rGn * rGn / Cos(elbAng), PI * rTA * rTA, _
                  PI * rFeed * rFeed, PI * rFeed * rFeed, PI * rFuel * rFuel, PI * rFuel * rFuel)
     For k = 0 To 7
         If n(k) <> 1 Then Fail "found " & n(k) & " " & names(k) & " faces, expected 1."
