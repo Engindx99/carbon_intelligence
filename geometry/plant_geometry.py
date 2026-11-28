@@ -176,17 +176,38 @@ def calciner(g):
     R = 0.5 * D
     r = throat_radius(g)
     h_cone = (R - r) * math.tan(math.radians(v(c["cone_angle"])))
-    h_cyl = H - h_cone
     z_throat_top = v(c["throat_length_over_D"]) * 2.0 * r
     r_neck = gooseneck_neck_radius(g)
 
+    # the constriction ring: a V in the wall, R -> r_c -> R over 2 a_ring.
+    # Its deficit against the straight cylinder is made up by a longer
+    # cylinder (the vessel's volume and D are kept), so the roof is
+    # `roof_extra` above z_throat_top + H.
+    r_c = R * v(c["constriction_D_over_D"])
+    a_ring = (R - r_c) * math.tan(math.radians(v(c["constriction_wall_angle"])))
+    v_deficit = 2.0 * math.pi * a_ring / 3.0 * (2.0 * R * R - R * r_c - r_c * r_c)
+    roof_extra = v_deficit / (math.pi * R * R)
+    h_cyl = H - h_cone + roof_extra                  # cone top to roof, the ring included
+    z_cone_top = z_throat_top + h_cone
+    z_ring = z_cone_top + v(c["constriction_at"]) * h_cyl   # the ring's narrowest, z
+
     v_cone = math.pi * h_cone / 3.0 * (R * R + R * r + r * r)
-    v_cyl = math.pi * R * R * h_cyl
-    a_cyl = 2.0 * math.pi * R * h_cyl
+    v_cyl = math.pi * R * R * (h_cyl - 2.0 * a_ring)  # the two straight cylinders
+    v_ring = 2.0 * math.pi * a_ring / 3.0 * (R * R + R * r_c + r_c * r_c)
+    a_cyl = 2.0 * math.pi * R * (h_cyl - 2.0 * a_ring)
     a_cone = math.pi * (R + r) * math.hypot(h_cone, R - r)
+    a_ring_wall = 2.0 * math.pi * (R + r_c) * math.hypot(a_ring, R - r_c)
     a_roof = math.pi * (R * R - r_neck * r_neck)
 
     return {
+        "r_constriction": r_c,
+        "h_ring": a_ring,                            # each of the ring's two cones
+        "z_ring": z_ring,
+        "roof_extra": roof_extra,
+        "v_ring": v_ring,
+        "v_cone": v_cone,
+        "v_cylinders": v_cyl,
+        "wall_ring": a_ring_wall,
         "D": D,
         "R": R,
         "H": H,
@@ -195,14 +216,14 @@ def calciner(g):
         "h_cone": h_cone,
         "h_cylinder": h_cyl,
         "z_throat_top": z_throat_top,
-        "z_cone_top": z_throat_top + h_cone,
-        "z_roof": z_throat_top + H,
+        "z_cone_top": z_cone_top,
+        "z_roof": z_throat_top + H + roof_extra,
         "v_throat": math.pi * r * r * z_throat_top,
-        "vessel_volume": v_cone + v_cyl,
+        "vessel_volume": v_cone + v_cyl + v_ring,
         "wall_cylinder": a_cyl,
         "wall_cone": a_cone,
         "wall_roof_ring": a_roof,
-        "vessel_wall_area": a_cyl + a_cone + a_roof,
+        "vessel_wall_area": a_cyl + a_cone + a_ring_wall + a_roof,
         "D_tertiary_air": v(c["D_tertiary_air"]),
         "D_feed": v(c["D_feed"]),
     }
@@ -345,11 +366,11 @@ def calciner_above_feed(g):
     its wall too, and the zone has nowhere else to put it."""
     cal = calciner(g)
     z = calciner_inlets(g)["meal"]["z_wall"]
-    if not cal["z_cone_top"] <= z < cal["z_roof"]:
-        raise ValueError(f"meal feed at z {z} m is not in the cylinder")
+    if not cal["z_cone_top"] <= z < cal["z_ring"] - cal["h_ring"]:
+        raise ValueError(f"meal feed at z {z} m is not in the lower cylinder")
     return {
         "z_feed": z,
-        "volume": math.pi * cal["R"] ** 2 * (cal["z_roof"] - z),
+        "volume": cal["vessel_volume"] - cal["v_cone"] - math.pi * cal["R"] ** 2 * (z - cal["z_cone_top"]),
         "wall_area": cal["vessel_wall_area"],
     }
 
@@ -2315,7 +2336,7 @@ def tower_placement(g):
                       "o": axis[n] + (lay["z_dust"][n],)})
         rp = apply(R, (r["x"], r["y"], 0.0))
         top_below = lay["z_dust"][below] + c[below]["height"]
-        stub_own = c[below]["outlet_rise"] + r["stub"]
+        stub_own = lay["riser_vertical"][n]            # the riser's vertical, the roof below to the elbow's seam
         foot = lay["z_dust"][n] + c[n]["height"] - r["drop"] - stub_own
         joints.append({"what": f"C{below}_{k} roof -> C{n}_{k} riser", "kind": "overlap",
                        "L": top_below - foot, "riser_at": (axis[n][0] + rp[0], axis[n][1] + rp[1]),
@@ -2514,7 +2535,10 @@ def meal_routes(g):
     J_xy = t_pts[2][:2]
     drop1 = v(mr["drop"])
     p1s = [(o[0], o[1], o[2] - drop1) for o in outs]
-    z_J = min(p1[2] - math.hypot(J_xy[0] - p1[0], J_xy[1] - p1[1]) * ts for p1 in p1s)
+    # the farther branch falls at y_slope_deg (the nearer one steeper): the junction as high as the slope allows,
+    # clear of R2's elbow under it
+    ts_y = math.tan(math.radians(v(mr["y_slope_deg"])))
+    z_J = min(p1[2] - math.hypot(J_xy[0] - p1[0], J_xy[1] - p1[1]) * ts_y for p1 in p1s)
     J = (J_xy[0], J_xy[1], z_J)
     if z_J <= t_pts[-1][2] + 0.2:
         raise ValueError("meal_routes C1: no room for the Y's trunk over the box")
@@ -3613,14 +3637,14 @@ def layout(g):
     for s in (4, 3, 2):
         below = s + 1
         roof_below = z_dust[below] + c[below]["height"]
-        # user 28 Nov 2026: a riser is one cylindrical duct: C(s)'s CFD riser inlet (its gas inlet face,
-        # `stub` under the seam's foot) meets the outlet face of the pipe of the cyclone below, face to
-        # face (no overlap of the two domains' riser); dust_over_roof is then only the least gap
-        stub = v(g["cyclone_domain"]["riser_cfd_stub_over_D"]) * rs[s]["D"]
-        step = c[below]["outlet_rise"] + rs[s]["drop"] + stub
-        if step < c[s]["height"] + gap - 1e-9:
-            raise ValueError(f"layout: C{s}'s dust outlet would stand {step - c[s]['height']:.2f} m over the roof "
-                             f"below, under dust_over_roof")
+        # user 28 Nov 2026: a riser is one cylindrical duct, owned by the cyclone it feeds (the plant
+        # variants C4_r4 / C4_s3 / C4_s2: it runs from the roof of the cyclone below to the elbow's seam)
+        # and as short as the stack allows: C(s)'s dust outlet dust_over_roof over that roof, the riser's
+        # vertical what is left under the elbow bend (shortened from 8.5 m by the 1.47 m of gap, user:
+        # "kule kalsinatöre göre çok yüksek")
+        step = c[s]["height"] + gap
+        if step - rs[s]["drop"] <= 0.0:
+            raise ValueError(f"layout: C{s}'s riser would have no vertical ({step - rs[s]['drop']:.2f} m)")
         z_dust[s] = roof_below + step - c[s]["height"]
         riser_vertical[s] = step - rs[s]["drop"]
 

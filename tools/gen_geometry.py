@@ -173,8 +173,10 @@ def cyclone_bas(g):
         out += cyclone_case(g, name)
         off = pg.cfd_riser_inlet(g, name)["offset"] if pg.cyclone(g, name)["inlet_riser"] else 0.0
         out.append(der(f"{name}_RISER_IN_OFFSET", off, "riser inlet axis from the barrel axis (the columns' offset)"))
-    out.append(der("RISER_OWN_STUB_OVER_D", pg.cyclone(g, "C4")["outlet_rise_over_Dx"] + pg.v(g["cyclone_domain"]["riser_cfd_stub_over_D"]),
-                   "plant variants: the riser inlet down to the roof below = the outlet pipe's rise + the 1 D stub, x D"))
+    rv = pg.layout(g)["riser_vertical"]
+    if abs(rv[4] - rv[3]) > 1e-9 or abs(rv[3] - rv[2]) > 1e-9:
+        raise ValueError("the plant variants' risers (C4_r4, C4_s3, C4_s2) are one length; layout gives " + str(rv))
+    out.append(der("RISER_OWN_STUB", rv[4], "plant variants: the riser inlet's vertical, from the roof below to the elbow's seam [m]"))
     out.append(der("C5_PLANT_L_INLET", pg.c5_plant_inlet_L(g), "C5_plant (c5_plant): the level duct run to the gooseneck arm's face"))
     return out
 
@@ -188,6 +190,9 @@ def calciner_bas(g):
         src("D_VESSEL", c["D"], "effective inner D"),
         src("H_VESSEL", c["H"], "cone + cylinder"),
         src("CONE_DEG", c["cone_angle"]),
+        src("RING_D_OVER_D", c["constriction_D_over_D"], "constriction ring bore, x D_VESSEL"),
+        src("RING_WALL_DEG", c["constriction_wall_angle"], "the ring's two cone walls, to the horizontal"),
+        src("RING_AT", c["constriction_at"], "the ring's narrowest, as a fraction of the cylinder span (cone top .. roof)"),
         src("M_KILN_GAS", c["throat_gas_flow"], "kg/s"),
         src("T_KILN_GAS", c["throat_gas_T"], "K"),
         src("X_N2", c["throat_gas_x_N2"]),
@@ -310,7 +315,6 @@ def drawing_bas(g):
         src("STAGE_GAP", lay["stage_gap"]),
         der("ZIG_DX", L["column_offset"], "outer column outboard of the inner: the widest riser's offset"),
         src("DUST_OVER_ROOF", lay["dust_over_roof"], "C4..C2's dust outlet over the roof below"),
-        src("RISER_STUB_OVER_D", g["cyclone_domain"]["riser_cfd_stub_over_D"], "the riser inlet's stub under the seam, x its D: the domains meet face to face"),
         src("RISER_SLOPE_DEG", d["riser_duct_slope_deg"], "R2..R4's inclined duct climbs at this slope into the level duct"),
         src("RISER_TAPER_DEG", d["riser_taper_deg"], "the inclined duct's sides narrow from D to W at this angle at most"),
         der("R4_RISE_V", L["riser_vertical"][4], "R4 vertical, C5's roof to its turn"),
@@ -1499,7 +1503,12 @@ def _calciner_rows(g):
         row_src("Alt koni duvar açısı (yatayla)", c["cone_angle"]),
         row_der("Boğaz çapı", cal["D_throat"], "m", 3, "literatür akışı / literatür hızı"),
         row_der("Alt koni yüksekliği", cal["h_cone"], "m"),
-        row_der("Silindir boyu", cal["h_cylinder"], "m"),
+        row_der("Silindir boyu (koni üstünden tavana, halka dahil)", cal["h_cylinder"], "m", 3, "30 m + halka açığını kapatan uzatma"),
+        row_src("Daralma halkası çapı / gövde çapı", c["constriction_D_over_D"], note="model; görsel oranı"),
+        row_src("Daralma halkası duvar açısı (yatayla)", c["constriction_wall_angle"], note="model; V profil"),
+        row_der("Daralma halkası yüksekliği (iki koni)", 2.0 * cal["h_ring"], "m", 3, "model"),
+        row_der("Daralma halkası ekseni (z)", cal["z_ring"], "m", 3, f"silindir aralığının {c['constriction_at']['value']:g}'ı"),
+        row_der("Tavan yükselmesi (hacmi korumak için)", cal["roof_extra"], "m", 3, "halka hacim açığı / (π R²); tavan z = boğaz üstü + 30 m + bu"),
         row_src("Tersiyer hava kanalı çapı", c["D_tertiary_air"]),
         row_src("Farin besleme borusu çapı", c["D_feed"], note="Fidaros 2007 × √2"),
         row_src("Yakıt borusu çapı", c["D_fuel"], note="Fidaros 2007 × √2"),
@@ -1509,8 +1518,8 @@ def _calciner_rows(g):
         row_src("Dağıtma kutusu taban rampası (yatayla)", g["dispersion_box"]["floor_slope_deg"], note="model; görsel"),
         row_der("Dağıtma kutusu: dikey farin borusu boyu (kutu üstünden)", m["pipe_rise"], "m", 3, "modelleme"),
         row_der("Dağıtma kutusu alt kenarı (kalsinatör tabanından)", m["z_bottom"], "m", 3, "tersiyer hava kanalı üstü + 1 m"),
-        row_der("**Ekipman hacmi (koni + silindir)**", cal["vessel_volume"], "m³", 2),
-        row_der("**Duvar alanı (silindir + koni + tavan halkası)**", cal["vessel_wall_area"], "m²", 2),
+        row_der("**Ekipman hacmi (koni + silindirler + halka)**", cal["vessel_volume"], "m³", 2),
+        row_der("**Duvar alanı (silindir + koni + halka + tavan halkası)**", cal["vessel_wall_area"], "m²", 2),
     ]
 
 
@@ -1963,8 +1972,8 @@ def _calciner_cfd(g):
     foot) and the closed-form volume after each build step."""
     cal, gn = pg.calciner(g), pg.gooseneck(g)
     R, r, rl = cal["R"], cal["r_throat"], 0.5 * gn["D_leg"]
-    v_cyl = math.pi * R * R * cal["h_cylinder"]
-    v_cone = cal["vessel_volume"] - v_cyl
+    v_cyl = cal["v_cylinders"]
+    v_cone = cal["v_cone"]
     r_n = 0.5 * gn["D_neck"]
     a_n = math.pi * r_n * r_n
     L1, L2, st = gn["piece"], gn["level"], gn["setback"]
@@ -1984,8 +1993,9 @@ def _calciner_cfd(g):
     return [
         ("Boğaz", f"Ø{f(cal['D_throat'])}, z 0 .. {f(cal['z_throat_top'])}", f"{cal['v_throat']:.3f}"),
         ("Koni", f"{pg.v(g['calciner']['cone_angle']):g}°, z {f(cal['z_throat_top'])} .. {f(cal['z_cone_top'])}", f"{v_cone:.3f}"),
-        ("Silindir (düz tavan)", f"Ø{cal['D']:.4f}, z {f(cal['z_cone_top'])} .. {f(cal['z_roof'])}", f"{v_cyl:.3f}"),
-        ("Gövde (koni + silindir)", "", f"**{cal['vessel_volume']:.3f}**"),
+        ("Silindirler (alt + üst, düz tavan)", f"Ø{cal['D']:.4f}, z {f(cal['z_cone_top'])} .. {f(cal['z_ring'] - cal['h_ring'])} ve {f(cal['z_ring'] + cal['h_ring'])} .. {f(cal['z_roof'])}", f"{v_cyl:.3f}"),
+        ("Daralma halkası (V)", f"Ø{2 * cal['r_constriction']:.4f}, z {f(cal['z_ring'] - cal['h_ring'])} .. {f(cal['z_ring'] + cal['h_ring'])}", f"{cal['v_ring']:.3f}"),
+        ("Gövde (koni + silindirler + halka)", "", f"**{cal['vessel_volume']:.3f}**"),
         ("1 domen (boğaz + gövde)", "", f"{steps[0]:.3f}"),
         ("2 + boyun (üç düz parça) ve düşey kanal", f"Ø{f(gn['D_neck'])}; 1) tavan ortasından {gn['slope']:g}° yukarı-öne, boy {f(gn['piece'])} (kapağı {f(gn['setback'])} geride, gövdenin içinde; içeride kalan {gn['inside_vessel']:.3f}), "
          f"2) yatay {f(gn['level'])}, z {f(gn['nodes'][1][1])}, 3) {gn['slope']:g}° aşağı-öne {f(gn['piece'])}, z {f(gn['z_n3'])} ile biter; 4) düşey kanal {f(gn['channel'])}; mitre birleşimleri; "

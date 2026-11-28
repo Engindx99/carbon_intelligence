@@ -11,14 +11,14 @@ R4, C5'in çıkış borusunun dik devamıdır (kullanıcı kararı, 17 Kasım 20
 | Ölçü | Değer | Kaynak |
 |---|---|---|
 | Çap (C5'in vorteks bulucusu D_x) | 3.250 m | türetilmiş |
-| Dik riser, C5'in çatısından dönüşe (ilk 5.525 m CFD çıkış borusu) | 8.775 m | türetilmiş |
+| Dik riser, C5'in çatısından dönüşe (ilk 5.525 m CFD çıkış borusu) | 7.036 m | türetilmiş |
 | Riserdan kanala eğik kanalın eğimi | 45 ° | şematik |
 | Riserın üst ucu + eğik kanal, merkez çizgisi boyu (→ C4 girişi) | 6.590 m | türetilmiş |
 | Yatay kanal, C4'ün volütüne | 2.000 m | türetilmiş |
 | Riser ekseni, C4'ün ekseninden | 6.803 m | türetilmiş |
-| Toplam boy | 17.365 m | türetilmiş |
-| **Ekipman hacmi (hat başına)** | 157.14 m³ | türetilmiş |
-| **Duvar alanı (hat başına)** | 194.30 m² | türetilmiş |
+| Toplam boy | 15.626 m | türetilmiş |
+| **Ekipman hacmi (hat başına)** | 142.71 m³ | türetilmiş |
+| **Duvar alanı (hat başına)** | 176.54 m² | türetilmiş |
 <!-- END GENERATED -->
 
 ## CFD Geometry

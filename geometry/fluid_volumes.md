@@ -13,12 +13,12 @@ Kademe numaraları twin'in gaz sırasıdır (kademe 1 = C4). Ön ısıtıcı sat
 <!-- BEGIN GENERATED (tools/gen_geometry.py) -- elle düzenlenmez; kaynak geometry/plant_geometry.yaml -->
 | Twin bölgesi | Ekipman | Hacim [m³] |
 |---|---|---|
-| Ön ısıtıcı, kademe 1 | R4 + 1 C4 (×2) | 314.28 + 566.49 = **880.77** |
-| Ön ısıtıcı, kademe 2 | R3 + 1 C3 (×2) | 296.91 + 566.49 = **863.40** |
-| Ön ısıtıcı, kademe 3 | R2 + 1 C2 (×2) | 296.91 + 566.49 = **863.40** |
-| Ön ısıtıcı, kademe 4 | R1 + 2 C1 (×2) | 390.69 + 498.16 = **888.86** |
+| Ön ısıtıcı, kademe 1 | R4 + 1 C4 (×2) | 285.43 + 566.49 = **851.92** |
+| Ön ısıtıcı, kademe 2 | R3 + 1 C3 (×2) | 274.01 + 566.49 = **840.51** |
+| Ön ısıtıcı, kademe 3 | R2 + 1 C2 (×2) | 274.01 + 566.49 = **840.51** |
+| Ön ısıtıcı, kademe 4 | R1 + 2 C1 (×2) | 365.17 + 498.16 = **863.33** |
 | Kalsinatör bölgesi | kalsinatör gövdesi, farin girişinden tavana (yakıt burada) | **775.07** |
-| Kalsinatör bölgesi | kaz boynu, C5 girişlerine kadar | **473.03** |
+| Kalsinatör bölgesi | kaz boynu, C5 girişlerine kadar | **478.58** |
 | Kalsinatör bölgesi | C5 (×2) | **622.17** |
 | Geçiş | fırının arka 25 m'si | **452.39** |
 | Yanma | fırının ön 35.00 m'si | **633.35** |

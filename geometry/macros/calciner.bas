@@ -48,6 +48,9 @@ Const LINE_KEY As String = "2500"
 Const D_VESSEL                     As Double  = 6.7404       ' effective inner D [derived_from_reference, calciner/calciner.md]
 Const H_VESSEL                     As Double  = 30#          ' cone + cylinder [published, calciner/calciner.md]
 Const CONE_DEG                     As Double  = 65#          ' [literature, calciner/calciner.md]
+Const RING_D_OVER_D                As Double  = 0.85         ' constriction ring bore, x D_VESSEL [model, calciner/calciner.md]
+Const RING_WALL_DEG                As Double  = 45#          ' the ring's two cone walls, to the horizontal [model, calciner/calciner.md]
+Const RING_AT                      As Double  = 0.46         ' the ring's narrowest, as a fraction of the cylinder span (cone top .. roof) [model, calciner/calciner.md]
 Const M_KILN_GAS                   As Double  = 61.44444444  ' kg/s [literature, calciner/calciner.md]
 Const T_KILN_GAS                   As Double  = 1323.15      ' K [literature, calciner/calciner.md]
 Const X_N2                         As Double  = 0.744        ' [literature, calciner/calciner.md]
@@ -259,6 +262,8 @@ Dim zThroatTop As Double                    ' where the throat meets the cone
 Dim hCone As Double                         ' cone height
 Dim zConeTop As Double                      ' where the cone meets the cylinder
 Dim zRoof As Double                         ' the vessel's flat roof
+Dim rRing As Double, hRing As Double, zRing As Double   ' the constriction ring: narrowest radius, each cone's height, its z
+Dim roofExtra As Double, vRing As Double
 Dim rGn As Double                           ' gooseneck arm radius
 Dim rNeck As Double                         ' the neck's radius, two arms' area
 Dim gnBeta As Double                        ' the neck's inclined pieces, to the horizontal [rad]
@@ -416,13 +421,23 @@ Private Sub Derive()
     zThroatTop = THROAT_LEN_OVER_D * 2# * rThroat
     hCone = (R - rThroat) * Tan(CONE_DEG * PI / 180#)
     zConeTop = zThroatTop + hCone
-    zRoof = zThroatTop + H_VESSEL
+
+    ' The constriction ring: a V in the wall, R -> rRing -> R over 2 hRing.
+    ' Its deficit against a straight cylinder is made up by a longer
+    ' cylinder (the vessel's volume and D are kept), so the roof stands
+    ' roofExtra over zThroatTop + H_VESSEL (plant_geometry.calciner()).
+    rRing = R * RING_D_OVER_D
+    hRing = (R - rRing) * Tan(RING_WALL_DEG * PI / 180#)
+    roofExtra = (2# * hRing / 3#) * (2# * R * R - R * rRing - rRing * rRing) / (R * R)
+    zRoof = zThroatTop + H_VESSEL + roofExtra
+    zRing = zConeTop + RING_AT * (zRoof - zConeTop)
 
     ' ---- closed-form volumes, one per build stage ----
     vThroat = PI * rThroat * rThroat * zThroatTop
     vCone = (PI / 3#) * hCone * (R * R + R * rThroat + rThroat * rThroat)
-    vCyl = PI * R * R * (H_VESSEL - hCone)
-    vVessel = vCone + vCyl
+    vCyl = PI * R * R * (zRoof - zConeTop - 2# * hRing)
+    vRing = (2# * PI * hRing / 3#) * (R * R + R * rRing + rRing * rRing)
+    vVessel = vCone + vCyl + vRing
 
     ' Gooseneck. One neck of both arms' area, three straight pieces and
     ' a vertical channel; two arms from its lower end.
@@ -671,6 +686,8 @@ Private Sub PreChecks()
     Note "cone " & Fmt(CONE_DEG) & " deg, " & Fmt(hCone) & " m tall, z " & Fmt(zThroatTop) & _
          " .. " & Fmt(zConeTop) & " m"
     Note "cylinder D " & Fmt(D_VESSEL) & " m, z " & Fmt(zConeTop) & " .. " & Fmt(zRoof) & " m"
+    Note "constriction ring D " & Fmt(2# * rRing) & " m, z " & Fmt(zRing - hRing) & " .. " & Fmt(zRing + hRing) & _
+         " m (roof " & Fmt(roofExtra) & " m over H_VESSEL: the volume is kept)"
     Note "gooseneck neck: D " & Fmt(2# * rNeck) & " m, 3 straight pieces at " & Fmt(GN_SLOPE_DEG) & _
          " deg: " & Fmt(gnPiece) & " m, level " & Fmt(gnLevel) & " m, " & Fmt(gnPiece) & " m; first piece's cap " & _
          Fmt(gnSet) & " m behind the roof point (" & Fmt(GN_INSIDE_VESSEL) & " m3 inside the vessel); crown z = " & _
@@ -753,10 +770,13 @@ Private Sub Build()
         rThroat, 0#, _
         rThroat, zThroatTop, _
         R, zConeTop, _
+        R, zRing - hRing, _
+        rRing, zRing, _
+        R, zRing + hRing, _
         R, zRoof, _
         0#, zRoof), False)
-    If f Is Nothing Then Fail "FeatureRevolve2 failed on the throat + cone + cylinder profile."
-    CheckStage "1  throat + cone + cylinder", vStage1, -R, -R, 0#, R, R, zRoof
+    If f Is Nothing Then Fail "FeatureRevolve2 failed on the throat + cone + cylinders + ring profile."
+    CheckStage "1  throat + cone + cylinders + ring", vStage1, -R, -R, 0#, R, R, zRoof
 
     '--- 2. the neck: three straight pieces, mitred -------------------
     ' Each piece is a pipe that runs on past a joint by eNeck; it is cut

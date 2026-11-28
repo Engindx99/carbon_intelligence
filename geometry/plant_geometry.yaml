@@ -157,6 +157,18 @@ calciner:
   D:                   {value: 6.7404, unit: m,   source: derived_from_reference, doc: calciner/calciner.md}
   H:                   {value: 30.0, unit: m,     source: published,    doc: calciner/calciner.md}
   cone_angle:          {value: 65.0, unit: deg,   source: literature,   doc: calciner/calciner.md}
+  # Constriction ring between the vessel's two cylinders (user's ILC
+  # reference images, 28 Nov 2026: Precalciner/*.png): the wall narrows to a
+  # ring and widens again (V profile, no straight part). No source
+  # publishes its size; model values read off the images as ratios: the
+  # ring's bore over the vessel's D (the lower cylinder ends about 0.46 of
+  # the way up the straight cylinder), the walls' angle to the horizontal.
+  # The vessel's volume and D are kept (user decision): the cylinder
+  # is lengthened by the ring's deficit, so the roof stands that much higher
+  # than H (calciner() "roof_extra").
+  constriction_D_over_D:    {value: 0.85, unit: "-",   source: model, doc: calciner/calciner.md}
+  constriction_wall_angle:  {value: 45.0, unit: deg,   source: model, doc: calciner/calciner.md}
+  constriction_at:          {value: 0.46, unit: "-",   source: model, doc: calciner/calciner.md}
   # the throat is sized from a literature kiln-gas flow at a literature velocity
   throat_gas_flow:     {value: 61.44444444, unit: kg/s, source: literature, doc: calciner/calciner.md}
   throat_gas_T:        {value: 1323.15, unit: K,  source: literature,   doc: calciner/calciner.md}
@@ -881,6 +893,8 @@ meal_route:
   # C4's pipe ends on the top face of the calciner's meal pipe (same bore, one axis: a pipe pushed into it
   # shows its two cylinders' faces on each other)
   c4_into_pipe:        {value: 0.0,  unit: m,     source: model,        doc: plant_topology.md}
+  # C1's Y: the farther branch's slope (over min_slope): the junction high, clear of the riser's elbow
+  y_slope_deg:         {value: 56.0, unit: deg,   source: model,        doc: plant_topology.md}
   c4_entry_run:        {value: 2.0,  unit: m,     source: model,        doc: plant_topology.md}
   c5_drop:             {value: 2.0,  unit: m,     source: schematic,    doc: plant_topology.md}
   # C5's vertical run onto the throat's dispersion box (user 28 Nov 2026), short so the run above
@@ -937,7 +951,7 @@ layout:
   # the near one joining at 50 deg; plant_topology_2d.bas checks). 9.5
   # with the 15 m columns (17 Nov 2026); back to 4.0 since the risers
   # rise beside the cyclone above and the columns are 5.8 m apart.
-  stage_gap:           {value: 4.0,  unit: m,     source: schematic,    doc: plant_topology.md}
+  stage_gap:           {value: 1.0,  unit: m,     source: schematic,    doc: plant_topology.md}
   # C2-C4 over the cyclone below: each dust outlet this far over the
   # roof (and riser top) under it -- the cyclone two below shares its
   # column (user decision, 17 Nov 2026). The columns' offset follows

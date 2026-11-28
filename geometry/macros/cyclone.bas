@@ -130,8 +130,8 @@ Const C5_L_INLET_CASE              As Double  = 2.063492     ' C4 x 1.031746 [de
 Const C5_RISER_IN_ON               As Boolean = True         ' as C4
 Const C5_BOI_RADIUS                As Double  = 1.03         ' [model, preheater/cyclone_C5.md]
 Const C5_RISER_IN_OFFSET           As Double  = 7.018812     ' riser inlet axis from the barrel axis (the columns' offset) [derived]
-Const RISER_OWN_STUB_OVER_D        As Double  = 2.7          ' plant variants: the riser inlet down to the roof below = the outlet pipe's rise + the 1 D stub, x D [derived]
-Const C5_PLANT_L_INLET             As Double  = 2.820416     ' C5_plant (c5_plant): the level duct run to the gooseneck arm's face [derived]
+Const RISER_OWN_STUB               As Double  = 7.035957     ' plant variants: the riser inlet's vertical, from the roof below to the elbow's seam [m] [derived]
+Const C5_PLANT_L_INLET             As Double  = 2.570869     ' C5_plant (c5_plant): the level duct run to the gooseneck arm's face [derived]
 ' END GENERATED
 
 ' Per-cyclone values, assigned in SelectCyclone. Catalogue
@@ -672,7 +672,7 @@ End Sub
 
 ' C4 as the plant's C3 and C2 slots stand it (user, 28 Nov 2026: each riser
 ' is ONE cylindrical duct, owned by the cyclone it feeds): the riser inlet
-' runs down to the roof of the cyclone below (RISER_OWN_STUB_OVER_D x D, the
+' runs down to the roof of the cyclone below (RISER_OWN_STUB, the
 ' pipe above that roof and the stub of the C4.* domain in one), the C3 slot
 ' (C4_s3.*) without an outlet pipe above its roof (R2, over it, is the C2
 ' slot's), the C2 slot (C4_s2.*) with its outlet pipe, R1's feed. C4.* (the
@@ -1122,7 +1122,7 @@ Private Sub Derive()
         w0Ri = MaxD(2# * rRi, W_INLET)
         zRiTop = RiFloorZ(xRi)
         zRiHigh = RiFloorZ(xRi) + H_INLET / Cos(RISER_SLOPE_DEG * PI / 180#)
-        zRiBot = zRiTop - IIf(riserOwn, RISER_OWN_STUB_OVER_D, RISER_IN_STUB_OVER_D) * 2# * rRi
+        zRiBot = zRiTop - IIf(riserOwn, RISER_OWN_STUB, RISER_IN_STUB_OVER_D * 2# * rRi)
     End If
 
     ' ---- closed-form volumes, one per build stage ----

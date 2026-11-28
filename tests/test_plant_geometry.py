@@ -85,15 +85,15 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
         self.near(gn["piece"], 4.950, 0.001)
         self.near(gn["level"], 2.475, 0.001)        # 0.5 D since 24 Nov 2026 (the tower by the calciner)
         self.near(gn["y_off"], 9.660, 0.001)
-        self.near(gn["crown"], 39.105, 0.001)
+        self.near(gn["crown"], 39.249, 0.001)       # 39.105 + 0.144: the constriction ring's volume made up by the roof
         self.near(gn["channel"], 4.207, 0.001)       # 0.85 D since 24 Nov 2026 (C5 3.25 m higher)
-        self.near(gn["z_split"], 28.923, 0.001)
+        self.near(gn["z_split"], 29.067, 0.001)     # 28.923 + 0.144 (roof, constriction ring)
         self.near(gn["z_end"], 26.772, 0.001)
-        self.near(gn["arm_piece"], 4.301, 0.001)
-        self.near(gn["x_bend"], 3.725, 0.001)
-        self.near(gn["x_leg"], 5.475, 0.001)         # arm run 0.5 D_leg since 24 Nov 2026
-        self.near(gn["volume"], 420.12, 0.01)
-        self.near(gn["wall_area"], 390.91, 0.01)
+        self.near(gn["arm_piece"], 4.589, 0.001)
+        self.near(gn["x_bend"], 3.974, 0.001)
+        self.near(gn["x_leg"], 5.724, 0.001)         # +0.25 with the ring (the arms fall 0.144 m more); arm run 0.5 D_leg since 24 Nov 2026
+        self.near(gn["volume"], 425.66, 0.01)
+        self.near(gn["wall_area"], 397.25, 0.01)
 
     def test_the_gooseneck_pieces(self):
         """User decision, 15 Nov 2026: three straight pieces (45 deg up,

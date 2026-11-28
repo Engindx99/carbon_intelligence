@@ -14,7 +14,7 @@ Fiziksel sonucu: C2'nin vorteks bulucusundan çıkan dönen akım dirseklerle bo
 |---|---|---|
 | C2 çıkış borusu yükselişi (Ø3.150) | 5.355 m | türetilmiş |
 | R1 iç çapı (= C2 D_x, daraltıcı yok) | 3.150 m | türetilmiş |
-| R1 dik boyu, C2 CFD çıkışından Y'ye | 2.138 m | türetilmiş |
+| R1 dik boyu, C2 CFD çıkışından Y'ye | 0.500 m | türetilmiş |
 | İkiz C1 kolu çapı (R1 alanının yarısı) | 2.227 m | türetilmiş |
 | Kol başına boy (dik + 90° dirsek + geçiş + kanal) | 17.574 m | türetilmiş |
 | Kol sayısı | 2 | türetilmiş |
@@ -24,8 +24,8 @@ Fiziksel sonucu: C2'nin vorteks bulucusundan çıkan dönen akım dirseklerle bo
 | Y'den her kolun R1 eksenine uzaklığı | 1.614 m | türetilmiş |
 | Y'nin yüksekliği (R1 tepesinden kolların dik kısmına) | 2.075 m | türetilmiş |
 | R1 ve kollar, C1 eksenlerinin önünde | 6.727 m | türetilmiş |
-| **Ekipman hacmi (hat başına)** | 195.35 m³ | türetilmiş |
-| **Duvar alanı (hat başına)** | 320.09 m² | türetilmiş |
+| **Ekipman hacmi (hat başına)** | 182.58 m³ | türetilmiş |
+| **Duvar alanı (hat başına)** | 303.89 m² | türetilmiş |
 <!-- END GENERATED -->
 
 ## CFD Geometry
