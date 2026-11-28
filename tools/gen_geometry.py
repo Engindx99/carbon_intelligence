@@ -1080,7 +1080,9 @@ def meal_pipes_bas(g):
     if len(chunks) > MLP_CHUNKS:
         raise ValueError(f"meal_pipes: {len(chunks)} chunks, the macro joins {MLP_CHUNKS}")
     chunks += [""] * (MLP_CHUNKS - len(chunks))
-    out = [der("N_BODIES", len(recs), "bodies in the part")]
+    cap = next(q["cap_z"] for q in pg.meal_routes(g) if q["name"] == "C5")
+    out = [der("N_BODIES", len(recs), "bodies in the part"),
+           der("C5_CAP_Z", cap, "C5's pipe is cut flat at this z, the top face of its box")]
     out += [Const(f"MLP_{i + 1}", c, "plant_geometry.meal_pipe_bodies() bodies", kind="String")
             for i, c in enumerate(chunks)]
     return out

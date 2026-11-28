@@ -1905,7 +1905,7 @@ class TheMealPipesFallInTheTowerTest(unittest.TestCase):
                 box = q["entry"]["box"]
                 # the box's mid height is entry_up over the roof below, the last run vertical onto its top
                 self.assertAlmostEqual(box["z_centre"], lay["z_roof"][b] + pg.v(mr["entry_up"]), places=9, msg=q["name"])
-                self.assertAlmostEqual(q["pts"][-1][2], box["z_top"] - 0.1, places=9, msg=q["name"])
+                self.assertAlmostEqual(q["pts"][-1][2], box["z_top"] - pg.v(mr["box_entry_into"]), places=9, msg=q["name"])
                 self.assertEqual(q["pts"][-1][:2], q["pts"][-2][:2], q["name"])
                 A = self.tl["cols"][b]
                 # the pipe stands on the top face, on its outer half, up to the face's edge (the lane clear of the elbow)
@@ -1930,8 +1930,8 @@ class TheMealPipesFallInTheTowerTest(unittest.TestCase):
         meal = pg.calciner_inlets(self.g)["meal"]
         one = {q["name"]: q for q in self.r if q["string"] == 1}
         e = (meal["end"][0], 0.0, lay["z_calciner_throat"] + meal["end"][1])
-        # C4 comes down vertically 0.1 m into the calciner's box pipe (its top face is `e`)
-        self.assertAlmostEqual(math.dist(one["C4"]["pts"][-1], e), 0.1, places=9)
+        # C4 comes down vertically onto the calciner's box pipe (its top face is `e`), c4_into_pipe in
+        self.assertAlmostEqual(math.dist(one["C4"]["pts"][-1], e), pg.v(self.g["meal_route"]["c4_into_pipe"]), places=9)
         self.assertEqual(one["C4"]["pts"][-1][:2], e[:2])
         # C5 onto a dispersion box on the calciner's throat wall (user, 28 Nov 2026), c5_box_below_mid under mid height
         cal = pg.calciner(self.g)
@@ -1939,8 +1939,15 @@ class TheMealPipesFallInTheTowerTest(unittest.TestCase):
         box = q["entry"]["box"]
         z0 = lay["z_calciner_throat"]
         self.assertAlmostEqual(box["z_centre"], z0 + 0.5 * cal["z_throat_top"] - pg.v(self.g["meal_route"]["c5_box_below_mid"]), places=9)
-        self.assertAlmostEqual(math.hypot(*q["pts"][-1][:2]), box["rho_pipe"], places=9)
-        self.assertAlmostEqual(q["pts"][-1][2], box["z_top"] - pg.v(self.g["meal_route"]["c5_into_box"]), places=9)
+        # one bend: the slanted run's axis meets the box's top face at the box's pipe position, and goes on
+        # c5_into_box (the macro cuts it flat on the top face, C5_CAP_Z)
+        self.assertEqual(len(q["pts"]), 3)
+        a, b_ = q["pts"][1], q["pts"][2]
+        t = (a[2] - box["z_top"]) / (a[2] - b_[2])
+        hit = (a[0] + t * (b_[0] - a[0]), a[1] + t * (b_[1] - a[1]))
+        self.assertAlmostEqual(math.hypot(*hit), box["rho_pipe"], places=9)
+        self.assertAlmostEqual(b_[2], box["z_top"] - pg.v(self.g["meal_route"]["c5_into_box"]), places=9)
+        self.assertAlmostEqual(q["cap_z"], box["z_top"], places=12)
         self.assertGreater(box["z_bottom"], z0)
         self.assertLess(box["z_top"], z0 + cal["z_throat_top"])                    # the box stays in the straight throat
 

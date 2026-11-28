@@ -2495,7 +2495,7 @@ def meal_routes(g):
             raise ValueError(f"meal_routes {name}: no room for a {v(mr['box_vertical_min']):g} m vertical run onto "
                              f"the box under a run at min_slope")
         p2 = (pipe[0], pipe[1], p1[2] - h * ts_run)
-        p3 = (pipe[0], pipe[1], box["z_top"] - 0.1)          # 0.1 m into the box
+        p3 = (pipe[0], pipe[1], box["z_top"] - v(mr["box_entry_into"]))          # into the box, the pipe's outer edge kept over the ramp floor
         if not pts_t and p3[2] >= p2[2]:
             raise ValueError(f"meal_routes {name}: no room to drop onto the dispersion box ({p2[2]:.2f} <= {p3[2]:.2f})")
         entry.clear()
@@ -2543,7 +2543,7 @@ def meal_routes(g):
     z0 = lay["z_calciner_throat"]
     e = (cal_in["end"][0], 0.0, z0 + cal_in["end"][1])
     pipes.append({"name": "C4", "stage": 4, "to": "calciner dispersion box",
-                  "pts": [p0, p1, (e[0], e[1], e[2] + v(mr["c4_entry_run"])), (e[0], e[1], e[2] - 0.1)]})
+                  "pts": [p0, p1, (e[0], e[1], e[2] + v(mr["c4_entry_run"])), (e[0], e[1], e[2] - v(mr["c4_into_pipe"]))]})
     # C5 -> the calciner's throat: a dispersion box on its wall at mid height, towards C5
     # (user 28 Nov 2026: every meal inlet gets the box); the pipe ends in a vertical run onto it
     cal = calciner(g)
@@ -2555,13 +2555,18 @@ def meal_routes(g):
     box = dispersion_box(g, cal["r_throat"], mp[5]["D"], 0.0)
     box = dispersion_box(g, cal["r_throat"], mp[5]["D"], z_mid - 0.5 * box["height"])
     P = (box["rho_pipe"] * u[0], box["rho_pipe"] * u[1])
-    p2 = (P[0], P[1], box["z_top"] + v(mr["c5_box_drop"]))
-    # (0.3 m into the box, not 0.1: the last run has to be as long as its bend's mitre, 2 r tan(turn / 2),
-    # for the pipe to be one body with no seam, meal_pipes.bas)
-    p3 = (P[0], P[1], box["z_top"] - v(mr["c5_into_box"]))
-    if p2[2] >= p1[2]:
+    # user 28 Nov 2026: one bend only. The slanted run goes straight on to the box: its axis meets the top face
+    # at the box's pipe position P (the run's slope from p1 to P), and it goes c5_into_box on, the macro cutting
+    # its end flat on the top face (meal_pipes.bas, C5_CAP_Z): no stub, no second bend
+    h1 = math.hypot(P[0] - p1[0], P[1] - p1[1])
+    dz = p1[2] - box["z_top"]
+    if dz <= 0.0:
         raise ValueError("meal_routes C5: no room to drop onto the throat's dispersion box")
-    pipes.append({"name": "C5", "stage": 5, "to": "calciner throat dispersion box", "pts": [p0, p1, p2, p3],
+    ts5 = dz / h1
+    d_in = v(mr["c5_into_box"])
+    pe = (P[0] + (P[0] - p1[0]) / h1 * d_in / ts5, P[1] + (P[1] - p1[1]) / h1 * d_in / ts5, box["z_top"] - d_in)
+    pipes.append({"name": "C5", "stage": 5, "to": "calciner throat dispersion box", "pts": [p0, p1, pe],
+                  "cap_z": box["z_top"],
                   "entry": {"box": box, "A": (0.0, 0.0), "away": u, "R": cal["r_throat"], "z_in": z_mid}})
 
     lo = v(mr["min_slope"])

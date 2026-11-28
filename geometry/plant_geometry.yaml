@@ -878,14 +878,19 @@ meal_route:
   # the last vertical run onto each riser box at least this long (user 28 Nov 2026, as C4's over the calciner's
   # pipe): the bend moves up, the pipe is not lengthened; the slanted run eases to min_slope for it
   box_vertical_min:    {value: 2.0,  unit: m,     source: model,        doc: plant_topology.md}
+  # C4's pipe ends on the top face of the calciner's meal pipe (same bore, one axis: a pipe pushed into it
+  # shows its two cylinders' faces on each other)
+  c4_into_pipe:        {value: 0.0,  unit: m,     source: model,        doc: plant_topology.md}
   c4_entry_run:        {value: 2.0,  unit: m,     source: model,        doc: plant_topology.md}
   c5_drop:             {value: 2.0,  unit: m,     source: schematic,    doc: plant_topology.md}
   # C5's vertical run onto the throat's dispersion box (user 28 Nov 2026), short so the run above
   # it stays at min_slope or steeper
   # the box sits this far under the throat's mid height so C5's 2 m first run still falls at min_slope
   c5_box_below_mid:    {value: 0.80, unit: m,     source: model,        doc: plant_topology.md}
-  # C5's pipe ends this far inside the throat's box (its last run as long as its bend's mitre asks)
-  c5_into_box:         {value: 0.3,  unit: m,     source: model,        doc: plant_topology.md}
+  # C5's pipe ends this far inside the throat's box: its outer edge is only ~0.15 m over the box's ramp floor
+  # the riser boxes' pipes end this far inside the box: the pipe's outer edge stands ~0.1 m over the ramp floor
+  box_entry_into:      {value: 0.05, unit: m,     source: model,        doc: plant_topology.md}
+  c5_into_box:         {value: 0.1,  unit: m,     source: model,        doc: plant_topology.md}
   c5_box_drop:         {value: 0.0,  unit: m,     source: model,        doc: plant_topology.md}
   # the meal pipes come down this far clear of the riser elbows (user 28 Nov 2026: they touched), then in under the seam
   riser_clear:         {value: 0.15,  unit: m,     source: model,        doc: plant_topology.md}
