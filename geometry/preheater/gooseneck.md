@@ -16,28 +16,28 @@ Kolun çapı yayınlanmıştır: bir 2500 t/d hattının boynu. Tesiste **her ko
 | Boyun (düz): boy | 2.475 m | 0.5 × boyun çapı; modelleme (görsel) |
 | Boyun tabanı (çatı konisinin tepesi), z | 33.533 m | türetilmiş |
 | Kolların kesiştiği kot (boyun tepesi), z | 36.007 m | türetilmiş |
-| Kolun boyuna açısı (düşeyden) | 30 ° | modelleme; model; görsel |
+| Kolun boyuna açısı (düşeyden) | 18 ° | modelleme; model; görsel |
 | Kolun ekseni boyun tepesinden geriye başlar | 0.525 m | 0.15 × kol çapı; modelleme |
-| Kolun ekseni: başlangıçtan dirsek düğümüne | 6.525 m | C5 ekseninden türetilir |
-| Kol → yatay parça düğümü A, z | 41.204 m | türetilmiş |
+| Kolun ekseni: başlangıçtan dirsek düğümüne | 8.525 m | C5 ekseninden türetilir |
+| Kol → yatay parça düğümü A, z | 43.616 m | türetilmiş |
 | Yatay parça eksen boyu (A → B) | 2.500 m | model; kullanıcı 29 Kas |
-| Aşağı eğimli parça eksen boyu (B → C) | 2.998 m | yataydan 45° aşağı; bacak x'ine kadar |
-| Bacağın üstü C, z | 39.083 m | türetilmiş |
-| Kemerin tepesi (boru dış kenarı), z | 42.954 m | türetilmiş |
-| Bacak ekseni (C5 ekseni), x | 7.620 m | çatı ve C5 yarıçapı + tower_calciner_gap; C4 de dahil |
-| Bacak: düğümden ucun eksen noktasına boy | 2.864 m | türetilmiş |
+| Aşağı eğimli parça eksen boyu (B → C) | 1.624 m | yataydan 45° aşağı; bacak x'ine kadar |
+| Bacağın üstü C, z | 42.468 m | türetilmiş |
+| Kemerin tepesi (boru dış kenarı), z | 45.366 m | türetilmiş |
+| Bacak ekseni (C5 ekseni), x | 6.120 m | çatı ve C5 yarıçapı + tower_calciner_gap; C4 de dahil |
+| Bacak: düğümden ucun eksen noktasına boy | 3.410 m | türetilmiş |
 | Dirsek eğimi (düşeyden, kalsinatörden uzağa) | 45 ° | modelleme; model; görsel (Elbow) |
-| Dirsek eksen boyu (bacağın mitresinden ağız merkezine) | 2.4 m | modelleme; model; görsel (Elbow) |
-| CFD: ağzın merkezi (C5 çatı düzlemi, yatay kesim), z | 34.522 m | türetilmiş |
-| CFD: ağzın merkezi, x | 9.317 m | türetilmiş |
+| Dirsek eksen boyu (bacağın mitresinden ağız merkezine) | 5 m | modelleme; model; görsel (Elbow) |
+| CFD: ağzın merkezi (C5 çatı düzlemi, yatay kesim), z | 35.522 m | türetilmiş |
+| CFD: ağzın merkezi, x | 6.120 m | türetilmiş |
 | CFD: çıkış yüzü alanı (eğik düzlem) | 13.606 m² | π r² / cos(kesim açısı) |
-| Boyun ile bir kolun ortak hacmi | 5.420 m³ | türetilmiş |
-| İki kolun ortak hacmi | 17.949 m³ | türetilmiş |
-| Boyun ile iki kolun ortak hacmi | 2.165 m³ | türetilmiş |
-| CFD: hacim | 353.65 m³ | türetilmiş |
-| CFD: duvar alanı | 418.65 m² | türetilmiş |
-| **Tesis: hacim (iki kol)** | 353.65 m³ | türetilmiş |
-| **Tesis: duvar alanı (iki kol)** | 418.65 m² | türetilmiş |
+| Boyun ile bir kolun ortak hacmi | 5.074 m³ | türetilmiş |
+| İki kolun ortak hacmi | 27.175 m³ | türetilmiş |
+| Boyun ile iki kolun ortak hacmi | 3.007 m³ | türetilmiş |
+| CFD: hacim | 418.52 m³ | türetilmiş |
+| CFD: duvar alanı | 501.59 m² | türetilmiş |
+| **Tesis: hacim (iki kol)** | 418.52 m³ | türetilmiş |
+| **Tesis: duvar alanı (iki kol)** | 501.59 m² | türetilmiş |
 <!-- END GENERATED -->
 
 **Tesis ve CFD** (kullanıcı kararı, 14 Ekim 2026). Tesiste kollar C5 girişlerine kadar iner: iniş, 45°'lik bir parça ve C5 gövdesine yatay bir bacak (çizim, [plant_topology.md](../plant_topology.md)). Twin bu hacmi kullanır. Kalsinatör CFD'si kolları yatay kolların uç yüzünde, C5'in giriş ekseninde keser; "CFD" satırları o domenindir.

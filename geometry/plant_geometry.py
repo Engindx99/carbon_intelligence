@@ -489,7 +489,7 @@ def gooseneck(g):
 
     z_n0 = cal["z_neck_base"]                        # the neck's foot, on the roof cone's top
     z_n = z_n0 + l_n                                 # its top, where the arms' axes cross
-    x_leg = tower_x5(g) - c5_leg_to_axis(g) - x_run  # the legs' axes; the elbow carries the flow x_run on, over C5's housing
+    x_leg = tower_x_leg(g)                           # the legs' axes (y = 0); the elbow leans x_run back (-y) over C5's housing
     # arm (rising at gamma from the vertical) -> level piece -> piece falling at delta below the horizontal
     # -> vertical leg; nodes A (arm/level), B (level/descent), C (descent/leg)
     delta = math.radians(v(gn["descent_angle"]))
@@ -513,6 +513,11 @@ def gooseneck(g):
 
     # the arch's top: the outer corner of the mitre at A, r (n_a + n_b) / (1 + d_a . d_b) off the node
     if Lh > 0.0:
+        e_a = r_l * math.tan(0.5 * (0.5 * math.pi - gamma))
+        e_b = r_l * math.tan(0.5 * delta)
+        if t_arm - s <= e_a or Lh <= e_a + e_b or l_desc <= e_b + e_c:
+            raise ValueError(f"the gooseneck's arm ({t_arm - s:.2f} m), level piece ({Lh:.2f} m) or falling piece "
+                             f"({l_desc:.2f} m) is shorter than its mitres need")
         n_a, n_b, dd = (-cg, sg), (0.0, 1.0), sg
     else:                                            # no level piece: the apex's one mitre, arm into the falling piece
         n_a, n_b, dd = (-cg, sg), (math.sin(delta), math.cos(delta)), math.sin(gamma - delta)
@@ -542,7 +547,8 @@ def gooseneck(g):
         "leg": l_leg,
         "elbow": L_e,
         "elbow_angle": math.degrees(eps),
-        "x_mouth": x_leg + x_run,
+        "x_mouth": x_leg,
+        "y_mouth": -x_run,
         "z_elbow_top": z_e,
         "outlet_area": a_l / math.cos(eps),
         "x_leg": x_leg,
@@ -2184,7 +2190,7 @@ def tower_layout(g):
     # the start of C5's level inlet duct (the images' elbow), in the Y's plane (y = 0); C5's barrel
     # in front of it (-y) by the duct's offset, c5_inlet_duct_L out along +x; C4 one column offset behind C5 (+y)
     y_arm = 0.0
-    y5 = y_arm - yd
+    y5 = y_arm + c5_offset_from_leg(g)[1]
     ph = math.radians(v(g["layout"]["tower_c4_dir_deg"]))
     y4 = y5 + lay["column_offset"] * math.sin(ph)
     gap = v(g["layout"]["tower_calciner_gap"])
@@ -2276,7 +2282,7 @@ def gooseneck_hits(g, pad=0.3, meal=True):
     zc = z0 + gn["z_leg_top"]
     axis = (seg((0.0, 0.0, zs), (xa, 0.0, zn), 60) + seg((xa, 0.0, zn), (xb, 0.0, zn), 30)
             + seg((xb, 0.0, zn), (xl, 0.0, zc), 60) + seg((xl, 0.0, zc), (xl, 0.0, z0 + gn["z_elbow_top"]), 120)
-            + seg((xl, 0.0, z0 + gn["z_elbow_top"]), (gn["x_mouth"], 0.0, ze), 60))
+            + seg((xl, 0.0, z0 + gn["z_elbow_top"]), (gn["x_mouth"], gn["y_mouth"], ze), 60))
     hits = []
     parts = {q["name"]: q for q in t["parts"]}
     for n in (4, 3, 2):
@@ -2366,12 +2372,14 @@ def tower_placement(g):
     axis = {n: tl["cols"][n] for n in (5, 4, 3, 2)}
     # C5: C5_plant as it is (28 Nov 2026), its duct along +x on its +y side, the leg (y = 0) over the
     # duct's start; its barrel at -yd
-    R5 = rz(0.0)
-    parts.append({"name": f"C5_{k}", "file": "C5_plant.SLDPRT", "R": R5, "o": axis[5] + (lay["z_dust"][5],)})
+    out5 = v(g["gooseneck"]["c5_barrel_outboard"]) > 0   # the barrel outboard of the duct: the mirrored solid
+    R5 = rz(0.5 * math.pi if out5 else -0.5 * math.pi)   # its duct runs back (-y), under the elbow's mouth
+    parts.append({"name": f"C5_{k}", "file": "C5_plant_m.SLDPRT" if out5 else "C5_plant.SLDPRT", "R": R5,
+                  "o": axis[5] + (lay["z_dust"][5],)})
     fc = duct5["face_centre"]
-    face = apply(R5, (-c5_plant_inlet_L(g), fc[1], fc[2]))
+    face = apply(R5, ((1.0 if out5 else -1.0) * c5_plant_inlet_L(g), fc[1], fc[2]))
     joints.append({"what": f"gooseneck arm {k} -> C5_{k} inlet duct", "kind": "face",
-                   "L": math.hypot(axis[5][0] + face[0] - gn["x_mouth"], axis[5][1] + face[1] - y_arm),
+                   "L": math.hypot(axis[5][0] + face[0] - gn["x_mouth"], axis[5][1] + face[1] - gn["y_mouth"]),
                    "z": (z_arm, lay["z_dust"][5] + face[2]),
                    "note": "round arm (D_leg) on the rectangular duct (W x H_inlet), no transition"})
     below = 5
@@ -3694,27 +3702,43 @@ def c5_housing(g):
             "area": area, "volume": area * c5["H_inlet"], "protrusion": (a + r_h) - L_in}
 
 
-def tower_x5(g):
-    """Where C5's axis stands, x (string 1): the furthest in of C5 (its barrel
-    at -yd: the duct's offset, on the barrel's +y side, so the leg at y = 0 comes down over
-    the start of C5's inlet duct, user 28 Nov 2026) and C4 (one column offset behind it, +y)
-    `tower_calciner_gap` clear of the calciner, bore to bore."""
-    cal, c5, c4 = calciner(g), cyclone(g, "C5"), cyclone(g, "C4")
+def c5_offset_from_leg(g):
+    """C5's axis relative to the leg's axis (x_leg, 0), plan (user, 30 Nov 2026: the elbows lean back, -y,
+    and the C5 stand behind the calciner, between the two legs, not beside it): the elbow carries the flow
+    `elbow_length x sin(elbow_angle)` back to the mouth's centre, C5's duct runs on back from there
+    (c5_leg_to_axis to the barrel's axis), the barrel inboard of it by the duct's offset yd (C5_plant
+    turned -90 deg about z: its +x duct towards -y, its barrel on the duct's -y side = towards the axis;
+    c5_barrel_outboard 1: the mirrored solid turned +90 deg, the barrel outboard, away from the axis)."""
+    gn = g["gooseneck"]
     duct5 = cyclone_duct_inlet(g, "C5")
     yd = 0.5 * (duct5["y_inner"] + duct5["y_outer"])
+    run = v(gn["elbow_length"]) * math.sin(math.radians(v(gn["elbow_angle"])))
+    side = 1.0 if v(gn["c5_barrel_outboard"]) > 0 else -1.0
+    return (side * yd, -(run + c5_leg_to_axis(g)))
+
+
+def tower_x_leg(g):
+    """The legs' axes, x (string 1; y = 0): the least that keeps the legs `leg_calciner_gap` off the
+    vessel's wall, C5 and C4 `tower_calciner_gap` clear of the calciner (bore to bore) and of the other
+    string (mirror in x = 0)."""
+    cal, c5, c4 = calciner(g), cyclone(g, "C5"), cyclone(g, "C4")
     gap = v(g["layout"]["tower_calciner_gap"])
-    x = 0.0
     ph = math.radians(v(g["layout"]["tower_c4_dir_deg"]))
     off = column_offset(g)
-    # (barrel radius, y, C4's x offset from C5's axis)
-    for r_c, y, dx in ((0.5 * c5["D_barrel"], -yd, 0.0), (0.5 * c4["D_barrel"], -yd + off * math.sin(ph), off * math.cos(ph))):
+    ox5, oy5 = c5_offset_from_leg(g)
+    x = cal["R"] + 0.5 * v(g["gooseneck"]["D_leg"]) + v(g["gooseneck"]["leg_calciner_gap"])
+    for r_c, ox, oy in ((0.5 * c5["D_barrel"], ox5, oy5),
+                        (0.5 * c4["D_barrel"], ox5 + off * math.cos(ph), oy5 + off * math.sin(ph))):
         d = cal["R"] + r_c + gap
-        if d > abs(y):
-            x = max(x, math.sqrt(d * d - y * y) - dx)
-    # the legs, at y = 0, stand leg_calciner_gap clear of the vessel's wall
-    x_leg_min = cal["R"] + 0.5 * v(g["gooseneck"]["D_leg"]) + v(g["gooseneck"]["leg_calciner_gap"])
-    x_run = v(g["gooseneck"]["elbow_length"]) * math.sin(math.radians(v(g["gooseneck"]["elbow_angle"])))
-    return max(x, x_leg_min + x_run + c5_leg_to_axis(g))
+        if d > abs(oy):
+            x = max(x, math.sqrt(d * d - oy * oy) - ox)
+        x = max(x, 0.5 * (2.0 * r_c + gap) - ox)       # the two strings' barrels apart
+    return x
+
+
+def tower_x5(g):
+    """Where C5's axis stands, x (string 1): the leg's axis (tower_x_leg) and C5's offset from it."""
+    return tower_x_leg(g) + c5_offset_from_leg(g)[0]
 
 
 def layout(g):

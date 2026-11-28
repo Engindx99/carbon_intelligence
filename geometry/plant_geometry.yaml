@@ -251,20 +251,21 @@ gooseneck:
   # run follows from it. The plane of the Y is x-z (y = 0).
   roof_angle:              {value: 50.0, unit: deg, source: model, doc: preheater/gooseneck.md}
   neck_over_D_neck:        {value: 0.5,  unit: "-", source: model, doc: preheater/gooseneck.md}
-  arm_angle:               {value: 30.0, unit: deg, source: model, doc: preheater/gooseneck.md}
+  arm_angle:               {value: 18.0, unit: deg, source: model, doc: preheater/gooseneck.md}
   # 29 Nov 2026 (user): the rising arm, then (level_length 0: none, one mitre at the apex, as the reference image has it) a level piece, then a piece falling at
   # `descent_angle` below the horizontal out to the legs' x, then the vertical leg (mitres between all)
-  arm_axis_length:         {value: 6.0,  unit: m,   source: model, doc: preheater/gooseneck.md}
+  arm_axis_length:         {value: 8.0,  unit: m,   source: model, doc: preheater/gooseneck.md}
   level_length:            {value: 2.5,  unit: m,   source: model, doc: preheater/gooseneck.md}
   descent_angle:           {value: 45.0, unit: deg, source: model, doc: preheater/gooseneck.md}
   # where the arms' axes start, behind the neck's top, so their start discs lie inside the neck
   arm_setback_over_D_leg:  {value: 0.15, unit: "-", source: model, doc: preheater/gooseneck.md}
-  # The elbow (29 Nov 2026, the user's reference image "Elbow"): the vertical leg ends in a mitre into a piece
-  # leaning `elbow_angle` from the vertical away from the calciner, `elbow_length` along its axis, whose end is
+  # The elbow (29 Nov 2026, the user's reference image "Elbow"; 30 Nov: it leans BACK, -y, in the plane x = x_leg, and C5
+  # stands behind the calciner between the legs, not beside it): the vertical leg ends in a mitre into a piece
+  # leaning `elbow_angle` from the vertical, `elbow_length` along its axis, whose end is
   # cut by the horizontal plane of C5's roof (an ellipse, semi-axes r_leg / cos(elbow_angle) and r_leg); that
   # mouth stands on C5's inlet housing
   elbow_angle:             {value: 45.0, unit: deg, source: model, doc: preheater/gooseneck.md}
-  elbow_length:            {value: 2.4,  unit: m,   source: model, doc: preheater/gooseneck.md}
+  elbow_length:            {value: 5.0,  unit: m,   source: model, doc: preheater/gooseneck.md}
   # C5's inlet under the leg (28 Nov 2026, the images' elbow into the inlet housing): the
   # leg comes down over the start of C5's level inlet duct, the duct's back wall
   # `c5_inlet_back_wall` behind the leg's outer edge; between the leg's outer edge
@@ -277,7 +278,9 @@ gooseneck:
   # the duct's height, open to the duct; it stands a little behind the duct's face
   # (c5_inlet_back_wall inside it) and out to the sides of the duct
   c5_housing_clearance:    {value: 0.2,  unit: m,   source: model, doc: preheater/gooseneck.md}
-  leg_calciner_gap:        {value: 2.5,  unit: m,   source: model, doc: preheater/gooseneck.md}
+  # C5's barrel on the outboard side of its duct (1; the mirrored solid) or inboard (0; between the legs, 30 Nov 2026)
+  c5_barrel_outboard:      {value: 1,    unit: "-", source: model, doc: preheater/gooseneck.md}
+  leg_calciner_gap:        {value: 1.0,  unit: m,   source: model, doc: preheater/gooseneck.md}
 
 # ---------------------------------------------------------------------
 # Rotary kiln, PF5000
@@ -943,12 +946,12 @@ tertiary_air_duct:
 layout:
   kiln_axis_z:         {value: 10.0, unit: m,     source: schematic,    doc: plant_topology.md}
   chamber_margin:      {value: 1.0,  unit: m,     source: model,        doc: kiln/kiln_inlet_chamber.md}
-  # 11.0 since 30 Nov 2026 (the tower one step back from the calciner: leg_calciner_gap 2.5; the meal slope needs the height), 9.0 on 29 Nov (5.2 on 28 Nov, 5.0 on 24 Nov, was 1.75; user): the column leans back behind C5
+  # 12.0 since 30 Nov 2026 (C5 behind the calciner, the elbows lean back: the C4 meal run is long and needs the height), 11.0 earlier on 30 Nov (the tower beside the calciner: leg_calciner_gap 2.5), 9.0 on 29 Nov (5.2 on 28 Nov, 5.0 on 24 Nov, was 1.75; user): the column leans back behind C5
   # (tower_c4_dir_deg -126, swings -40 / 0) so the gooseneck's legs clear the cyclones' volute drums (the user's reference
   # render); C4 is then 6.8 m behind and inboard of C5 and its meal run needs the height for min_slope (55 deg at ~8.5); C5.s meal pipe falls into the
   # calciner's throat at >= meal_route.min_slope (~56 deg), which needs C5
   # (and the tower over it) this much higher.
-  c5_over_tertiary_air: {value: 11.0,  unit: m,    source: model,        doc: plant_topology.md}
+  c5_over_tertiary_air: {value: 12.0,  unit: m,    source: model,        doc: plant_topology.md}
   gooseneck_to_c5_gap: {value: 1.0,  unit: m,     source: schematic,    doc: plant_topology.md}
   # The tower in plan (plant_geometry.tower_layout; user, 24 Nov 2026: the
   # C4 and C5 meal pipes have to fall at the meal slope, so the tower
@@ -972,7 +975,7 @@ layout:
   # The direction from C5 to C4 in plan (28 Nov 2026): 90 deg = +y, behind C5 as before. With
   # the gooseneck's legs coming down at y = 0 beside C5, +y put C4 on the leg; this turns the
   # column about C5's axis (C3 and C2 follow, the swings below stay relative to it)
-  tower_c4_dir_deg:    {value: -126.0, unit: deg,   source: model,        doc: plant_topology.md}
+  tower_c4_dir_deg:    {value: -130.0, unit: deg,   source: model,        doc: plant_topology.md}
   # the kiln line (chamber, kiln, cooler, tertiary air duct, the calciner's stub) turned about the calciner's axis; 0 = to -y, 180 = to +y (user, 29 Nov 2026)
   kiln_turn_deg:       {value: 180.0, unit: deg,   source: model,        doc: plant_topology.md}
   tower_swing_deg:     {value: -40.0, unit: deg,   source: model,        doc: plant_topology.md}

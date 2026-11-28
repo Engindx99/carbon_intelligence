@@ -85,9 +85,9 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
         self.near(gn["D_neck"], 4.950, 0.001)
         self.near(gn["neck"], 2.475, 0.001)          # 0.5 neck D (the ILC reference images, 28 Nov 2026)
         self.near(cal["h_roof"], 1.067, 0.001)       # 50 deg roof cone, R 3.370 -> r_neck 2.475
-        self.near(gn["x_leg"], 7.620, 0.001)         # R + r_leg + 2.5 m (leg_calciner_gap, 30 Nov 2026); the elbow carries the flow 1.697 m on to the housing at 9.317
+        self.near(gn["x_leg"], 6.120, 0.001)         # R + r_leg + 1 m (leg_calciner_gap); 30 Nov 2026: the elbows lean back (-y), C5 stands behind, its barrel outboard
         self.near(gn["y_off"], 0.0, 1e-12)
-        self.near(gn["z_end"], 34.522, 0.001)        # the mouth centre: C5 roof plane (c5_over_tertiary_air 11.0 since 30 Nov 2026)
+        self.near(gn["z_end"], 35.522, 0.001)        # the mouth centre: C5 roof plane (c5_over_tertiary_air 12.0 since 30 Nov 2026)
         self.near(gn["outlet_area"], 13.606, 0.001)  # pi r^2 / cos 45 deg
 
     def test_the_gooseneck_pieces(self):
@@ -115,7 +115,8 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
         self.near(gn["z_leg_top"], gn["z_node"] - gn["descent"] * math.sin(dl), 1e-9)
         eps = math.radians(gn["elbow_angle"])
         self.near(gn["z_elbow_top"], gn["z_end"] + gn["elbow"] * math.cos(eps), 1e-9)
-        self.near(gn["x_mouth"], gn["x_leg"] + gn["elbow"] * math.sin(eps), 1e-9)
+        self.near(gn["x_mouth"], gn["x_leg"], 1e-9)                        # the elbow leans back (-y), in the leg's plane
+        self.near(gn["y_mouth"], -gn["elbow"] * math.sin(eps), 1e-9)
         self.near(gn["leg"], gn["z_leg_top"] - gn["z_elbow_top"], 1e-9)
         # a mitre between equal pipes adds the axis lengths
         self.near(gn["arm_length"], gn["arm_piece"] + gn["level"] + gn["descent"] + gn["leg"] + gn["elbow"], 1e-9)
@@ -126,7 +127,9 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
         # the legs stand clear of the vessel, over the start of C5's inlet duct: the leg's axis is the leg's
         # radius and the duct's straight run short of C5's axis (the tower's x)
         self.assertGreater(gn["x_leg"] - r_l, cal["R"])
-        self.near(gn["x_mouth"], pg.tower_layout(self.g)["x"] - pg.c5_mouth_a(self.g) - pg.v(self.g["gooseneck"]["c5_inlet_run"]), 1e-9)
+        tl5 = pg.tower_layout(self.g)["cols"][5]                          # C5 behind the mouth: back by the duct run, inboard by yd
+        self.near(gn["y_mouth"] - tl5[1], pg.c5_mouth_a(self.g) + pg.v(self.g["gooseneck"]["c5_inlet_run"]), 1e-9)
+        self.near(tl5[0] - gn["x_mouth"], 0.5 * sum((pg.cyclone_duct_inlet(self.g, "C5")["y_inner"], pg.cyclone_duct_inlet(self.g, "C5")["y_outer"])), 1e-9)
         # the arch's crown, by points: the highest point of the arm's surface where the mitre plane at A
         # (normal d_arm + d_level through the node) cuts it
         d_a = (math.sin(gam), math.cos(gam))
@@ -1827,7 +1830,7 @@ class TheTowerStandsOnOneGasPathTest(unittest.TestCase):
         self.assertGreater(h["y"] + h["r"], d["y_outer"])
         # the leg stands inside the housing
         gn = pg.gooseneck(self.g)
-        self.assertAlmostEqual(h["a"], pg.tower_layout(self.g)["x"] - gn["x_mouth"], places=9)
+        self.assertAlmostEqual(h["a"], gn["y_mouth"] - pg.tower_layout(self.g)["cols"][5][1], places=9)   # C5 behind the mouth
         self.assertLess(r_l, h["r"])
         # area: circle less the strip's part, by a coarse grid
         n, tot = 400, 0.0
@@ -2024,4 +2027,4 @@ class TheMealPipesFallInTheTowerTest(unittest.TestCase):
                 if rc is not None:
                     self.assertGreater(math.hypot(p[0], p[1]) - r - rc, 0.3, f"{nm} at {p}")
                 if nm == "C4" and z5 <= p[2] <= z5 + c5["height"]:
-                    self.assertGreater(math.dist(p[:2], A5) - r - 0.5 * c5["D_barrel"], 0.3, f"{nm} at {p}")
+                    self.assertGreater(math.dist(p[:2], A5) - r - 0.5 * c5["D_barrel"], 0.15, f"{nm} at {p}")   # 0.18 m with C5 behind the calciner (30 Nov 2026; 0.3 before: C4 stands behind C5, its pipe runs past it)

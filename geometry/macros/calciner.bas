@@ -60,20 +60,20 @@ Const X_CO2                        As Double  = 0.13         ' [literature, calc
 Const U_THROAT                     As Double  = 29#          ' m/s [literature, calciner/calciner.md]
 Const THROAT_LEN_OVER_D            As Double  = 1#           ' [model, calciner/calciner.md]
 Const D_GOOSENECK_SRC              As Double  = 3.5          ' each leg [published, preheater/gooseneck.md]
-Const GN_OUTLET_AT_VESSEL_H        As Double  = 1.046407572287 ' the arms' level runs' axis, x H_VESSEL (C5's inlet axis, plant_geometry.py) [derived]
+Const GN_OUTLET_AT_VESSEL_H        As Double  = 1.079740905621 ' the arms' level runs' axis, x H_VESSEL (C5's inlet axis, plant_geometry.py) [derived]
 Const GN_ROOF_DEG                  As Double  = 50#          ' the roof cone's wall, to the horizontal [model, preheater/gooseneck.md]
 Const GN_NECK_OVER_D               As Double  = 0.5          ' the neck's length, x neck D [model, preheater/gooseneck.md]
-Const GN_ARM_DEG                   As Double  = 30#          ' each arm's angle to the vertical [model, preheater/gooseneck.md]
-Const GN_ARM_LEN                   As Double  = 6#           ' each arm's axis, from the neck's top centre to its first mitre node A [model, preheater/gooseneck.md]
+Const GN_ARM_DEG                   As Double  = 18#          ' each arm's angle to the vertical [model, preheater/gooseneck.md]
+Const GN_ARM_LEN                   As Double  = 8#           ' each arm's axis, from the neck's top centre to its first mitre node A [model, preheater/gooseneck.md]
 Const GN_LEVEL_LEN                 As Double  = 2.5          ' the level piece's axis, node A to node B [model, preheater/gooseneck.md]
 Const GN_DESC_DEG                  As Double  = 45#          ' the falling piece's angle below the horizontal, node B to the leg's top C [model, preheater/gooseneck.md]
 Const GN_SETBACK_OVER_D            As Double  = 0.15         ' an arm's axis starts this far behind the neck's top centre, x leg D [model, preheater/gooseneck.md]
 Const GN_ELBOW_DEG                 As Double  = 45#          ' the elbow's lean from the vertical, away from the calciner [model, preheater/gooseneck.md]
-Const GN_ELBOW_LEN                 As Double  = 2.4          ' the elbow's axis, the leg's mitre to the mouth's centre (the mouth is the horizontal cut at C5's roof) [model, preheater/gooseneck.md]
-Const GN_X_LEG                     As Double  = 7.6202       ' the legs' axes, x (over C5's axis, plant_geometry.tower_x5) [derived]
-Const GN_OVERLAP_NECK_ARM          As Double  = 5.419704     ' neck x one arm, m3 (grid, plant_geometry.py) [derived]
-Const GN_OVERLAP_ARMS              As Double  = 17.948778    ' arm x arm, m3 [derived]
-Const GN_OVERLAP_ALL               As Double  = 2.16537      ' neck x both arms, m3 [derived]
+Const GN_ELBOW_LEN                 As Double  = 5#           ' the elbow's axis, the leg's mitre to the mouth's centre (the mouth is the horizontal cut at C5's roof) [model, preheater/gooseneck.md]
+Const GN_X_LEG                     As Double  = 6.1202       ' the legs' axes, x (over C5's axis, plant_geometry.tower_x5) [derived]
+Const GN_OVERLAP_NECK_ARM          As Double  = 5.074444     ' neck x one arm, m3 (grid, plant_geometry.py) [derived]
+Const GN_OVERLAP_ARMS              As Double  = 27.175407    ' arm x arm, m3 [derived]
+Const GN_OVERLAP_ALL               As Double  = 3.007333     ' neck x both arms, m3 [derived]
 Const D_TA                         As Double  = 2.4393       ' tertiary air duct [derived_from_reference, calciner/calciner.md]
 Const TA_CONE_CLEARANCE            As Double  = 0.05         ' its lower edge over the cone's top [model, calciner/calciner.md]
 Const TA_WALL_RELIEF               As Double  = 0.05         ' its outer wall inside the vessel's [model, calciner/calciner.md]
@@ -286,7 +286,7 @@ Dim hRoof As Double, zNeckBase As Double, gnNeck As Double   ' the roof cone's h
 Dim levLen As Double, descLen As Double, descAng As Double, zLegTop As Double, xA As Double, xLevEnd As Double   ' the level piece, the falling piece, its angle, node C's z, node A's x, node B's x
 Dim apexMode As Boolean
 Dim eB As Double, eC As Double              ' the mitres' run past at B and C (eArm: at A)
-Dim elbAng As Double, elbLen As Double, zElb As Double, xMouth As Double, eE As Double   ' the elbow's lean, axis, the leg's foot z, the mouth's centre x, the mitre's run past
+Dim elbAng As Double, elbLen As Double, zElb As Double, yMouth As Double, eE As Double   ' the elbow's lean, axis, the leg's foot z, the mouth's centre x, the mitre's run past
 Dim zNode As Double, legLen As Double, eEnd As Double   ' the arms' mitre node z, a leg's axis, the leg end's cut angle, its run past
 Dim vRoofCone As Double, vNeck As Double
 Dim xBoxMax As Double                       ' the arms' outlet faces, |x|
@@ -314,6 +314,13 @@ Dim outName As String                       ' file name the solid is written und
 ' Sketch axis directions, measured at run time by CalibrateSketchAxes.
 Dim uSign As Double, vSign As Double
 Dim uSignX As Double, vSignX As Double      ' the x = 0 plane, for the revolve profiles
+' Cutter planes of their own (cutOvr): a cutter's axis has to lie in its sketch plane, so a cut whose
+' normal is out of the piece's plane (the leg's lower mitre leans in y, its piece is in y = 0) is made in
+' another default-direction plane that holds that normal.
+Private cutOvr As Boolean
+Private cutPl(1) As SldWorks.Feature
+Private cutUS(1) As Double, cutVS(1) As Double
+Private cutInX(1) As Boolean
 Dim uSignY As Double, vSignY As Double      ' the y = 0 plane, for the feed pipes
 Dim uSignO As Double, vSignO As Double      ' y = -gnYoff, the arms' plane
 
@@ -477,7 +484,7 @@ Private Sub Derive()
     zLegTop = zNode - (xGnLeg - xLevEnd) * Tan(descAng)    ' node C, the falling piece / leg joint
     zGnOut = zThroatTop + GN_OUTLET_AT_VESSEL_H * H_VESSEL
     zElb = zGnOut + elbLen * Cos(elbAng)         ' the leg's foot: the mitre into the elbow
-    xMouth = xGnLeg + elbLen * Sin(elbAng)       ' the mouth's centre, on C5's housing
+    yMouth = -elbLen * Sin(elbAng)               ' the mouth's centre, y (the elbow leans back, -y), x = the leg's
     legLen = zLegTop - zElb
     eArm = rGn * Tan((PI / 2# - armAng) / 2#)    ' the mitre at A turns by 90 deg less the arm's angle
     eB = rGn * Tan(descAng / 2#)                 ' at B by the falling angle
@@ -492,8 +499,9 @@ Private Sub Derive()
     gnYoff = 0#                                  ' the Y stands over the vessel's axis (plane y = 0)
     zGnApex = zNode + rGn                        ' the arch's outer corner at A (the level piece's top)
     If apexMode Then zGnApex = zNode + rGn * (Sin(armAng) + Cos(descAng)) / (1# + Sin(armAng - descAng))   ' the apex's outer corner
-    xBoxMax = xMouth + rGn / Cos(elbAng)
+    xBoxMax = xGnLeg + rGn
     yBoxMin = -R                                 ' the vessel's wall is the foremost part
+    If -yMouth + rGn / Cos(elbAng) > R Then yBoxMin = yMouth - rGn / Cos(elbAng)     ' unless the elbow's mouth reaches further back
 
     vNeck = PI * rNeck * rNeck * gnNeck
     vVessel = vVessel + vRoofCone
@@ -710,7 +718,7 @@ Private Sub PreChecks()
     Note "gooseneck level piece: " & Fmt(levLen) & " m to x = +-" & Fmt(xLevEnd) & " m; falling piece: " & Fmt(descLen) & " m at " & Fmt(GN_DESC_DEG) & _
          " deg below the horizontal to the leg's top at x = +-" & Fmt(xGnLeg) & " m, z = " & Fmt(zLegTop) & " m"
     Note "gooseneck legs: vertical, " & Fmt(legLen) & " m, then the elbow " & Fmt(elbLen) & " m leaning " & Fmt(GN_ELBOW_DEG) & _
-         " deg away from the calciner to the mouth's centre at x = +-" & Fmt(xMouth) & " m, z = " & Fmt(zGnOut) & " m (outlet faces, horizontal cut)"
+         " deg back (-y) to the mouth's centre at x = +-" & Fmt(xGnLeg) & " m, y = " & Fmt(yMouth) & " m, z = " & Fmt(zGnOut) & " m (outlet faces, horizontal cut)"
     Note "tertiary air: duct D " & Fmt(D_TA) & " m, tangential, axis at x = " & Fmt(xTA) & _
          " m, z = " & Fmt(zTA) & " m, face at y = " & Fmt(yTAEnd) & " m, " & Fmt(vTA) & _
          " m3 outside the vessel"
@@ -736,6 +744,8 @@ Private Sub Build()
     Dim planeY0 As SldWorks.Feature       ' the y = 0 plane
     Dim planeZ0 As SldWorks.Feature       ' the z = 0 plane
     Dim planeYoff As SldWorks.Feature     ' y = -gnYoff: the arms' plane
+    Dim planeEp As SldWorks.Feature, planeEm As SldWorks.Feature     ' x = +-xGnLeg: the elbows' planes (they lean back)
+    Dim uSignEp As Double, vSignEp As Double, uSignEm As Double, vSignEm As Double
     Dim planePipeZ As SldWorks.Feature        ' z = the pipe's mid height
     Dim uPipeZ As Double, vPipeZ As Double
     Dim f As SldWorks.Feature
@@ -776,6 +786,8 @@ Private Sub Build()
     CalibrateSketchAxes planeX0, 0#, 0#, 0#, uSignX, vSignX
     CalibrateSketchAxes planeY0, 0#, 0#, 0#, uSignY, vSignY
     Set planeYoff = planeY0: uSignO = uSignY: vSignO = vSignY     ' the arms' plane: y = 0
+    Set planeEp = OffsetPlane(planeX0, xGnLeg, 0#, 0#, uSignEp, vSignEp)
+    Set planeEm = OffsetPlane(planeX0, -xGnLeg, 0#, 0#, uSignEm, vSignEm)
 
     '--- 1. throat + cone + cylinder --------------------------------
     Set f = RevolveProfile(planeX0, Array( _
@@ -847,22 +859,35 @@ Private Sub Build()
         PutJointCut cuts, 1, jC, mC, -1#
         MitrePiece planeYoff, uSignO, vSignO, False, q0, q1, rGn, cuts, 2, PI * rGn * rGn * descLen, "3 falling piece"
         ' the leg: from above node C down to its mitre with the elbow
-        d4(0) = sg * Sin(elbAng): d4(1) = 0#: d4(2) = -Cos(elbAng)
+        d4(0) = 0#: d4(1) = -Sin(elbAng): d4(2) = -Cos(elbAng)
         jE(0) = sg * xGnLeg: jE(1) = 0#: jE(2) = zElb
         BisectorOf d3, d4, mjE
         q0(0) = jC(0) - eC * d3(0): q0(1) = 0#: q0(2) = jC(2) - eC * d3(2)
         q1(0) = jE(0) + eE * d3(0): q1(1) = 0#: q1(2) = jE(2) + eE * d3(2)
         PutJointCut cuts, 0, jC, mC, 1#
         PutJointCut cuts, 1, jE, mjE, -1#
+        cutOvr = True
+        Set cutPl(0) = planeYoff: cutUS(0) = uSignO: cutVS(0) = vSignO: cutInX(0) = False        ' the cut at C: in x, z
+        If i = 0 Then
+            Set cutPl(1) = planeEp: cutUS(1) = uSignEp: cutVS(1) = vSignEp
+        Else
+            Set cutPl(1) = planeEm: cutUS(1) = uSignEm: cutVS(1) = vSignEm
+        End If
+        cutInX(1) = True                                                                         ' the cut at E: in y, z
         MitrePiece planeYoff, uSignO, vSignO, False, q0, q1, rGn, cuts, 2, PI * rGn * rGn * legLen, "3 arm leg"
+        cutOvr = False
         ' the elbow: from the mitre on, ending in the horizontal cut at C5's roof (the mouth)
-        nend(0) = sg * xMouth: nend(1) = 0#: nend(2) = zGnOut
+        nend(0) = sg * xGnLeg: nend(1) = yMouth: nend(2) = zGnOut
         mend(0) = 0#: mend(1) = 0#: mend(2) = 1#
-        q0(0) = jE(0) - eE * d4(0): q0(1) = 0#: q0(2) = jE(2) - eE * d4(2)
-        q1(0) = nend(0) + eEnd * d4(0): q1(1) = 0#: q1(2) = nend(2) + eEnd * d4(2)
+        q0(0) = jE(0) - eE * d4(0): q0(1) = jE(1) - eE * d4(1): q0(2) = jE(2) - eE * d4(2)
+        q1(0) = nend(0) + eEnd * d4(0): q1(1) = nend(1) + eEnd * d4(1): q1(2) = nend(2) + eEnd * d4(2)
         PutJointCut cuts, 0, jE, mjE, 1#
         PutJointCut cuts, 1, nend, mend, 1#
-        MitrePiece planeYoff, uSignO, vSignO, False, q0, q1, rGn, cuts, 2, PI * rGn * rGn * elbLen, "3 elbow"
+        If i = 0 Then
+            MitrePiece planeEp, uSignEp, vSignEp, True, q0, q1, rGn, cuts, 2, PI * rGn * rGn * elbLen, "3 elbow"
+        Else
+            MitrePiece planeEm, uSignEm, vSignEm, True, q0, q1, rGn, cuts, 2, PI * rGn * rGn * elbLen, "3 elbow"
+        End If
         If i = 0 Then
             CheckStageVol "3a + gooseneck arm and leg, +x", vStage3a
         Else
@@ -1226,7 +1251,11 @@ Private Sub MitrePiece(pl As SldWorks.Feature, ByVal usg As Double, ByVal vsg As
             a(k) = cuts(6 * c + k)
             b(k) = cuts(6 * c + k) + big * cuts(6 * c + 3 + k)
         Next k
-        Set fs(c + 1) = PipeFeature(pl, usg, vsg, inX, a, b, big, stage & " cutter")
+        If cutOvr Then
+            Set fs(c + 1) = PipeFeature(cutPl(c), cutUS(c), cutVS(c), cutInX(c), a, b, big, stage & " cutter")
+        Else
+            Set fs(c + 1) = PipeFeature(pl, usg, vsg, inX, a, b, big, stage & " cutter")
+        End If
     Next c
 
     If nc > 0 Then

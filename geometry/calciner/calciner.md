@@ -73,14 +73,14 @@ Koordinatlar: eksen **z**, fırın gazı giriş yüzü (boğazın altı) **z = 0
 | Gövde (koni + silindirler + halka + çatı konisi) |  | **1009.711** |
 | 1 domen (boğaz + gövde) |  | 1033.797 |
 | 2 + boyun | Ø4.950 düz, boy 2.475, z 33.533 .. 36.007 (çatı konisinin tepesinden) | 1081.419 (+47.622) |
-| 3a + kol +x | Ø3.5, boyun tepesinden (0.525 geriden başlayan eksen) x–z düzleminde düşeyden 30° yukarı-dışa, eksen 6.525, düğüm A z 41.204 (kemer tepesi z 42.954), yatay 2.500, 45° aşağı eğimli 2.998, düğüm C z 39.083, dikey bacak 2.864 (x = 7.620), dirsek 2.400 (45° kalsinatörden uzağa), ağız yatay kesim, merkez x 9.317, z 34.522 (C5 çatısı) → gas_outlet_1 | 1242.323 (+166.324 − ortak 5.420) |
-| 3b + kol −x | boyunla ortak 5.420, kolların ortak hacmi 17.949, üçünün 2.165 (sayısal) → gas_outlet_2 | 1387.444 |
-| 5a / 5b + farin dağıtma kutusu ve dikey borusu ±x | Ø0.8485 dikey boru, 1 m, kutunun üst yüzünde; kutu kama: genişlik 1.833, arka yüz ρ 4.431, yüksekliği 0.000; taban ρ 3.243'den teğet düzleme (ρ 3.370) düz, sonra 60° rampa (teğet düzlemdeki pencere 1.837 yüksek, gövdeye açık), z 10.491 .. 12.328; boru ekseni ρ 3.901, üst yüzü (meal_feed) (±3.901, 0, 13.328) | 1389.937 / 1392.429 (+2.4924 her biri: kutu 1.9269, boru 0.5654) |
-| 6 + tersiyer hava | Ø2.4393, teğetsel, ekseni y boyunca, x -2.101, z 8.271; üst kenarı z 9.491, yüzü y -6.370 (−y'den, fırına paralel) | 1410.516 (+18.087) |
-| 7a / 7b + yakıt boruları ±y | Ø0.2828, 30°, eksenleri duvarı z 11.409'da keser; uç yüzleri (0, ±4.236, 11.909) | 1410.578 / 1410.641 (+0.0629 her biri) |
+| 3a + kol +x | Ø3.5, boyun tepesinden (0.525 geriden başlayan eksen) x–z düzleminde düşeyden 18° yukarı-dışa, eksen 8.525, düğüm A z 43.616 (kemer tepesi z 45.366), yatay 2.500, 45° aşağı eğimli 1.624, düğüm C z 42.468, dikey bacak 3.410 (x = 6.120), dirsek 5.000 (45° kalsinatörden uzağa), ağız yatay kesim, merkez x 6.120, z 35.522 (C5 çatısı) → gas_outlet_1 | 1278.951 (+202.607 − ortak 5.074) |
+| 3b + kol −x | boyunla ortak 5.074, kolların ortak hacmi 27.175, üçünün 3.007 (sayısal) → gas_outlet_2 | 1452.316 |
+| 5a / 5b + farin dağıtma kutusu ve dikey borusu ±x | Ø0.8485 dikey boru, 1 m, kutunun üst yüzünde; kutu kama: genişlik 1.833, arka yüz ρ 4.431, yüksekliği 0.000; taban ρ 3.243'den teğet düzleme (ρ 3.370) düz, sonra 60° rampa (teğet düzlemdeki pencere 1.837 yüksek, gövdeye açık), z 10.491 .. 12.328; boru ekseni ρ 3.901, üst yüzü (meal_feed) (±3.901, 0, 13.328) | 1454.808 / 1457.300 (+2.4924 her biri: kutu 1.9269, boru 0.5654) |
+| 6 + tersiyer hava | Ø2.4393, teğetsel, ekseni y boyunca, x -2.101, z 8.271; üst kenarı z 9.491, yüzü y -6.370 (−y'den, fırına paralel) | 1475.387 (+18.087) |
+| 7a / 7b + yakıt boruları ±y | Ø0.2828, 30°, eksenleri duvarı z 11.409'da keser; uç yüzleri (0, ±4.236, 11.909) | 1475.450 / 1475.513 (+0.0629 her biri) |
 | **Uyarı: eski CFD sonuçları** | Bu belgedeki CFD sonuçları (η, p_CO2, VDZ) 15 Kas 2026 öncesi, doğrudan Y gooseneck'iyle alındı; kaz boynu + düşey kanal + Y + yatay kollu bu katıyla yeniden koşulmalı | — |
-| Yeniden koşu: domen | geometry/output/2500/calciner.step; sınır adları ve yüz boyutları geometry/output/2500/calciner_named_selections.py | 1410.641 |
-| Yeniden koşu: çıkışlar | gas_outlet_1 / gas_outlet_2: dirseğin yatay ağzı (C5 çatısında, 45° eğik borunun kesiti), merkez x = ±9.317, y = 0, z 34.522 | 13.606 m² her biri |
+| Yeniden koşu: domen | geometry/output/2500/calciner.step; sınır adları ve yüz boyutları geometry/output/2500/calciner_named_selections.py | 1475.513 |
+| Yeniden koşu: çıkışlar | gas_outlet_1 / gas_outlet_2: dirseğin yatay ağzı (C5 çatısında, 45° eğik borunun kesiti), merkez x = ±6.120, y = 0, z 35.522 | 13.606 m² her biri |
 <!-- END GENERATED -->
 
 Kollar x–z düzleminde ayna simetriktir; başlangıç diskleri boynun içinde, kendi tarafında boynun kenarına teğettir. Tersiyer hava kanalı −y tarafında, +x'ten (başlık tarafı) gelir. Farin boruları ±x'te, y = 0 düzleminde; yakıt boruları ±y'de, x = 0 düzlemindedir. Hepsinin ekseni gövdeden dışarı doğru yükselir. Boğazın boyu `THROAT_LEN_OVER_D` (modelleme parametresi).
