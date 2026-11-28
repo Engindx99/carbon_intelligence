@@ -18,21 +18,21 @@ Kolun çapı yayınlanmıştır: bir 2500 t/d hattının boynu. Tesiste **her ko
 | Kolların kesiştiği kot (boyun tepesi), z | 36.007 m | türetilmiş |
 | Kolun boyuna açısı (düşeyden) | 45 ° | modelleme; model; görsel |
 | Kolun ekseni boyun tepesinden geriye başlar | 0.525 m | 0.15 × kol çapı; modelleme |
-| Kolun ekseni: başlangıçtan dirsek düğümüne | 12.716 m | C5 ekseninden türetilir |
-| Dirsek düğümü (kemerin ekseni), z | 44.628 m | türetilmiş |
-| Kemerin tepesi (boru dış kenarı), z | 48.852 m | türetilmiş |
-| Bacak ekseni (C5 ekseni), x | 8.620 m | çatı ve C5 yarıçapı + tower_calciner_gap; C4 de dahil |
-| Bacak: düğümden ucun eksen noktasına boy | 17.655 m | türetilmiş |
+| Kolun ekseni: başlangıçtan dirsek düğümüne | 9.180 m | C5 ekseninden türetilir |
+| Dirsek düğümü (kemerin ekseni), z | 42.128 m | türetilmiş |
+| Kemerin tepesi (boru dış kenarı), z | 46.352 m | türetilmiş |
+| Bacak ekseni (C5 ekseni), x | 6.120 m | çatı ve C5 yarıçapı + tower_calciner_gap; C4 de dahil |
+| Bacak: düğümden ucun eksen noktasına boy | 15.155 m | türetilmiş |
 | Bacak ucu eğik kesim açısı (yataya) | 45 ° | modelleme; model; görsel (kalsinatöre bakar) |
 | CFD: bacak ucunun eksen noktası (C5 giriş ekseni), z | 26.972 m | türetilmiş |
 | CFD: çıkış yüzü alanı (eğik düzlem) | 13.606 m² | π r² / cos(kesim açısı) |
 | Boyun ile bir kolun ortak hacmi | 6.604 m³ | türetilmiş |
 | İki kolun ortak hacmi | 13.176 m³ | türetilmiş |
 | Boyun ile iki kolun ortak hacmi | 1.924 m³ | türetilmiş |
-| CFD: hacim | 607.57 m³ | türetilmiş |
-| CFD: duvar alanı | 706.38 m² | türetilmiş |
-| **Tesis: hacim (iki kol)** | 607.57 m³ | türetilmiş |
-| **Tesis: duvar alanı (iki kol)** | 706.38 m² | türetilmiş |
+| CFD: hacim | 491.43 m³ | türetilmiş |
+| CFD: duvar alanı | 573.65 m² | türetilmiş |
+| **Tesis: hacim (iki kol)** | 491.43 m³ | türetilmiş |
+| **Tesis: duvar alanı (iki kol)** | 573.65 m² | türetilmiş |
 <!-- END GENERATED -->
 
 **Tesis ve CFD** (kullanıcı kararı, 14 Ekim 2026). Tesiste kollar C5 girişlerine kadar iner: iniş, 45°'lik bir parça ve C5 gövdesine yatay bir bacak (çizim, [plant_topology.md](../plant_topology.md)). Twin bu hacmi kullanır. Kalsinatör CFD'si kolları yatay kolların uç yüzünde, C5'in giriş ekseninde keser; "CFD" satırları o domenindir.

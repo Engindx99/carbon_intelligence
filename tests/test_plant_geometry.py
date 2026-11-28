@@ -85,7 +85,7 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
         self.near(gn["D_neck"], 4.950, 0.001)
         self.near(gn["neck"], 2.475, 0.001)          # 0.5 neck D (the ILC reference images, 28 Nov 2026)
         self.near(cal["h_roof"], 1.067, 0.001)       # 50 deg roof cone, R 3.370 -> r_neck 2.475
-        self.near(gn["x_leg"], 8.620, 0.001)         # over C5's axis: R + r_barrel + 2 m gap, C4 (+6.80 in y) included
+        self.near(gn["x_leg"], 6.120, 0.001)         # R + r_leg + 1 m (leg_calciner_gap); C5 at 8.370 = leg + r_leg + 0.5 m run
         self.near(gn["y_off"], 0.0, 1e-12)
         self.near(gn["z_end"], 26.972, 0.001)        # C5's inlet axis (c5_over_tertiary_air 5.2 since 28 Nov 2026)
         self.near(gn["outlet_area"], 13.606, 0.001)  # pi r^2 / cos 45 deg
@@ -114,9 +114,10 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
         s = gn["setback"]
         self.assertLess(s * math.sin(gam) + r_l * math.cos(gam), r_n)
         self.assertLess(s * math.cos(gam) + r_l * math.sin(gam), gn["neck"])
-        # the legs stand clear of the vessel and over C5's axis (the tower's x)
+        # the legs stand clear of the vessel, over the start of C5's inlet duct: the leg's axis is the leg's
+        # radius and the duct's straight run short of C5's axis (the tower's x)
         self.assertGreater(gn["x_leg"] - r_l, cal["R"])
-        self.near(gn["x_leg"], pg.tower_layout(self.g)["x"], 1e-9)
+        self.near(gn["x_leg"], pg.tower_layout(self.g)["x"] - r_l - pg.v(self.g["gooseneck"]["c5_inlet_run"]), 1e-9)
         # the arch's crown, by points: the highest point of the arm's surface where the mitre plane
         # (normal d_arm + d_leg through the node) cuts it
         d_a = (math.sin(gam), math.cos(gam))

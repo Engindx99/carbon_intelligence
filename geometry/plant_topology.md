@@ -304,12 +304,12 @@ Konumlar ve kotlar (z zeminden, x kalsinatör ekseninden, sağ hat):
 | Ne | Konum [m] |
 |---|---|
 | Fırın giriş odası | x = −3.400 .. 3.400, z 6.600 .. 12.550; taban rampası 50.0° |
-| Kalsinatör | z 12.550 .. 45.016; kaz boynu tepesi z 61.402, kol inişi x = ±8.620, C5 giriş kotu z 39.522 |
+| Kalsinatör | z 12.550 .. 45.016; kaz boynu tepesi z 58.902, kol inişi x = ±6.120, C5 giriş kotu z 39.522 |
 | Tersiyer hava kanalı | eksen z 20.821 |
-| İç kolon (C5, C3) | x = ±8.620 |
-| Dış kolon (C4, C2) | x = ±15.423 |
-| R1 | x = ±15.423 |
-| İkiz C1 | x = ±11.169 ve ±19.677 |
+| İç kolon (C5, C3) | x = ±8.370 |
+| Dış kolon (C4, C2) | x = ±15.173 |
+| R1 | x = ±15.173 |
+| İkiz C1 | x = ±10.919 ve ±19.427 |
 | C5 toz çıkışı / çıkış borusu tepesi | z 27.241 / 46.797 |
 | C4 toz çıkışı / çıkış borusu tepesi | z 41.772 / 60.727 |
 | C3 toz çıkışı / çıkış borusu tepesi | z 55.872 / 74.827 |

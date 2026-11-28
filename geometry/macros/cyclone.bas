@@ -131,7 +131,7 @@ Const C5_RISER_IN_ON               As Boolean = True         ' as C4
 Const C5_BOI_RADIUS                As Double  = 1.03         ' [model, preheater/cyclone_C5.md]
 Const C5_RISER_IN_OFFSET           As Double  = 7.018812     ' riser inlet axis from the barrel axis (the columns' offset) [derived]
 Const RISER_OWN_STUB               As Double  = 7.035957     ' plant variants: the riser inlet's vertical, from the roof below to the elbow's seam [m] [derived]
-Const C5_PLANT_L_INLET             As Double  = 0#           ' C5_plant (c5_plant): the level duct run to the gooseneck arm's face [derived]
+Const C5_PLANT_L_INLET             As Double  = 4.25         ' C5_plant (c5_plant): the level duct run to the gooseneck arm's face [derived]
 ' END GENERATED
 
 ' Per-cyclone values, assigned in SelectCyclone. Catalogue

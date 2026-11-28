@@ -487,7 +487,7 @@ def gooseneck(g):
 
     z_n0 = cal["z_neck_base"]                        # the neck's foot, on the roof cone's top
     z_n = z_n0 + l_n                                 # its top, where the arms' axes cross
-    x_leg = tower_x5(g)                              # the legs' axes
+    x_leg = tower_x5(g) - c5_leg_to_axis(g)          # the legs' axes: C5's inlet duct starts under them
     t_arm = s + x_leg / sg                           # an arm's axis, start to the mitre node
     z_j = z_n + x_leg / math.tan(gamma)              # the mitre node
     # the legs end at C5's inlet axis: C5 stands over the tertiary air duct by its clearance,
@@ -2160,15 +2160,15 @@ def tower_layout(g):
     duct5 = cyclone_duct_inlet(g, "C5")
     yd = 0.5 * (duct5["y_inner"] + duct5["y_outer"])
     # user 28 Nov 2026 (the ILC reference images): the gooseneck's leg comes down vertically over
-    # C5's axis, so C5 stands in the Y's plane (y = 0) at x = the leg's, and no duct runs out
-    # of an arm; C4 one column offset behind it (+y)
+    # the start of C5's level inlet duct (the images' elbow), in the Y's plane (y = 0); C5's barrel
+    # in front of it (-y) by the duct's offset, c5_inlet_duct_L out along +x; C4 one column offset behind C5 (+y)
     y_arm = 0.0
-    y5 = 0.0
+    y5 = y_arm - yd
     y4 = y5 + lay["column_offset"]
     gap = v(g["layout"]["tower_calciner_gap"])
     R = cal["R"]
     x5 = tower_x5(g)
-    L_in = 0.0
+    L_in = c5_inlet_duct_L(g)
     if 2.0 * x5 - c5["D_barrel"] < gap:
         raise ValueError("tower_layout: the two strings' C5 stand closer than the gap")
     # user 28 Nov 2026: C3 and C2, each with its riser, turned about its own axis so a dust outlet is not
@@ -2246,12 +2246,12 @@ def tower_placement(g):
     joints = []
     k = 1
     axis = {n: tl["cols"][n] for n in (5, 4, 3, 2)}
-    # C5: the mirrored solid (a point p of C5_plant is (-p_x, p_y, p_z) in it),
-    # turned half round: its duct along +x on its -y side
-    R5 = rz(math.pi)
-    parts.append({"name": f"C5_{k}", "file": "C5_plant_m.SLDPRT", "R": R5, "o": axis[5] + (lay["z_dust"][5],)})
+    # C5: C5_plant as it is (28 Nov 2026), its duct along +x on its +y side, the leg (y = 0) over the
+    # duct's start; its barrel at -yd
+    R5 = rz(0.0)
+    parts.append({"name": f"C5_{k}", "file": "C5_plant.SLDPRT", "R": R5, "o": axis[5] + (lay["z_dust"][5],)})
     fc = duct5["face_centre"]
-    face = apply(R5, mx((-c5_plant_inlet_L(g), fc[1], fc[2])))
+    face = apply(R5, (-c5_plant_inlet_L(g), fc[1], fc[2]))
     joints.append({"what": f"gooseneck arm {k} -> C5_{k} inlet duct", "kind": "face",
                    "L": math.hypot(axis[5][0] + face[0] - gn["x_leg"], axis[5][1] + face[1] - y_arm),
                    "z": (z_arm, lay["z_dust"][5] + face[2]),
@@ -3524,19 +3524,35 @@ def column_offset(g):
     return max(r["offset"] for r in rs.values())
 
 
+def c5_leg_to_axis(g):
+    """The leg's axis to C5's barrel axis plane along the inlet duct (x): the leg's
+    radius and the duct's straight run (yaml gooseneck.c5_inlet_run)."""
+    return 0.5 * v(g["gooseneck"]["D_leg"]) + v(g["gooseneck"]["c5_inlet_run"])
+
+
+def c5_inlet_duct_L(g):
+    """C5's level inlet duct as the plant has it (C5_plant): its face back from the
+    barrel's axis plane -- the leg's axis, the leg's radius and the back wall."""
+    return c5_leg_to_axis(g) + 0.5 * v(g["gooseneck"]["D_leg"]) + v(g["gooseneck"]["c5_inlet_back_wall"])
+
+
 def tower_x5(g):
-    """Where C5's axis stands, x (string 1; user, 28 Nov 2026: the gooseneck's
-    leg comes down over it, as the ILC reference images show): the furthest in
-    of C5 and C4 (one column offset behind it, +y) `tower_calciner_gap` clear of
-    the calciner, bore to bore."""
+    """Where C5's axis stands, x (string 1): the furthest in of C5 (its barrel
+    at -yd: the duct's offset, on the barrel's +y side, so the leg at y = 0 comes down over
+    the start of C5's inlet duct, user 28 Nov 2026) and C4 (one column offset behind it, +y)
+    `tower_calciner_gap` clear of the calciner, bore to bore."""
     cal, c5, c4 = calciner(g), cyclone(g, "C5"), cyclone(g, "C4")
+    duct5 = cyclone_duct_inlet(g, "C5")
+    yd = 0.5 * (duct5["y_inner"] + duct5["y_outer"])
     gap = v(g["layout"]["tower_calciner_gap"])
     x = 0.0
-    for r_c, y in ((0.5 * c5["D_barrel"], 0.0), (0.5 * c4["D_barrel"], column_offset(g))):
+    for r_c, y in ((0.5 * c5["D_barrel"], -yd), (0.5 * c4["D_barrel"], column_offset(g) - yd)):
         d = cal["R"] + r_c + gap
         if d > abs(y):
             x = max(x, math.sqrt(d * d - y * y))
-    return x
+    # the legs, at y = 0, stand leg_calciner_gap clear of the vessel's wall
+    x_leg_min = cal["R"] + 0.5 * v(g["gooseneck"]["D_leg"]) + v(g["gooseneck"]["leg_calciner_gap"])
+    return max(x, x_leg_min + c5_leg_to_axis(g))
 
 
 def layout(g):
@@ -3565,7 +3581,7 @@ def layout(g):
     z_ta = z0 + ta["z"]
 
     r_leg = 0.5 * gn["D_leg"]
-    x_inner = gn["x_leg"]                         # C5 under the leg (user 28 Nov 2026, the ILC images)
+    x_inner = tower_x5(g)                         # C5's axis: the leg stands over the start of its inlet duct (28 Nov 2026)
     # R4..R2 (user decision, 17 Nov 2026): each the outlet pipe of the
     # cyclone below, straight up under the inlet of the one above and
     # turning in at its top; the two columns as far apart as the widest
