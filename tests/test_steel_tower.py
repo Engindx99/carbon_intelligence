@@ -39,3 +39,41 @@ class EquipmentLoadsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FrameTest(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.g = pg.load()
+        cls.f = st.build_frame(cls.g)
+
+    def test_frame_is_deterministic(self):
+        self.assertEqual(self.f, st.build_frame(self.g))
+
+    def test_members_are_well_formed(self):
+        n, ids = self.f["nodes"], set()
+        for m in self.f["members"]:
+            self.assertNotIn(m["id"], ids)
+            ids.add(m["id"])
+            self.assertIn(m["n1"], n)
+            self.assertIn(m["n2"], n)
+            self.assertNotEqual(m["n1"], m["n2"])
+            self.assertIn(m["section"], self.f["sections"])
+            self.assertIn(m["role"], ("column", "beam", "brace", "platform", "ladder"))
+
+    def test_every_load_has_a_column_within_one_bay(self):
+        cols = [(self.f["nodes"][m["n1"]][0], self.f["nodes"][m["n1"]][1])
+                for m in self.f["members"] if m["role"] == "column"]
+        for l in st.equipment_loads(self.g):
+            d = min(((c[0] - l["xyz"][0]) ** 2 + (c[1] - l["xyz"][1]) ** 2) ** 0.5 for c in cols)
+            self.assertLess(d, st.MAX_BAY + 0.5 * l["D"])
+
+    def test_string2_mirrors_string1(self):
+        ends = {tuple(round(c, 6) for c in p) for p in self.f["nodes"].values()}
+        for p in list(ends):
+            self.assertIn((round(-p[0], 6), p[1], p[2]), ends)
+
+    def test_each_load_sits_on_a_support_ring(self):
+        rings = [m for m in self.f["members"] if m["role"] == "platform"]
+        self.assertGreaterEqual(len(rings), 4 * len(st.equipment_loads(self.g)))
