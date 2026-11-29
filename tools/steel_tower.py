@@ -91,7 +91,33 @@ def equipment_axes(g, loads):
             segs.append((a, b, 0.5 * r["D"]))
     segs += calciner_axes(g)
     segs += volute_axes(g)
+    segs += c1_axes(g, loads)
     return segs
+
+
+def c1_axes(g, loads):
+    """(a, b, r) segments of R1 (straight up on C2's axis to its Y), the Y's two arms to the C1 branches,
+    the branches' vertical pipes and the C1 volutes (a vertical capsule over each barrel's top), string 1.
+    The branch axis stands `c1_branch()['x']` from its C1's axis towards R1's axis (plan)."""
+    L, br = pg.layout(g), pg.c1_branch(g)
+    c2 = next(l for l in loads if l["name"] == "C2" and l["string"] == 1)
+    r1 = np.array(c2["xyz"][:2])
+    z_d1 = L["z_dust"][1]
+    z_split = L["z_r1_split"]
+    r_r1 = 0.5 * pg.cyclone(g, "C2")["D_vortex"]
+    r_b = 0.5 * br["D"]
+    out = [(np.array([*r1, L["z_top"][2]]), np.array([*r1, z_split]), r_r1)]
+    c1, du, vol = pg.cyclone(g, "C1"), pg.cyclone_duct_inlet(g, "C1"), pg.cyclone_volute_extent(g, "C1")
+    r_v = 0.5 * (du["y_outer"] - vol["y_min"])
+    for l in (l for l in loads if l["name"].startswith("C1") and l["string"] == 1):
+        c = np.array(l["xyz"][:2])
+        u = (r1 - c) / np.linalg.norm(r1 - c)
+        b = c + br["x"] * u
+        out += [(np.array([*r1, z_split]), np.array([*b, z_d1 + br["z_floor"]]), r_r1),
+                (np.array([*b, z_d1 + br["z_floor"]]), np.array([*b, z_d1 + br["z_bend"]]), r_b),
+                (np.array([*b, L["z_roof"][1] - 0.5 * c1["H_inlet"]]), np.array([*c, L["z_roof"][1] - 0.5 * c1["H_inlet"]]), r_b),   # the branch's inlet bend
+                (np.array([*c, L["z_roof"][1] - c1["H_inlet"]]), np.array([*c, L["z_roof"][1]]), r_v)]
+    return out
 
 
 def volute_axes(g):
