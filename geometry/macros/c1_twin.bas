@@ -48,17 +48,17 @@ Const C1_TOP                       As Double  = 11.44        ' the outlet bend's
 Const C1_X_MAX                     As Double  = 2.654055     ' the C1_riser solid's far side (C1 frame x): its outlet leg, or (outlet_side -1) the barrel / scroll [derived]
 Const C1_X_MIN                     As Double  = -8.59108     ' the C1_riser solid's near side (C1 frame x): its feed chute, or the outlet leg past it [derived]
 Const Y_BX0                        As Double  = -5.333693    ' the Y system's box (twin frame): x min [derived]
-Const Y_BY0                        As Double  = -13.227535   ' y min [derived]
+Const Y_BY0                        As Double  = -8.069893    ' y min [derived]
 Const Y_BZ0                        As Double  = 11.44        ' z min [derived]
-Const Y_BX1                        As Double  = 11.344971    ' x max [derived]
-Const Y_BY1                        As Double  = 1.527351     ' y max [derived]
-Const Y_BZ1                        As Double  = 29.227926    ' z max [derived]
+Const Y_BX1                        As Double  = 11.225369    ' x max [derived]
+Const Y_BY1                        As Double  = 1.08         ' y max [derived]
+Const Y_BZ1                        As Double  = 17.734701    ' z max [derived]
 Const Y_N                          As Double  = 8            ' the Y system's bodies (copied from c1_outlet_y.SLDPRT) [derived]
-Const Y_Z_END                      As Double  = 17.009121    ' the Y system's level outlet (the tail's end) [derived]
-Const Y_VOL                        As Double  = 267.994036   ' the Y system's volume (arms and neck as a union, bends, run, tail) [derived]
+Const Y_ENDS                       As String  = "1.755986962|-7.1620579|13.6;10.263373323|-7.1620579|13.6;" ' the outlet faces' centres (twin frame): the Y system's tail end, or each outlet's mouth
+Const Y_VOL                        As Double  = 102.895051   ' the Y system's volume (arms and neck as a union, bends, run, tail) [derived]
 Const Y_OVL                        As Double  = 0#           ' most the arms' tilted bases share with the C1 outlet pipes [derived]
 Const Y_MAP                        As String  = "0.766044443|-0.64278761|0|0.64278761|0.766044443|0|0|0|1|17.110627438|-9.552517593|94.089721624" ' plant -> twin: R rows, then o
-Const Y_BODIES                     As String  = "ARM_BEND_a|-5.33369318|-1.08|11.44|-2.783061596|1.08|13.917850205;ARM_BEND_b|2.783061596|-1.08|11.44|5.33369318|1.08|13.917850205;BEND|-1.527350647|-6.831854452|20.06382216|6.078828835|1.527350647|29.227926044;BEND2|3.738791883|-13.227535408|20.06382216|11.344971365|-4.868330309|29.227926044;ARM_a|-4.552430012|-1.08|12.678925103|0.884684208|1.08|19.155934064;ARM_b|-0.884684208|-1.08|12.678925103|4.552430012|1.08|19.155934064;NECK|-1.527350647|-1.527350647|17.917008962|1.527350647|1.527350647|20.06382216;TAIL|8.29027007|-13.227535408|17.009120865|11.344971365|-10.172834114|20.06382216;" ' the Y system's bodies (c1_outlet_y.SLDPRT c1y_1_<name>) and their boxes in the twin frame
+Const Y_BODIES                     As String  = "P1_a|-5.333693097|-1.079999667|11.44|-3.173693264|1.08|14.047350586;P2_a|-5.333693032|-3.114223694|13.152649387|-1.414293958|1.079999991|17.734701211;P3_a|-3.166044277|-5.59620769|15.574701378|0.668337897|-1.565850303|17.734701211;P4_a|-1.083412422|-8.069892674|12.836324735|2.717982578|-4.047834299|17.734701211;P1_b|3.173693264|-1.079999667|11.44|5.333693097|1.08|14.047350586;P2_b|3.173693328|-3.114223694|13.152649387|7.093092403|1.079999991|17.734701211;P3_b|5.341342084|-5.59620769|15.574701378|9.175724258|-1.565850303|17.734701211;P4_b|7.423973939|-8.069892674|12.836324735|11.225368939|-4.047834299|17.734701211;" ' the Y system's bodies (c1_outlet_y.SLDPRT c1y_1_<name>) and their boxes in the twin frame
 Const OUT_Z_END                    As Double  = 11.44        ' the outlet legs' end faces [derived]
 Const OUT_Y                        As Double  = 0#           ' the outlet legs' axes, twin y (C1 frame x; outlet_side) [derived]
 ' END GENERATED
@@ -536,7 +536,7 @@ Private Sub AddY()
         End If
     Next i
     swApp.CloseDoc doc.GetTitle
-    Note "Y system: " & CLng(Y_N) & " bodies from c1_outlet_y.SLDPRT, outlet z " & Fmt(Y_Z_END)
+    Note "Y system: " & CLng(Y_N) & " bodies from c1_outlet_y.SLDPRT"
 End Sub
 
 '==================================================================
@@ -605,13 +605,20 @@ End Sub
 Private Sub TagFaces()
     Paint DiscAt(0#, BRANCH_Y, Z_SPLIT - R1_STUB_L, 0.5 * R1_D, "R1's floor"), 0#, 0.8, 0#
     Note "inlet_gas: R1's floor, z " & Fmt(Z_SPLIT - R1_STUB_L)
-    Paint OutletEnd(1#), 0.9, 0#, 0#
-    Note "outlet: the Y's tail end, z " & Fmt(Y_Z_END)
+    Dim ends As Variant, e As Variant, n As Long
+    ends = Split(Y_ENDS, ";")
+    For n = 0 To UBound(ends)
+        If Len(ends(n)) > 0 Then
+            e = Split(ends(n), "|")
+            Paint OutletEnd(Val(e(0)), Val(e(1)), Val(e(2))), 0.9, 0#, 0#
+            Note "outlet: the face at " & Fmt(Val(e(0))) & ", " & Fmt(Val(e(1))) & ", " & Fmt(Val(e(2)))
+        End If
+    Next n
 End Sub
 
 
-' The level face at Y_Z_END: the tail's end, the twin's one gas outlet.
-Private Function OutletEnd(ByVal sg As Double) As SldWorks.Face2
+' The planar face whose box is centred at (x, y, z): a gas outlet's end (the Y's tail, or an outlet's mouth).
+Private Function OutletEnd(ByVal x As Double, ByVal y As Double, ByVal z As Double) As SldWorks.Face2
     Dim faces As Variant, bx As Variant, j As Long
     Dim fc As SldWorks.Face2, sf As SldWorks.Surface
     faces = LastBody().GetFaces
@@ -620,13 +627,14 @@ Private Function OutletEnd(ByVal sg As Double) As SldWorks.Face2
         Set sf = fc.GetSurface
         If sf.IsPlane Then
             bx = fc.GetBox
-            If Abs(bx(2) - Y_Z_END) < FACE_TOL And Abs(bx(5) - Y_Z_END) < FACE_TOL Then
+            If Abs(0.5 * (bx(0) + bx(3)) - x) < FACE_XY_TOL And Abs(0.5 * (bx(1) + bx(4)) - y) < FACE_XY_TOL And _
+               Abs(0.5 * (bx(2) + bx(5)) - z) < FACE_XY_TOL Then
                 Set OutletEnd = fc
                 Exit Function
             End If
         End If
     Next j
-    Fail "found no outlet end face at z " & Fmt(Y_Z_END) & "."
+    Fail "found no outlet end face at " & Fmt(x) & ", " & Fmt(y) & ", " & Fmt(z) & "."
 End Function
 
 

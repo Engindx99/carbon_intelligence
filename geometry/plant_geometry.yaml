@@ -245,10 +245,18 @@ dispersion_box:
 # and the route to them are not modelled). Not a CFD input.
 # ---------------------------------------------------------------------
 c1_outlet_y:
-  arm_angle:           {value: 35.0, unit: deg, source: model, doc: preheater/c1_outlet_y.md}
+  # 1: the two outlets of a string join in a Y and fall behind the tower; 0: first the outlets one by one (see below)
+  enabled:             {value: 0,    unit: "-", source: model, doc: preheater/c1_outlet_y.md}
+  # the outlets one by one (user, 30 Nov 2026): from the roof's disc a vertical piece, a piece at a constant 45 deg
+  # slope, a level piece and a piece falling at 45 deg, behind the tower (plant -y); mitre joints; lengths x D_arm
+  single_vertical_over_D_arm: {value: 1.0, unit: "-", source: model, doc: preheater/c1_outlet_y.md}
+  single_slope_deg:    {value: 45.0, unit: deg, source: model, doc: preheater/c1_outlet_y.md}
+  single_slope_over_D_arm: {value: 2.0, unit: "-", source: model, doc: preheater/c1_outlet_y.md}
+  single_level_over_D_arm: {value: 1.5, unit: "-", source: model, doc: preheater/c1_outlet_y.md}
+  arm_angle:           {value: 50.0, unit: deg, source: model, doc: preheater/c1_outlet_y.md}
   neck_over_D_neck:    {value: 0.5,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   # smooth bends, as the user's reference image (30 Nov 2026): the arms leave the outlet discs in a bend of this R (x D_arm)
-  arm_bend_R_over_D_arm: {value: 1.5, unit: "-", source: model, doc: preheater/c1_outlet_y.md}
+  arm_bend_R_over_D_arm: {value: 3.0, unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   elbow_R_over_D_neck: {value: 2.5,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   # 30 Nov 2026 (user): the Ys end behind the tower as down pipes ("at kuyrugu"): the level run leaves the
   # tower's back (plant -y, away from the calciner), a second bend turns it down and the pipe falls to drop_end_z

@@ -2449,8 +2449,9 @@ def tower_placement(g):
                   "R": ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0)), "o": (0.0, 0.0, 0.0)})
     # the C1 outlet Y's down pipes of both strings (c1_outlet_y_drop.SLDPRT, user 30 Nov 2026; the plant frame; the Y itself
     # is part of the twin C1's CFD solid, which takes it as a section with a short tail)
-    parts.append({"name": "c1_outlet_y_drop", "file": "c1_outlet_y_drop.SLDPRT",
-                  "R": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), "o": (0.0, 0.0, 0.0)})
+    if int(v(g["c1_outlet_y"]["enabled"])):
+        parts.append({"name": "c1_outlet_y_drop", "file": "c1_outlet_y_drop.SLDPRT",
+                      "R": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), "o": (0.0, 0.0, 0.0)})
     # the chamber's stub end (kiln_gas_inlet) is kiln.SLDPRT's back face (kiln_back, z_cfd0)
     se = sec["stub_end"]
     p_ch = (0.0, -fk * se[0], lay["z_chamber_floor"] + se[1])
@@ -3717,6 +3718,16 @@ def c1_outlet_y(g):
     c = cyclone(g, "C1")
     spacing = c1_twin(g)["spacing"]
     r_a = 0.5 * c["D_vortex"]
+    if int(v(y["enabled"])) == 0:
+        # the outlets one by one: vertical, a piece at the slope, a level piece, a piece falling at the slope
+        sl = math.radians(v(y["single_slope_deg"]))
+        D = 2.0 * r_a
+        v0, L1, L0 = (v(y[k]) * D for k in ("single_vertical_over_D_arm", "single_slope_over_D_arm", "single_level_over_D_arm"))
+        # the pieces' axes (mitre joints: the axes' lengths add exactly)
+        return {"enabled": False, "D_arm": D, "D_neck": D, "vertical": v0, "slope": L1, "level": L0, "slope_deg": math.degrees(sl),
+                "spacing": spacing, "z_disc": 0.0, "z_run": v0 + L1 * math.cos(sl), "reach": 2.0 * L1 * math.sin(sl) + L0,
+                "volume": 2.0 * math.pi * r_a * r_a * (v0 + 2.0 * L1 + L0),
+                "wall_area": 2.0 * math.pi * D * (v0 + 2.0 * L1 + L0)}
     r_n = r_a * math.sqrt(2.0)
     D_n = 2.0 * r_n
     gamma = math.radians(v(y["arm_angle"]))
@@ -3740,6 +3751,7 @@ def c1_outlet_y(g):
     volume = union + arm_bends + a_n * (0.5 * math.pi * R + run)
     wall = 2.0 * math.pi * r_a * (l_arm + Ra * gamma) * 2.0 + math.pi * D_n * (l_n + 0.5 * math.pi * R + run)
     return {
+        "enabled": True,
         "D_arm": 2.0 * r_a,
         "D_neck": D_n,
         "arm_angle": math.degrees(gamma),
@@ -3784,6 +3796,35 @@ def c1_outlet_y_drop(g):
             "wall_area": math.pi * y["D_neck"] * (0.5 * math.pi * y["elbow_R"] + length)}
 
 
+def _plane_axis_s(p0, d, plane):
+    """The axial distance from p0 at which the axis along d meets the plane (point, normal)."""
+    P, n = plane
+    return sum(n[i] * (P[i] - p0[i]) for i in range(3)) / sum(n[i] * d[i] for i in range(3))
+
+
+def _mcyl_box(p0, d, r, L, plane_a, plane_b, m=4000):
+    """The exact extent of a cylinder (axis from p0 along d, length L) cut at its start by plane_a and at its end by
+    plane_b (a (point, normal) or None for a flat end): the body is convex, so the two end curves (a circle, or the
+    ellipse where the surface meets the plane) hold its extremes."""
+    d = np.array(d, float)
+    e1 = np.cross(d, [0.0, 0.0, 1.0] if abs(d[2]) < 0.9 else [1.0, 0.0, 0.0])
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(d, e1)
+    ph = np.linspace(0.0, 2.0 * math.pi, m)[:, None]
+    ring = r * (np.cos(ph) * e1 + np.sin(ph) * e2)
+    p0 = np.array(p0, float)
+    out = []
+    for plane, s_flat in ((plane_a, 0.0), (plane_b, L)):
+        if plane is None:
+            out.append(p0 + s_flat * d + ring)
+        else:
+            P, n = np.array(plane[0], float), np.array(plane[1], float)
+            s = (n @ (P - p0) - ring @ n) / float(n @ d)
+            out.append(p0 + s[:, None] * d + ring)
+    allp = np.vstack(out)
+    return tuple(allp.min(axis=0)) + tuple(allp.max(axis=0))
+
+
 def _bend_box(P0, h, zt, Rb, phi, r, n=4000):
     """The exact extent of a bend (kind "bend": start P0, the horizontal direction h, the up direction zt, radius Rb,
     turn phi, bore radius r; it starts along zt and turns towards h): along each axis the centreline's coordinate
@@ -3824,12 +3865,16 @@ def c1_outlet_y_bodies(g):
     def dirp(d):
         return tuple(sum(d[i] * R[i][k] for i in range(3)) for k in range(3))
 
-    a = math.radians(y["arm_angle"])
     r_a, r_n = 0.5 * y["D_arm"], 0.5 * y["D_neck"]
-    n_top = (0.0, 0.0, z_disc + y["z_join"] + y["neck_length"])
-    n_base = (0.0, 0.0, z_disc + y["z_neck_base"])
     rgb = (0.85, 0.35, 0.1)
     up = (0.0, 0.0, 1.0)
+    if not y["enabled"]:
+        a = 0.0
+        n_top = n_base = None
+    else:
+        a = math.radians(y["arm_angle"])
+        n_top = (0.0, 0.0, z_disc + y["z_join"] + y["neck_length"])
+        n_base = (0.0, 0.0, z_disc + y["z_neck_base"])
 
     def cyl(name, p0, d, r, length):
         return {"name": name, "kind": "cyl", "p": tuple(p0) + tuple(d) + (r, length),
@@ -3839,7 +3884,45 @@ def c1_outlet_y_bodies(g):
         return {"name": name, "kind": "bend", "p": tuple(P0) + tuple(h) + (Rb, phi, r),
                 "V": math.pi * r * r * Rb * phi, "box": _bend_box(P0, h, up, Rb, phi, r), "rgb": rgb}
 
+    def mcyl(name, a, d, r, L, plane_a, plane_b):
+        """The piece from node a along d, length L (between the nodes, on the axis), cut at its start by plane_a and at
+        its end by plane_b (each (point, normal) or None = flat, square to the axis)."""
+        ext = r * 1.2                                   # past the node: the cut takes it off
+        base = tuple(a[i] - d[i] * (ext if plane_a else 0.0) for i in range(3))
+        length = L + (ext if plane_a else 0.0) + (ext if plane_b else 0.0)
+        pa = plane_a if plane_a else ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
+        pb = plane_b if plane_b else ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
+        s0 = _plane_axis_s(base, d, plane_a) if plane_a else 0.0
+        s1 = _plane_axis_s(base, d, plane_b) if plane_b else length
+        return {"name": name, "kind": "mcyl", "p": tuple(base) + tuple(d) + (r, length) + tuple(pa[0]) + tuple(pa[1]) + tuple(pb[0]) + tuple(pb[1]),
+                "V": math.pi * r * r * (s1 - s0), "box": _mcyl_box(base, d, r, length, plane_a, plane_b),
+                "axis": (tuple(base[i] + d[i] * s0 for i in range(3)), tuple(base[i] + d[i] * s1 for i in range(3))), "rgb": rgb}
+
     one = []
+    if not y["enabled"]:
+        hs = 0.5 * y["spacing"]
+        sl = math.radians(y["slope_deg"])
+        h = (0.0, -1.0, 0.0)                          # behind the tower: plant -y
+        # the unit axes of the four pieces: up, up-and-out at the slope (from the vertical), level, down-and-out
+        ts = [up,
+              tuple(math.sin(sl) * h[i] + math.cos(sl) * up[i] for i in range(3)),
+              h,
+              tuple(math.sin(sl) * h[i] - math.cos(sl) * up[i] for i in range(3))]
+        lens = [y["vertical"], y["slope"], y["level"], y["slope"]]
+        for tag, sg in (("a", -1.0), ("b", 1.0)):
+            nodes = [pl((sg * hs, 0.0, z_disc))]
+            for k in range(4):
+                nodes.append(tuple(nodes[-1][i] + ts[k][i] * lens[k] for i in range(3)))
+            planes = [None]
+            for k in range(1, 4):                      # the mitre plane at node k: through it, normal the mean of the two axes
+                nn = tuple(ts[k - 1][i] + ts[k][i] for i in range(3))
+                nl = math.sqrt(sum(x * x for x in nn))
+                planes.append((nodes[k], tuple(x / nl for x in nn)))
+            planes.append(None)
+            for k in range(4):
+                one.append(mcyl(f"c1y_P{k + 1}_{tag}", nodes[k], ts[k], r_a, lens[k], planes[k], planes[k + 1]))
+            one[-1]["end_face"] = nodes[4]
+        return _mirrored_bodies(one)
     for tag, sg in (("a", -1.0), ("b", 1.0)):
         # the arm leaves its disc going up and turns in (towards the mirror plane) by gamma, then runs straight
         h_in = dirp((-sg, 0.0, 0.0))
@@ -3864,16 +3947,27 @@ def c1_outlet_y_bodies(g):
     one.append(cyl("c1y_TAIL", (foot[0], foot[1], foot[2] - tail), up, r_n, tail))
     one.append(cyl("c1y_DROP", (foot[0], foot[1], dp["z_end"]), up, r_n, dp["length"] - tail))
 
+    return _mirrored_bodies(one)
+
+
+def _mirrored_bodies(one):
+    """String 1's bodies named c1y_1_*, string 2's their x mirror c1y_2_*; the bends first (the macro revolves
+    them: a revolve merges with what it touches)."""
     def mirror(b):                                   # string 2: x -> -x
         p = list(b["p"])
-        for k in (0, 3):
+        for k in ((0, 3, 8, 11, 14, 17) if b["kind"] == "mcyl" else (0, 3)):
             p[k] = -p[k]
         bx = b["box"]
-        return dict(b, p=tuple(p), box=(-bx[3], bx[1], bx[2], -bx[0], bx[4], bx[5]))
+        out = dict(b, p=tuple(p), box=(-bx[3], bx[1], bx[2], -bx[0], bx[4], bx[5]))
+        for key in ("end_face",):
+            if key in b:
+                out[key] = (-b[key][0],) + tuple(b[key][1:])
+        if "axis" in b:
+            out["axis"] = tuple((-q[0],) + tuple(q[1:]) for q in b["axis"])
+        return out
 
     bodies = [dict(b, name=b["name"].replace("c1y_", "c1y_1_")) for b in one]
     bodies += [dict(mirror(b), name=b["name"].replace("c1y_", "c1y_2_")) for b in one]
-    # the bends first: the macro revolves them (a revolve merges with what it touches), the rest follow
     bodies.sort(key=lambda b: b["kind"] != "bend")
     return bodies
 
@@ -3886,7 +3980,8 @@ def c1_outlet_y_twin(g):
     neck's union, the bends, the run, the tail)."""
     tp = next(q for q in tower_placement(g)["parts"] if q["name"] == "C1_twin_1")
     R, o = tp["R"], tp["o"]
-    y, dp = c1_outlet_y(g), c1_outlet_y_drop(g)
+    y = c1_outlet_y(g)
+    dp = c1_outlet_y_drop(g) if y["enabled"] else None
 
     def pt(p):
         return tuple(sum((p[k] - o[k]) * R[i][k] for k in range(3)) for i in range(3))
@@ -3901,14 +3996,29 @@ def c1_outlet_y_twin(g):
         p = b["p"]
         if b["kind"] == "cyl":
             box = _cyl_box(pt(p[:3]), dr(p[3:6]), p[6], p[7])
+        elif b["kind"] == "mcyl":
+            pa = None if not any(p[11:14]) else (pt(p[8:11]), dr(p[11:14]))
+            pb = None if not any(p[17:20]) else (pt(p[14:17]), dr(p[17:20]))
+            box = _mcyl_box(pt(p[:3]), dr(p[3:6]), p[6], p[7], pa, pb)
         else:
             box = _bend_box(pt(p[:3]), dr(p[3:6]), dr((0.0, 0.0, 1.0)), p[6], p[7], p[8])
         out.append({"name": b["name"][len("c1y_1_"):], "box": box})
     box = tuple(min(q["box"][i] for q in out) for i in range(3)) + tuple(max(q["box"][i + 3] for q in out) for i in range(3))
     r_n = 0.5 * y["D_neck"]
-    tail = min(dp["tail"], dp["length"])
-    vol = y["volume"] + math.pi * r_n * r_n * (0.5 * math.pi * y["elbow_R"] + tail)
-    return {"bodies": out, "box": box, "R": R, "o": o, "z_end": dp["z_foot"] - tail - o[2], "volume": vol, "overlap": 0.0}
+    if y["enabled"]:
+        tail = min(dp["tail"], dp["length"])
+        vol = y["volume"] + math.pi * r_n * r_n * (0.5 * math.pi * y["elbow_R"] + tail)
+    else:
+        vol = y["volume"]
+    # the outlet faces' centres (twin frame): the end of the tail, or of each outlet's mouth
+    ends = []
+    for b in c1_outlet_y_bodies(g):
+        if b["name"].startswith("c1y_1_") and b["name"].endswith("_TAIL"):
+            p0, d, L = pt(b["p"][:3]), dr(b["p"][3:6]), b["p"][7]
+            ends.append(tuple(p0[i] + d[i] * L for i in range(3)))
+        elif b["name"].startswith("c1y_1_") and "end_face" in b:
+            ends.append(pt(b["end_face"]))
+    return {"bodies": out, "box": box, "R": R, "o": o, "ends": ends, "volume": vol, "overlap": 0.0}
 
 
 # ======================================================================

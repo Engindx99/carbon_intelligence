@@ -1774,9 +1774,10 @@ class TheTowerStandsOnOneGasPathTest(unittest.TestCase):
     def test_twelve_parts_two_strings(self):
         names = [p["name"] for p in self.t["parts"]]
         # calciner, kiln inlet chamber, kiln outlet, meal pipes, tertiary air duct (24 Nov 2026), steel tower (29 Nov 2026)
-        # + 5 x 2 cyclones; the C1 outlet Y of both strings (30 Nov 2026)
-        self.assertEqual(len(names), 17)
-        for n in ("calciner", "kiln_inlet_chamber", "kiln_outlet", "meal_pipes", "ta_duct", "steel_tower", "c1_outlet_y_drop"):
+        # + 5 x 2 cyclones; the C1 outlet Y's down pipes (only with the Y on, c1_outlet_y.enabled; 30 Nov 2026)
+        y_on = bool(pg.v(self.g["c1_outlet_y"]["enabled"]))
+        self.assertEqual(len(names), 17 if y_on else 16)
+        for n in ("calciner", "kiln_inlet_chamber", "kiln_outlet", "meal_pipes", "ta_duct", "steel_tower") + (("c1_outlet_y_drop",) if y_on else ()):
             self.assertIn(n, names)
         for k in (1, 2):
             for n in ("C5", "C4", "C3", "C2", "C1_twin"):

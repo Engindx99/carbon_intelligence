@@ -130,7 +130,10 @@ def c1_outlet_y_axes(g):
         if not b["name"].startswith("c1y_1_"):
             continue
         p = np.array(b["p"][:3])
-        if b["kind"] == "cyl":
+        if b["kind"] == "mcyl":                              # a mitred piece: its axis between the two mitre planes
+            a0, a1 = (np.array(q) for q in b["axis"])
+            out.append(Flat((a0, a1, b["p"][6])))
+        elif b["kind"] == "cyl":
             d, r, length = np.array(b["p"][3:6]), b["p"][6], b["p"][7]
             out.append(Flat((p, p + d * length, r)))
         else:
