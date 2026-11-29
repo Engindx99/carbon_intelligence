@@ -24,7 +24,9 @@ class C1OutletYTest(unittest.TestCase):
         y = self.y
         a = math.radians(y["arm_angle"])
         self.assertAlmostEqual(y["arm_length"] * math.sin(a), 0.5 * y["spacing"], places=9)
-        self.assertAlmostEqual(y["z_join"] - y["z_disc"], y["arm_length"] * math.cos(a), places=9)
+        # the node over each outlet disc (the mitre joint of the vertical pipe and the arm), then the arm to the joint
+        self.assertAlmostEqual(y["stub_h"], 0.5 * y["D_arm"] * math.tan(0.5 * a), places=9)
+        self.assertAlmostEqual(y["z_join"] - y["z_disc"], y["stub_h"] + y["arm_length"] * math.cos(a), places=9)
 
     def test_run_is_level_at_the_elbows_top(self):
         y = self.y
@@ -43,13 +45,16 @@ class C1OutletYTest(unittest.TestCase):
         zs = np.arange(y["z_disc"] - 0.3 + h / 2, z_n1 + 0.3, h)
         X, Y, Z = np.meshgrid(xs, ys, zs, indexing="ij")
         inside = (X ** 2 + Y ** 2 <= r_n ** 2) & (Z >= z_n0) & (Z <= z_n1)
-        for sg in (-1.0, 1.0):                      # arm from (sg hs, 0, z_disc) to the joint (0, 0, z_join)
-            dx, dz = -sg * s, c
-            px, pz = X - sg * hs, Z - y["z_disc"]
-            ax = px * dx + pz * dz
+        for sg in (-1.0, 1.0):                      # the arm at x = sg hs leans in; a mitre joint over its outlet disc
+            vx, vz = -sg * s, c
+            nl = math.hypot(vx, 1.0 + vz)
+            nx, nz = vx / nl, (1.0 + vz) / nl
+            px, pz = X - sg * hs, Z - y["z_disc"] - y["stub_h"]
+            side = px * nx + pz * nz
+            ax = px * vx + pz * vz
             perp2 = px ** 2 + Y ** 2 + pz ** 2 - ax ** 2
-            inside |= (ax >= 0.0) & (ax <= y["arm_length"]) & (perp2 <= r_a ** 2)
-            inside |= ((X - sg * hs) ** 2 + Y ** 2 <= r_a ** 2) & (Z >= y["z_disc"]) & (Z <= y["z_disc"] + y["stub_h"])
+            inside |= (side >= 0.0) & (ax <= y["arm_length"]) & (perp2 <= r_a ** 2)
+            inside |= (side <= 0.0) & (Z >= y["z_disc"]) & (px ** 2 + Y ** 2 <= r_a ** 2)
         self.assertAlmostEqual(y["volume_union"] / (inside.sum() * h ** 3), 1.0, delta=0.01)
         pieces = (math.pi * r_n ** 2 * (0.5 * math.pi * y["elbow_R"] + y["run_length"]))
         self.assertAlmostEqual(y["volume"], y["volume_union"] + pieces, places=9)
@@ -80,7 +85,7 @@ class C1OutletYTest(unittest.TestCase):
             for sg in (-1.0, 1.0):
                 loc = (sg * 0.5 * self.y["spacing"], 0.0, c["height"] + c["outlet_rise"])
                 discs.append(tuple(o[k] + sum(loc[i] * R[i][k] for i in range(3)) for k in range(3)))
-            starts = sorted(tuple(bodies[f"c1y_{s}_ARM_{t}"]["p"][:3]) for t in "ab")
+            starts = sorted(tuple(bodies[f"c1y_{s}_STUB_{t}"]["p"][:3]) for t in "ab")
             for a, b in zip(starts, sorted(discs)):
                 for k in range(3):
                     self.assertAlmostEqual(a[k], b[k], delta=1e-3)

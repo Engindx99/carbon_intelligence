@@ -3681,10 +3681,12 @@ def c1_twin(g):
 
 
 @lru_cache(maxsize=None)
-def _y_union(r_a, r_n, hs, z_j, z_n0, z_n1, gamma, l_arm, nn=300):  # stubs: see c1_outlet_y
+def _y_union(r_a, r_n, hs, z_j, z_n0, z_n1, gamma, l_arm, h_s, nn=300):
     """Volume of the Y's arms and neck together (midpoint grid, error about 0.3 %):
-    two arm cylinders of radius r_a from (+-hs, 0, 0) to the joint (0, 0, z_j), flat
-    ends, and the neck's vertical cylinder of radius r_n from z_n0 to z_n1."""
+    two arms of radius r_a, each a mitre joint (the plane through the node (+-hs, 0, h_s), its normal
+    the mean of the two axes) between a vertical stub up from its outlet disc (z = 0) and the inclined pipe
+    from the node to the joint (0, 0, z_j), flat at the joint, and the neck's vertical cylinder of
+    radius r_n from z_n0 to z_n1."""
     sg_, cg_ = math.sin(gamma), math.cos(gamma)
     hx, hy = hs + r_a + 0.2, r_n + 0.1
     z0, z1 = -0.2, z_n1 + 0.2
@@ -3698,11 +3700,16 @@ def _y_union(r_a, r_n, hs, z_j, z_n0, z_n1, gamma, l_arm, nn=300):  # stubs: see
     for i0 in range(0, nx, 25):
         x = ((np.arange(i0, min(i0 + 25, nx)) + 0.5) * dx - hx + 0.00311)[:, None, None]
         m = (x * x + y * y <= r_n * r_n) & (z >= z_n0) & (z <= z_n1)
-        m = m | _cyl(x, y, z, (-hs, 0.0, 0.0), (sg_, 0.0, cg_), l_arm, r_a)
-        m = m | _cyl(x, y, z, (hs, 0.0, 0.0), (-sg_, 0.0, cg_), l_arm, r_a)
-        # the arms' vertical stubs over the outlet discs: they close the wedge between a level disc and the arm's tilted base
-        m = m | _cyl(x, y, z, (-hs, 0.0, 0.0), (0.0, 0.0, 1.0), r_a * sg_, r_a)
-        m = m | _cyl(x, y, z, (hs, 0.0, 0.0), (0.0, 0.0, 1.0), r_a * sg_, r_a)
+        for s in (-1.0, 1.0):                      # the arm at x = s hs leans to -s
+            vx, vz = -s * sg_, cg_
+            nl = math.hypot(vx, 1.0 + vz)
+            nx_, nz_ = vx / nl, (1.0 + vz) / nl     # the mitre plane's normal: (u + v) / |u + v|
+            px, pz = x - s * hs, z - h_s
+            side = px * nx_ + pz * nz_
+            ax = px * vx + pz * vz
+            perp2 = px * px + y * y + pz * pz - ax * ax
+            m = m | ((side >= 0.0) & (ax <= l_arm) & (ax >= -r_a) & (perp2 <= r_a * r_a))
+            m = m | ((side <= 0.0) & (z >= 0.0) & (z <= h_s + r_a) & (px * px + y * y <= r_a * r_a))
         total += float(np.count_nonzero(m))
     return total * dx * dy * dz
 
@@ -3725,14 +3732,15 @@ def c1_outlet_y(g):
     gamma = math.radians(v(y["arm_angle"]))
     hs = 0.5 * spacing
     l_arm = hs / math.sin(gamma)
-    z_join = l_arm * math.cos(gamma)
+    h_s = r_a * math.tan(0.5 * gamma)               # the node over each outlet disc: the vertical pipe's height at its axis
+    z_join = h_s + l_arm * math.cos(gamma)
     l_n = v(y["neck_over_D_neck"]) * D_n
     R = v(y["elbow_R_over_D_neck"]) * D_n
     run = v(y["run_over_D_neck"]) * D_n
     z_n0 = z_join - r_a * math.sin(gamma)           # the neck's foot: under the arms' end discs
     z_n1 = z_join + l_n
     union = _y_union(round(r_a, 12), round(r_n, 12), round(hs, 12), round(z_join, 12),
-                     round(z_n0, 12), round(z_n1, 12), gamma, round(l_arm, 12))
+                     round(z_n0, 12), round(z_n1, 12), gamma, round(l_arm, 12), round(h_s, 12))
     a_n = math.pi * r_n * r_n
     volume = union + a_n * (0.5 * math.pi * R + run)
     wall = 2.0 * math.pi * r_a * l_arm * 2.0 + math.pi * D_n * (l_n + 0.5 * math.pi * R + run)
@@ -3752,7 +3760,7 @@ def c1_outlet_y(g):
         "z_run": z_n1 + R,
         "y_mouth": R + run,
         "y_mouth_run": R + run,                       # the level run's end behind the neck axis (a bend's R + the run)
-        "stub_h": r_a * math.sin(gamma),
+        "stub_h": h_s,
         "volume_union": union,
         "volume": volume,
         "wall_area": wall,
@@ -3799,7 +3807,10 @@ def c1_outlet_y_twin(g):
         if not b["name"].startswith("c1y_1_") or b["name"].endswith("_DROP"):
             continue
         p = b["p"]
-        if b["kind"] == "cyl":
+        if b["kind"] == "mcyl":
+            lo_hi = _mcyl_box(pt(p[:3]), dr(p[3:6]), p[6], p[7], pt(p[8:11]), dr(p[11:14]), p[14])
+            lo, hi = lo_hi[:3], lo_hi[3:]
+        elif b["kind"] == "cyl":
             p0, d, r, L = pt(p[:3]), dr(p[3:6]), p[6], p[7]
             half = tuple(r * math.sqrt(max(0.0, 1.0 - x * x)) for x in d)
             e = tuple(p0[i] + d[i] * L for i in range(3))
@@ -3824,7 +3835,39 @@ def c1_outlet_y_twin(g):
     vol = (y["volume"] + math.pi * r_n * r_n * (0.5 * math.pi * y["elbow_R"] + tail))
     vol -= math.pi * r_n * r_n * 0.0
     return {"bodies": out, "box": box, "R": R, "o": o, "z_end": dp["z_foot"] - tail - o[2], "volume": vol,
-            "overlap": 2.0 * math.pi * (0.5 * y["D_arm"]) ** 3 * math.tan(math.radians(y["arm_angle"]))}
+            "overlap": 0.0}
+
+
+def _mcyl_axis_cut(p0, d, P, n):
+    """The axial distance from p0 at which the cylinder's axis meets the plane (P, n)."""
+    return sum(n[i] * (P[i] - p0[i]) for i in range(3)) / sum(n[i] * d[i] for i in range(3))
+
+
+def _mcyl_volume(p0, d, r, L, P, n, keep):
+    """A cylinder (axis from p0 along d, length L) cut by a plane that keeps the side keep*(n.(p-P)) >= 0: a cut
+    through the whole section takes off a wedge about the axis point, so the volume is pi r^2 times the axis' kept length."""
+    s = _mcyl_axis_cut(p0, d, P, n)
+    sd = sum(n[i] * d[i] for i in range(3))
+    kept = (L - s) if keep * sd > 0.0 else s
+    return math.pi * r * r * kept
+
+
+def _mcyl_box(p0, d, r, L, P, n, keep, m=4000):
+    """The exact extent of the cut cylinder (convex: its boundary's end circle and the cut ellipse)."""
+    d = np.array(d, float)
+    e1 = np.cross(d, [0.0, 0.0, 1.0] if abs(d[2]) < 0.9 else [1.0, 0.0, 0.0])
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(d, e1)
+    ph = np.linspace(0.0, 2.0 * math.pi, m)[:, None]
+    ring = r * (np.cos(ph) * e1 + np.sin(ph) * e2)
+    n = np.array(n, float)
+    sd = float(n @ d)
+    far = L if keep * sd > 0.0 else 0.0
+    pts_far = np.array(p0, float) + far * d + ring
+    s = (n @ (np.array(P, float) - np.array(p0, float)) - ring @ n) / sd          # per point of the ring
+    pts_cut = np.array(p0, float) + s[:, None] * d + ring
+    allp = np.vstack([pts_far, pts_cut])
+    return tuple(allp.min(axis=0)) + tuple(allp.max(axis=0))
 
 
 def c1_outlet_y_bodies(g):
@@ -3861,12 +3904,26 @@ def c1_outlet_y_bodies(g):
         return {"name": name, "kind": "cyl", "p": tuple(p0) + tuple(d) + (r, length),
                 "V": math.pi * r * r * length, "box": lo + hi, "rgb": rgb}
 
+    def mcyl(name, p0, d, r, L, P, n, keep):
+        """A cylinder cut by the plane through P with normal n, keeping the side keep * (n . (p - P)) >= 0."""
+        d, n = tuple(d), tuple(n)
+        return {"name": name, "kind": "mcyl", "p": tuple(p0) + d + (r, L) + tuple(P) + n + (float(keep),),
+                "V": _mcyl_volume(p0, d, r, L, P, n, keep), "box": _mcyl_box(p0, d, r, L, P, n, keep), "rgb": rgb}
+
     one = []
+    h_s = y["stub_h"]
     for tag, sg in (("a", -1.0), ("b", 1.0)):
-        d_loc = (-sg * math.sin(a), 0.0, math.cos(a))
-        one.append(cyl(f"c1y_ARM_{tag}", pl((sg * hs, 0.0, z_disc)), dirp(d_loc), r_a, y["arm_length"]))
-    for tag, sg in (("a", -1.0), ("b", 1.0)):
-        one.append(cyl(f"c1y_STUB_{tag}", pl((sg * hs, 0.0, z_disc)), dirp((0.0, 0.0, 1.0)), r_a, y["stub_h"]))
+        # the vertical pipe over the outlet disc and the inclined arm, one mitre joint at the node (plane: through
+        # the node, normal (u + v) / |u + v|): each a cylinder cut by it (kind "mcyl")
+        v_loc = (-sg * math.sin(a), 0.0, math.cos(a))
+        un = (0.0, 0.0, 1.0)
+        nl = math.sqrt(sum((un[i] + v_loc[i]) ** 2 for i in range(3)))
+        n_loc = tuple((un[i] + v_loc[i]) / nl for i in range(3))
+        node = (sg * hs, 0.0, z_disc + h_s)
+        stub = mcyl(f"c1y_STUB_{tag}", pl((sg * hs, 0.0, z_disc)), dirp(un), r_a, h_s + r_a, pl(node), dirp(n_loc), -1)
+        arm = mcyl(f"c1y_ARM_{tag}", tuple(pl(node)[i] - dirp(v_loc)[i] * r_a for i in range(3)), dirp(v_loc), r_a,
+                   y["arm_length"] + r_a, pl(node), dirp(n_loc), 1)
+        one += [stub, arm]
     one.append(cyl("c1y_NECK", pl(n_base), dirp((0.0, 0.0, 1.0)), r_n, n_top[2] - n_base[2]))
     P0 = pl(n_top)
     h = (0.0, -1.0, 0.0)                              # the run leaves behind the tower: plant -y (user, 30 Nov 2026)
@@ -3901,7 +3958,7 @@ def c1_outlet_y_bodies(g):
 
     def mirror(b):                                   # string 2: x -> -x
         p = list(b["p"])
-        for k in (0, 3):
+        for k in ((0, 3, 8, 11) if b["kind"] == "mcyl" else (0, 3)):
             p[k] = -p[k]
         bx = b["box"]
         return dict(b, p=tuple(p), box=(-bx[3], bx[1], bx[2], -bx[0], bx[4], bx[5]))

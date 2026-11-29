@@ -127,7 +127,7 @@ def c1_outlet_y_axes(g):
         if not b["name"].startswith("c1y_1_"):
             continue
         p = np.array(b["p"][:3])
-        if b["kind"] == "cyl":
+        if b["kind"] in ("cyl", "mcyl"):                     # (a mitred cylinder: its axis' length, a little over)
             d, r, length = np.array(b["p"][3:6]), b["p"][6], b["p"][7]
             out.append(Flat((p, p + d * length, r)))
         else:
