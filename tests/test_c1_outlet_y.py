@@ -72,7 +72,7 @@ class C1OutletYTest(unittest.TestCase):
         tp = {p["name"]: p for p in pg.tower_placement(g)["parts"]}
         c = pg.cyclone(g, "C1")
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(g)}
-        self.assertEqual(len(bodies), 10)
+        self.assertEqual(len(bodies), 14)       # per string: 2 arms, neck, bend, run, second bend, down pipe
         for s in (1, 2):
             R, o = tp[f"C1_twin_{s}"]["R"], tp[f"C1_twin_{s}"]["o"]
             discs = []
@@ -85,7 +85,16 @@ class C1OutletYTest(unittest.TestCase):
                     self.assertAlmostEqual(a[k], b[k], delta=1e-3)
         a1, a2 = bodies["c1y_1_RUN"]["p"], bodies["c1y_2_RUN"]["p"]
         self.assertAlmostEqual(a1[0], -a2[0], places=9)
-        self.assertAlmostEqual(a1[3], -a2[3], places=9)
+        self.assertAlmostEqual(a1[4], a2[4], places=9)          # both runs leave behind the tower (plant -y)
+        self.assertAlmostEqual(a1[4], -1.0, places=9)
+
+    def test_down_pipe_falls_to_the_ground_behind_the_run(self):
+        d = pg.c1_outlet_y_drop(self.g)
+        b = {x["name"]: x for x in pg.c1_outlet_y_bodies(self.g)}["c1y_1_DROP"]
+        self.assertAlmostEqual(b["p"][2], d["z_end"], places=9)
+        self.assertAlmostEqual(b["p"][2] + b["p"][7], d["z_foot"], places=9)
+        run = {x["name"]: x for x in pg.c1_outlet_y_bodies(self.g)}["c1y_1_RUN"]
+        self.assertAlmostEqual(b["p"][1], run["p"][1] - self.y["run_length"] - self.y["elbow_R"], places=9)
 
 
     def test_2d_drawing_labels_the_two_mills(self):

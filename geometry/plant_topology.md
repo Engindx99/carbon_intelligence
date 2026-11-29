@@ -241,6 +241,7 @@ Değerler (çizimin bütün sayısal Const'ları; çizim kendi Const'larını ke
 | `C1_Y_NECK` | 1.527351 | plant_geometry.yaml |
 | `C1_Y_R` | 4.582052 | plant_geometry.yaml |
 | `C1_Y_DN` | 3.054701 | plant_geometry.yaml |
+| `C1_Y_END_Z` | 0 | plant_geometry.yaml |
 | `STAGE_GAP` | 1 | plant_geometry.yaml |
 | `ZIG_DX` | 6.802848 | plant_geometry.yaml |
 | `DUST_OVER_ROOF` | 0.5 | plant_geometry.yaml |

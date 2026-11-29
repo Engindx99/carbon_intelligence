@@ -250,7 +250,7 @@ class C1OutletYTowerTest(unittest.TestCase):
         g = pg.load()
         loads = st.equipment_loads(g)
         ys = st.c1_outlet_y_axes(g)
-        self.assertEqual(len(ys), 6)               # two arms, neck, two chords of the bend, run
+        self.assertEqual(len(ys), 9)               # two arms, neck, bend (2 chords), run, second bend (2 chords), down pipe
         self.assertTrue(all(isinstance(s, st.Flat) for s in ys))
         segs = st.equipment_axes(g, loads)
         self.assertGreaterEqual(len(segs), len(ys))

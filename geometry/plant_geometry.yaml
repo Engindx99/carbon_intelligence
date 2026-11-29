@@ -248,7 +248,10 @@ c1_outlet_y:
   arm_angle:           {value: 35.0, unit: deg, source: model, doc: preheater/c1_outlet_y.md}
   neck_over_D_neck:    {value: 0.5,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   elbow_R_over_D_neck: {value: 1.5,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
-  run_over_D_neck:     {value: 6.0,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
+  # 30 Nov 2026 (user): the Ys end behind the tower as down pipes ("at kuyrugu"): the level run leaves the
+  # tower's back (plant -y, away from the calciner), a second bend turns it down and the pipe falls to drop_end_z
+  run_over_D_neck:     {value: 2.0,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
+  drop_end_z:          {value: 0.0,  unit: m,   source: model, doc: preheater/c1_outlet_y.md}
 
 gooseneck:
   D_leg:               {value: 3.5,  unit: m,     source: published,    doc: preheater/gooseneck.md}

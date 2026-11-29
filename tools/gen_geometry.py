@@ -334,6 +334,7 @@ def drawing_bas(g):
         der("C1_Y_NECK", pg.c1_outlet_y(g)["neck_length"], "C1 outlet Y: the neck, joint to bend"),
         der("C1_Y_R", pg.c1_outlet_y(g)["elbow_R"], "C1 outlet Y: the bend's centreline R"),
         der("C1_Y_DN", pg.c1_outlet_y(g)["D_neck"], "C1 outlet Y: the neck's bore, D_x x sqrt 2"),
+        der("C1_Y_END_Z", pg.c1_outlet_y_drop(g)["z_end"], "C1 outlet Y: the down pipe's mouth (mill), over the ground"),
         src("STAGE_GAP", lay["stage_gap"]),
         der("ZIG_DX", L["column_offset"], "outer column outboard of the inner: the widest riser's offset"),
         src("DUST_OVER_ROOF", lay["dust_over_roof"], "C4..C2's dust outlet over the roof below"),
@@ -1137,7 +1138,7 @@ def ta_duct_bas(g):
 
 def c1_outlet_y_bas(g):
     """c1_outlet_y.bas: the C1 outlet Y of both strings (plant_geometry.c1_outlet_y_bodies()), as
-    ta_duct_bas, joined from C1Y_1 .. C1Y_3."""
+    ta_duct_bas, joined from C1Y_1 .. C1Y_4."""
     recs = ["|".join([b["name"], b["kind"]] + [_fixed(q) for q in list(b["p"]) + [b["V"]] + list(b["box"]) + list(b["rgb"])]) + ";"
             for b in pg.c1_outlet_y_bodies(g)]
     chunks, cur = [], ""
@@ -1147,9 +1148,9 @@ def c1_outlet_y_bas(g):
             cur = ""
         cur += rec
     chunks.append(cur)
-    if len(chunks) > 3:
-        raise ValueError(f"c1_outlet_y: {len(chunks)} chunks, the macro joins 3")
-    chunks += [""] * (3 - len(chunks))
+    if len(chunks) > 4:
+        raise ValueError(f"c1_outlet_y: {len(chunks)} chunks, the macro joins 4")
+    chunks += [""] * (4 - len(chunks))
     out = [der("N_BODIES", len(recs), "bodies in the part")]
     out += [Const(f"C1Y_{i + 1}", c, "plant_geometry.c1_outlet_y_bodies() bodies", kind="String")
             for i, c in enumerate(chunks)]

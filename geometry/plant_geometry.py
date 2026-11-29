@@ -3747,10 +3747,30 @@ def c1_outlet_y(g):
         "z_neck_base": z_n0,
         "z_run": z_n1 + R,
         "y_mouth": R + run,
+        "y_mouth_run": R + run,                       # the level run's end behind the neck axis (a bend's R + the run)
         "volume_union": union,
         "volume": volume,
         "wall_area": wall,
     }
+
+
+def c1_outlet_y_drop(g):
+    """The Y's down pipe behind the tower (user, 30 Nov 2026): after the level run (plant -y) a second bend of
+    the neck's R turns it down; the pipe falls from the bend's foot to drop_end_z (the mill's mouth, not modelled).
+    Plant z, y from the twin's neck axis."""
+    y = c1_outlet_y(g)
+    c = cyclone(g, "C1")
+    z_disc = layout(g)["z_dust"][1] + c["height"] + c["outlet_rise"]
+    z_run = z_disc + y["z_run"]
+    z_foot = z_run - y["elbow_R"]
+    z_end = v(g["c1_outlet_y"]["drop_end_z"])
+    if z_foot <= z_end:
+        raise ValueError("the Y's down pipe ends above its bend")
+    a_n = math.pi * 0.25 * y["D_neck"] ** 2
+    length = z_foot - z_end
+    return {"z_run": z_run, "z_foot": z_foot, "z_end": z_end, "length": length,
+            "volume": a_n * (0.5 * math.pi * y["elbow_R"] + length),
+            "wall_area": math.pi * y["D_neck"] * (0.5 * math.pi * y["elbow_R"] + length)}
 
 
 def c1_outlet_y_bodies(g):
@@ -3793,23 +3813,32 @@ def c1_outlet_y_bodies(g):
         one.append(cyl(f"c1y_ARM_{tag}", pl((sg * hs, 0.0, z_disc)), dirp(d_loc), r_a, y["arm_length"]))
     one.append(cyl("c1y_NECK", pl(n_base), dirp((0.0, 0.0, 1.0)), r_n, n_top[2] - n_base[2]))
     P0 = pl(n_top)
-    h = dirp((0.0, 1.0, 0.0))
-    h = (h[0], h[1], 0.0)
+    h = (0.0, -1.0, 0.0)                              # the run leaves behind the tower: plant -y (user, 30 Nov 2026)
     Rb, phi = y["elbow_R"], 0.5 * math.pi
-    # the bend's extent (as tertiary_air_duct_bodies): the centreline c(psi) = P0 + Rb (h (1 - cos psi) + z sin psi)
-    n = 4000
-    lo, hi = [1e30] * 3, [-1e30] * 3
-    for jj in range(n + 1):
-        ps = phi * jj / n
-        tan = tuple(h[i] * math.sin(ps) + (math.cos(ps) if i == 2 else 0.0) for i in range(3))
-        for i in range(3):
-            cc = P0[i] + Rb * (h[i] * (1.0 - math.cos(ps)) + (math.sin(ps) if i == 2 else 0.0))
-            w = r_n * math.sqrt(max(0.0, 1.0 - tan[i] ** 2))
-            lo[i], hi[i] = min(lo[i], cc - w), max(hi[i], cc + w)
-    one.append({"name": "c1y_BEND", "kind": "bend", "p": tuple(P0) + tuple(h) + (Rb, phi, r_n),
-                "V": math.pi * r_n * r_n * Rb * phi, "box": tuple(lo) + tuple(hi), "rgb": rgb})
+    def bend_body(name, P0, h):
+        # the bend's extent (as tertiary_air_duct_bodies): the centreline c(psi) = P0 + Rb (h (1 - cos psi) + z sin psi)
+        n = 4000
+        lo, hi = [1e30] * 3, [-1e30] * 3
+        for jj in range(n + 1):
+            ps = phi * jj / n
+            tan = tuple(h[i] * math.sin(ps) + (math.cos(ps) if i == 2 else 0.0) for i in range(3))
+            for i in range(3):
+                cc = P0[i] + Rb * (h[i] * (1.0 - math.cos(ps)) + (math.sin(ps) if i == 2 else 0.0))
+                w = r_n * math.sqrt(max(0.0, 1.0 - tan[i] ** 2))
+                lo[i], hi[i] = min(lo[i], cc - w), max(hi[i], cc + w)
+        return {"name": name, "kind": "bend", "p": tuple(P0) + tuple(h) + (Rb, phi, r_n),
+                "V": math.pi * r_n * r_n * Rb * phi, "box": tuple(lo) + tuple(hi), "rgb": rgb}
+
+    one.append(bend_body("c1y_BEND", P0, h))
     S = (P0[0] + Rb * h[0], P0[1] + Rb * h[1], P0[2] + Rb)
     one.append(cyl("c1y_RUN", S, h, r_n, y["run_length"]))
+    # the second bend turns the run down: the same torus segment run backwards (from its foot, up and
+    # towards +y, ending level at the run's end E), then the down pipe from the foot to the ground
+    E = (S[0] + y["run_length"] * h[0], S[1] + y["run_length"] * h[1], S[2])
+    dp = c1_outlet_y_drop(g)
+    foot = (E[0], E[1] + Rb * h[1], E[2] - Rb)      # y: E.y - Rb (further behind)
+    one.append(bend_body("c1y_BEND2", foot, (0.0, 1.0, 0.0)))
+    one.append(cyl("c1y_DROP", (foot[0], foot[1], dp["z_end"]), (0.0, 0.0, 1.0), r_n, dp["length"]))
 
     def mirror(b):                                   # string 2: x -> -x
         p = list(b["p"])
