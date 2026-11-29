@@ -222,9 +222,7 @@ class ManualEditsTest(unittest.TestCase):
             self.assertFalse(self._has((-a[0], a[1]), (-b[0], b[1]), "S2"), (a, b))
 
     def test_added_runs_are_there_and_connected(self):
-        for a, b in (((9.47, -9.55), (9.47, -15.05)), ((17.61, -15.05), (17.61, -19.86))):
-            self.assertTrue(self._has(a, b))
-            self.assertTrue(self._has((-a[0], a[1]), (-b[0], b[1]), "S2"))
+        # (the top floor's markings were retired with the twin C1's turn, 30 Nov 2026: mark-up again)
         # one string's members form one piece (no island): the check would be singular otherwise
         par = {}
 

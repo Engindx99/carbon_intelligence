@@ -2396,8 +2396,8 @@ def tower_placement(g):
                        "axis_below": axis[below], "D": (c[below]["D_vortex"], r["D"])})
         below = n
     # the C1 twin, turned half round (its C1 either side of C3's riser): R1 on C2's axis
-    # (turned with the column: layout.tower_c4_dir_deg 90 deg is the original)
-    Rt = rz(math.pi + math.radians(v(g["layout"]["tower_c4_dir_deg"]) - 90.0))
+    # (layout.c1_twin_turn_deg: 0 = the pair's line along the plant's x; it followed the column until 30 Nov 2026)
+    Rt = rz(math.radians(v(g["layout"]["c1_twin_turn_deg"])))
     r1 = apply(Rt, (0.0, tw["y_branch"], 0.0))
     o = (axis[2][0] - r1[0], axis[2][1] - r1[1], lay["z_dust"][1])
     parts.append({"name": f"C1_twin_{k}", "file": "C1_twin.SLDPRT", "R": Rt, "o": o})

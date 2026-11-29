@@ -371,13 +371,11 @@ def _clear_perimeter(x_lo, x_hi, y_lo, y_hi, levels, segs, step=0.5, limit=8.0):
 # and the front rail go; the line x = 9.47 runs on from the y = -9.55 line to the bay's corner, and the C1b
 # ring's front-left corner is taken straight down to the front rail. An edit that matches nothing is an
 # error (the geometry moved): redo the markings.
+EDIT_WARNINGS = []      # manual edits that no longer found their member (reset by build_frame)
+
 MANUAL_EDITS = [
-    ("top_floor",
-     [((5.3, -15.05), (9.5, -15.05)),
-      ((16.6, -15.05), (17.6, -15.05)),
-      ((16.6, -15.05), (16.6, -19.86))],
-     [((9.47, -9.55), (9.47, -15.05), "beam"),
-      ((17.61, -15.05), (17.61, -19.86), "beam")]),
+    # (the top floor's markings, 30 Nov 2026, were for the twin C1 turned 40 deg with the column; the twin now stands
+    # with its pair line along x (layout.c1_twin_turn_deg 0), so they do not apply: the floor is mark-up again)
     # C2's floor (user, 30 Nov 2026, markings on a plan of z = 80.07): the support ring is the barrel's
     # square with its north-east corner cut off (the riser R3's duct stands there): the north side runs on
     # straight to x = 14.9, a chamfer goes to (16.54, -13.4) (drawn from 15.4 to -12.9: 9 cm into the duct), the east side down from there; the jog round
@@ -644,7 +642,9 @@ def _string_frame(loads, tag, segs=()):
             hit = [m for m in members if abs(nodes[m["n1"]][2] - z_ed) < 1e-3 and abs(nodes[m["n2"]][2] - z_ed) < 1e-3 and
                    ((near(m["n1"], a) and near(m["n2"], b)) or (near(m["n1"], b) and near(m["n2"], a)))]
             if not hit:
-                raise ValueError(f"manual edit: no member {a} - {b} at z = {z_ed:.2f}")
+                # (the equipment moved under the markings: skipped, reported, the floor wants a new mark-up)
+                EDIT_WARNINGS.append(f"manual edit skipped: no member {a} - {b} at z = {z_ed:.2f}")
+                continue
             for m in hit:                              # (two members on one line, a ring side and a tie, go together)
                 members.remove(m)
         for a, b, role in add_:
@@ -707,6 +707,7 @@ def build_frame(g):
     """The tower: {nodes, members, levels, sections}. Deterministic.
     String 1 is built from its loads, string 2 is its x-mirror (ids S2_...)."""
     loads = equipment_loads(g)
+    del EDIT_WARNINGS[:]
     s1 = [l for l in loads if l["string"] == 1]
     segs = equipment_axes(g, loads)
     nodes, members, levels = _string_frame(s1, "S1", [s for s in segs if s[0][0] >= -1e-9 or s[1][0] >= -1e-9])

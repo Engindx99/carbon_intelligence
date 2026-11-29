@@ -1066,6 +1066,10 @@ layout:
   # the gooseneck's legs coming down at y = 0 beside C5, +y put C4 on the leg; this turns the
   # column about C5's axis (C3 and C2 follow, the swings below stay relative to it)
   tower_c4_dir_deg:    {value: -130.0, unit: deg,   source: model,        doc: plant_topology.md}
+  # The twin C1's turn about R1's axis (C2's axis), plant z, counter-clockwise: 0 puts the pair's line (the twin's x) along
+  # the plant's x, the C1 on R1's +y side. It followed the column (tower_c4_dir_deg + 50 deg = -40 deg) until 30 Nov
+  # 2026 (user: the top floor straight, so the Y of the C1 outlets sits square to the tower).
+  c1_twin_turn_deg:    {value: 0.0, unit: deg,   source: model,        doc: preheater/riser_R1.md}
   # the kiln line (chamber, kiln, cooler, tertiary air duct, the calciner's stub) turned about the calciner's axis; 0 = to -y, 180 = to +y (user, 29 Nov 2026)
   kiln_turn_deg:       {value: 180.0, unit: deg,   source: model,        doc: plant_topology.md}
   tower_swing_deg:     {value: -40.0, unit: deg,   source: model,        doc: plant_topology.md}

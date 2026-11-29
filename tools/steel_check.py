@@ -341,6 +341,8 @@ if __name__ == "__main__":
     import os
     g = pg.load()
     fr, res = size_frame(st.build_frame(g), st.equipment_loads(g), g)
+    for w in st.EDIT_WARNINGS:
+        print(w)
     with open(os.path.join(os.path.dirname(pg.__file__), "tower_steel.json"), "w", encoding="utf-8") as f:
         json.dump(fr, f, indent=1, sort_keys=True)
         f.write("\n")
