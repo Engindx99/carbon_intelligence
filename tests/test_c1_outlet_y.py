@@ -199,28 +199,40 @@ class C1LevelYTest(unittest.TestCase):
         if cls.y.get("mode") != 2:
             raise unittest.SkipTest("c1_outlet_y.enabled is not 2")
 
-    def test_arms_meet_on_the_mirror_plane_at_the_neck(self):
+    def test_arms_end_inside_the_neck_symmetric_about_its_axis(self):
         import numpy as np
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
+        n = 2 * self.y["arm_bend_chords"] + 3
         for s in (1, 2):
-            joints = [np.array(bodies[f"c1y_{s}_P{3 + pg.c1_outlet_y(self.g)['arm_bend_chords']}_{t}"]["axis"][1]) for t in "ab"]
-            np.testing.assert_allclose(joints[0], joints[1], atol=1e-6)
+            ends = [np.array(bodies[f"c1y_{s}_P{n}_{t}"]["axis"][1]) for t in "ab"]
             neck = bodies[f"c1y_{s}_NECK"]
-            self.assertAlmostEqual(neck["p"][0], joints[0][0], places=6)      # the neck is on the pair's centre line
+            c = 0.5 * (ends[0] + ends[1])
+            np.testing.assert_allclose(neck["p"][:3], c, atol=1e-6)            # the neck starts where the arms end
+            self.assertAlmostEqual(np.linalg.norm(ends[0] - ends[1]), 2.0 * self.y["arm_offset"], places=6)
+            self.assertAlmostEqual(self.y["arm_offset"], 0.5 * self.y["D_neck"] - 0.5 * self.y["D_arm"], places=9)  # arms inscribed
             dip = math.radians(self.y["dip_deg"])
-            self.assertAlmostEqual(neck["p"][3 + 1], -math.cos(dip), places=9)  # tipped down by dip_deg, plant -y
+            np.testing.assert_allclose(neck["p"][3:6], (0.0, -math.cos(dip), -math.sin(dip)), atol=1e-9)
 
-    def test_no_falling_piece_and_the_neck_ends_flat_level(self):
+    def test_arms_keep_their_axis_continuous_through_the_bends(self):
+        import numpy as np
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
-        neck = bodies["c1y_1_NECK"]
-        self.assertAlmostEqual(neck["p"][5], -math.sin(math.radians(self.y["dip_deg"])), places=9)
-        self.assertEqual(len(pg.c1_outlet_y_twin(self.g)["ends"]), 1)
-        self.assertEqual(sum(1 for b in bodies if b.startswith("c1y_1_")), 2 * (3 + self.y["arm_bend_chords"]) + 1)
+        n = 2 * self.y["arm_bend_chords"] + 3
+        for t in "ab":
+            for k in range(1, n):
+                a1 = np.array(bodies[f"c1y_1_P{k}_{t}"]["axis"][1])
+                a0 = np.array(bodies[f"c1y_1_P{k + 1}_{t}"]["axis"][0])
+                np.testing.assert_allclose(a1, a0, atol=1e-6)
 
-    def test_volume_is_pieces_plus_union(self):
+    def test_no_falling_piece_and_one_flat_mouth(self):
+        bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
+        self.assertEqual(len(pg.c1_outlet_y_twin(self.g)["ends"]), 1)
+        self.assertEqual(sum(1 for b in bodies if b.startswith("c1y_1_")), 2 * (2 * self.y["arm_bend_chords"] + 3) + 1)
+
+    def test_volume_between_the_union_and_the_sum(self):
         y = self.y
-        r = 0.5 * y["D_arm"]
-        self.assertAlmostEqual(y["volume"], 2.0 * math.pi * r * r * (y["vertical"] + y["slope"] + y["level"] + 2.0 * y["arm_bend_chords"] * y["chord_tau"] - 2.0 * y["arm_tangent"]) + y["volume_union"], places=6)
+        tot = sum(b["V"] for b in pg.c1_outlet_y_bodies(self.g) if b["name"].startswith("c1y_1_"))
+        self.assertLessEqual(y["volume"], tot)
+        self.assertGreater(y["volume"], 0.9 * tot)
 
 
 if __name__ == "__main__":

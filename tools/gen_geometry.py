@@ -1180,9 +1180,9 @@ def c1_outlet_y_bas(g):
             cur = ""
         cur += rec
     chunks.append(cur)
-    if len(chunks) > 16:
-        raise ValueError(f"c1_outlet_y: {len(chunks)} chunks, the macro joins 16")
-    chunks += [""] * (16 - len(chunks))
+    if len(chunks) > 24:
+        raise ValueError(f"c1_outlet_y: {len(chunks)} chunks, the macro joins 24")
+    chunks += [""] * (24 - len(chunks))
     out = [der("N_BODIES", len(recs), "bodies in the part")]
     out += [Const(f"C1Y_{i + 1}", c, "plant_geometry.c1_outlet_y_bodies() bodies", kind="String")
             for i, c in enumerate(chunks)]
