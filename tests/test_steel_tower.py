@@ -242,3 +242,17 @@ class ManualEditsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class C1OutletYTowerTest(unittest.TestCase):
+    """The C1 outlet Y (30 Nov 2026) is one of the tower's equipment pieces."""
+
+    def test_the_y_pieces_are_in_the_equipment_axes_and_nothing_clashes(self):
+        g = pg.load()
+        loads = st.equipment_loads(g)
+        ys = st.c1_outlet_y_axes(g)
+        self.assertEqual(len(ys), 6)               # two arms, neck, two chords of the bend, run
+        self.assertTrue(all(isinstance(s, st.Flat) for s in ys))
+        segs = st.equipment_axes(g, loads)
+        self.assertGreaterEqual(len(segs), len(ys))
+        frame = st.build_frame(g)                  # the user's floor edits still match
+        self.assertEqual(st.clashes(frame, segs), [])
