@@ -449,7 +449,7 @@ def _string_frame(loads, tag, segs=()):
                 if not inside(x, 0.5 * (ya + yb)):
                     add(nid(x, ya, z), nid(x, yb, z), "platform" if on_ring(x, 0.5 * (ya + yb)) else "beam")
     # a beam cut at a pipe can leave a free end (the pipe sits where the rest of the span was): that end is
-    # tied to the nearest connected node of its level that it can reach clear of the equipment
+    # tied to the nearest connected node of its level that it can reach clear of the equipment, square to the grid (straight, or an L of two legs; no diagonal)
     if segs:
         r_s = SECTIONS[SECTION_OF["beam"]]["r"]
         for _ in range(3):
@@ -466,11 +466,24 @@ def _string_frame(loads, tag, segs=()):
                 cand = sorted((np.hypot(nodes[j][0] - nodes[k][0], nodes[j][1] - nodes[k][1]), j) for j, dj in deg.items()
                               if j != k and dj >= 2 and abs(nodes[j][2] - z) < 1e-6 and frozenset((k, j)) not in linked)
                 for dist, j in cand:
-                    if dist <= 12.0 and _gap(nodes[k], nodes[j], r_s, segs) >= 0.3:
-                        members.append({"id": f"{tag}_m{len(members):04d}", "n1": k, "n2": j,
-                                        "section": SECTION_OF["beam"], "role": "beam"})
-                        tied += 1
+                    if dist > 12.0:
                         break
+                    P, Q = np.array(nodes[k]), np.array(nodes[j])
+                    # square to the grid: straight when the two share x or y, else an L (one corner, two legs)
+                    if abs(P[0] - Q[0]) < 1e-6 or abs(P[1] - Q[1]) < 1e-6:
+                        routes = [[P, Q]]
+                    else:
+                        routes = [[P, np.array([Q[0], P[1], z]), Q], [P, np.array([P[0], Q[1], z]), Q]]
+                    ok = next((r for r in routes if all(_gap(c0, c1, r_s, segs) >= 0.3 for c0, c1 in zip(r, r[1:]))
+                               and all(x_lo - 1e-6 <= c[0] <= x_hi + 1e-6 and y_lo - 1e-6 <= c[1] <= y_hi + 1e-6 for c in r)), None)
+                    if ok is None:
+                        continue
+                    keys = [k] + [nid(*c) for c in ok[1:-1]] + [j]
+                    for k0, k1 in zip(keys, keys[1:]):
+                        members.append({"id": f"{tag}_m{len(members):04d}", "n1": k0, "n2": k1,
+                                        "section": SECTION_OF["beam"], "role": "beam"})
+                    tied += 1
+                    break
             if not tied:
                 break
     return nodes, members, levels
