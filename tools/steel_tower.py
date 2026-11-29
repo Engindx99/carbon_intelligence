@@ -67,6 +67,28 @@ def equipment_loads(g):
 
 
 # ------------------------------------------------------------------ clearance
+class Flat(tuple):
+    """A (a, b, r) segment that is a cylinder with flat ends (a volute's scroll: a disc, not a capsule):
+    the default (a, b, r) is a capsule, whose round ends would reach r past a and b."""
+
+
+def _clear(P, seg):
+    """Distance [m] of the points P (n, 3) to the surface of the equipment piece `seg` (positive outside,
+    negative inside): a capsule's from its axis segment less r, a Flat cylinder's from its axial extent and radius."""
+    a, b, r = np.asarray(seg[0], float), np.asarray(seg[1], float), seg[2]
+    if not isinstance(seg, Flat):
+        return _pt_seg(P, a, b) - r
+    ab = b - a
+    L = float(np.linalg.norm(ab))
+    u = ab / L
+    s = (P - a) @ u
+    rho = np.linalg.norm((P - a) - s[:, None] * u, axis=1)
+    dr, dz = rho - r, np.maximum(-s, s - L)
+    out = np.hypot(np.maximum(dr, 0.0), np.maximum(dz, 0.0))
+    inside = (dr <= 0.0) & (dz <= 0.0)
+    return np.where(inside, np.maximum(dr, dz), out)
+
+
 def _pt_seg(P, a, b):
     ab = b - a
     t = np.clip(((P - a) @ ab) / (ab @ ab), 0.0, 1.0)
@@ -127,7 +149,7 @@ def c1_axes(g, loads):
         out += [(np.array([*r1, z_split]), np.array([*b, z_d1 + br["z_floor"]]), r_r1 + bulge + 0.35),
                 (np.array([*b, z_d1 + br["z_floor"]]), np.array([*b, z_d1 + br["z_bend"]]), r_b),
                 (np.array([*b, L["z_roof"][1] - 0.5 * c1["H_inlet"]]), np.array([*c, L["z_roof"][1] - 0.5 * c1["H_inlet"]]), r_b),   # the branch's inlet bend
-                (np.array([*c, L["z_roof"][1] - c1["H_inlet"]]), np.array([*c, L["z_roof"][1]]), r_v)]
+                Flat((np.array([*c, L["z_roof"][1] - c1["H_inlet"]]), np.array([*c, L["z_roof"][1]]), r_v))]
     return out
 
 
@@ -156,7 +178,7 @@ def volute_axes(g):
         out += [(loc(ri["x"], ri["y"], z_seam - 1.0), loc(ri["x"], ri["y"], z_seam), 0.5 * ri["D"]),
                 (loc(ri["x"], ri["y"], z_seam), loc(-du["length"], y_d, z_seam + (-ri["x"] - du["length"]) * slope), 0.5 * ri["D"]),
                 (loc(-du["length"], y_d, z_fc), loc(0.0, y_d, z_fc), r_duct),
-                (loc(0.0, y_c, z_roof - c["H_inlet"]), loc(0.0, y_c, z_roof), r_v)]
+                Flat((loc(0.0, y_c, z_roof - c["H_inlet"]), loc(0.0, y_c, z_roof), r_v))]
     return out
 
 
@@ -190,7 +212,7 @@ def _gap(a, b, r_m, segs, step=0.25):
     a, b = np.asarray(a, float), np.asarray(b, float)
     n = max(2, int(np.linalg.norm(b - a) / step) + 1)
     P = a + np.linspace(0, 1, n)[:, None] * (b - a)
-    return min(float(_pt_seg(P, np.asarray(sa), np.asarray(sb)).min()) - r - r_m for sa, sb, r in segs)
+    return min(float(_clear(P, seg).min()) - r_m for seg in segs)
 
 
 def _free_pieces(a, b, r_m, segs, margin=0.4, step=0.1, shortest=0.6):
@@ -200,7 +222,7 @@ def _free_pieces(a, b, r_m, segs, margin=0.4, step=0.1, shortest=0.6):
     n = max(2, int(L / step) + 1)
     t = np.linspace(0.0, 1.0, n)
     P = a + t[:, None] * (b - a)
-    d = np.min([_pt_seg(P, np.asarray(sa), np.asarray(sb)) - r - r_m for sa, sb, r in segs], axis=0)
+    d = np.min([_clear(P, seg) - r_m for seg in segs], axis=0)
     free = d >= margin
     out, i = [], 0
     while i < n:
