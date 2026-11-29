@@ -25,19 +25,19 @@ Kolun çapı yayınlanmıştır: bir 2500 t/d hattının boynu. Tesiste **her ko
 | Bacağın üstü C, z | 40.007 m | türetilmiş |
 | Kemerin tepesi (boru dış kenarı), z | 47.491 m | türetilmiş |
 | Bacak ekseni (C5 ekseni), x | 10.030 m | çatı ve C5 yarıçapı + tower_calciner_gap; C4 de dahil |
-| Bacak: düğümden ucun eksen noktasına boy | 6.364 m | türetilmiş |
-| Dirsek eğimi (düşeyden, kalsinatörden uzağa) | 45 ° | modelleme; model; görsel (Elbow) |
-| Dirsek eksen boyu (bacağın mitresinden ağız merkezine) | 3 m | modelleme; model; görsel (Elbow) |
-| CFD: ağzın merkezi (C5 çatı düzlemi, yatay kesim), z | 31.522 m | türetilmiş |
+| Bacak: düğümden ucun eksen noktasına boy | 3.357 m | türetilmiş |
+| Dirsek eğimi (düşeyden, kalsinatörden uzağa) | 0 ° | modelleme; model; görsel (Elbow) |
+| Dirsek eksen boyu (bacağın mitresinden ağız merkezine) | 0 m | modelleme; model; görsel (Elbow) |
+| CFD: ağzın merkezi (C5 çatı düzlemi, yatay kesim), z | 36.650 m | türetilmiş |
 | CFD: ağzın merkezi, x | 10.030 m | türetilmiş |
-| CFD: çıkış yüzü alanı (eğik düzlem) | 13.606 m² | π r² / cos(kesim açısı) |
+| CFD: çıkış yüzü alanı (eğik düzlem) | 9.621 m² | π r² / cos(kesim açısı) |
 | Boyun ile bir kolun ortak hacmi | 5.714 m³ | türetilmiş |
 | İki kolun ortak hacmi | 15.890 m³ | türetilmiş |
 | Boyun ile iki kolun ortak hacmi | 2.002 m³ | türetilmiş |
-| CFD: hacim | 520.47 m³ | türetilmiş |
-| CFD: duvar alanı | 607.81 m² | türetilmiş |
-| **Tesis: hacim (iki kol)** | 520.47 m³ | türetilmiş |
-| **Tesis: duvar alanı (iki kol)** | 607.81 m² | türetilmiş |
+| CFD: hacim | 404.89 m³ | türetilmiş |
+| CFD: duvar alanı | 475.72 m² | türetilmiş |
+| **Tesis: hacim (iki kol)** | 404.89 m³ | türetilmiş |
+| **Tesis: duvar alanı (iki kol)** | 475.72 m² | türetilmiş |
 <!-- END GENERATED -->
 
 **Tesis ve CFD** (kullanıcı kararı, 14 Ekim 2026). Tesiste kollar C5 girişlerine kadar iner: iniş, 45°'lik bir parça ve C5 gövdesine yatay bir bacak (çizim, [plant_topology.md](../plant_topology.md)). Twin bu hacmi kullanır. Kalsinatör CFD'si kolları yatay kolların uç yüzünde, C5'in giriş ekseninde keser; "CFD" satırları o domenindir.

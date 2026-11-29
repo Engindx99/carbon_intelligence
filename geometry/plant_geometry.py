@@ -503,7 +503,10 @@ def gooseneck(g):
     z_c = z_a - (x_leg - x_b) * math.tan(delta)      # node C, the leg's top
     z_j = z_a                                        # (the highest node)
     ta, c5h = calciner_inlets(g)["tertiary_air"], cyclone(g, "C5")["height"]
-    z_end = ta["z"] + 0.5 * ta["D"] + v(g["layout"]["c5_over_tertiary_air"]) + c5h   # the mouth's centre: C5's roof plane
+    z_roof5 = ta["z"] + 0.5 * ta["D"] + v(g["layout"]["c5_over_tertiary_air"]) + c5h     # C5's roof plane
+    # the leg's bottom face (the mouth's centre; no elbow, user 30 Nov 2026): the standard riser elbow of C5's
+    # inlet turned upside down -- its stub's top, `c5_riser_stub` over the seam's foot
+    z_end = z_roof5 + c5_leg_end_over_roof(g)
     z_e = z_end + L_e * math.cos(eps)                # the leg's foot, the mitre into the elbow
     l_leg = z_c - z_e                                # a leg's axis, node C to the elbow's mitre
     e_c = r_l * math.tan(0.5 * (0.5 * math.pi - delta))
@@ -2196,7 +2199,6 @@ def tower_layout(g):
     gap = v(g["layout"]["tower_calciner_gap"])
     R = cal["R"]
     x5 = tower_x5(g)
-    L_in = c5_inlet_duct_L(g)
     if 2.0 * x5 - c5["D_barrel"] < gap:
         raise ValueError("tower_layout: the two strings' C5 stand closer than the gap")
     # user 28 Nov 2026: C3 and C2, each with its riser, turned about its own axis so a dust outlet is not
@@ -2213,19 +2215,9 @@ def tower_layout(g):
     c3 = (p4[0] + off * (-ux * math.cos(s3) + uy * math.sin(s3)), p4[1] + off * (-uy * math.cos(s3) - ux * math.sin(s3)))
     c2 = (c3[0] + off * (ux * math.cos(s2) - uy * math.sin(s2)), c3[1] + off * (uy * math.cos(s2) + ux * math.sin(s2)))
     cols = {5: (x5, y5), 4: p4, 3: c3, 2: c2}
-    return {"cols": cols, "x": x5, "y_arm": y_arm, "yd": yd, "c5_duct_L": L_in,
+    return {"cols": cols, "x": x5, "y_arm": y_arm, "yd": yd,
             "clear_c5": math.hypot(x5, y5) - R - 0.5 * c5["D_barrel"],
             "clear_c4": math.hypot(p4[0], y4) - R - 0.5 * c4["D_barrel"]}
-
-
-def c5_plant_inlet_L(g):
-    """C5 as the plant has it (C5_plant.SLDPRT, cyclone.bas c5_plant; user
-    23 Nov 2026: the gooseneck arm and C5 must meet): no riser under its
-    duct, the level inlet duct run back from the barrel's tangent plane
-    to the gooseneck arm's outlet face (tower_layout(): C5's axis x, the
-    arm's face x_leg). The arm is round (D_leg), the duct rectangular
-    (W x H_inlet): the face is where they meet, no transition piece."""
-    return tower_layout(g)["c5_duct_L"]
 
 
 def tower_plan_clearance(g):
@@ -2376,12 +2368,14 @@ def tower_placement(g):
     R5 = rz(0.5 * math.pi if out5 else -0.5 * math.pi)   # its duct runs back (-y), under the elbow's mouth
     parts.append({"name": f"C5_{k}", "file": "C5_plant_m.SLDPRT" if out5 else "C5_plant.SLDPRT", "R": R5,
                   "o": axis[5] + (lay["z_dust"][5],)})
-    fc = duct5["face_centre"]
-    face = apply(R5, ((1.0 if out5 else -1.0) * c5_plant_inlet_L(g), fc[1], fc[2]))
-    joints.append({"what": f"gooseneck arm {k} -> C5_{k} inlet duct", "kind": "face",
-                   "L": math.hypot(axis[5][0] + face[0] - gn["x_mouth"], axis[5][1] + face[1] - gn["y_mouth"]),
-                   "z": (z_arm, lay["z_dust"][5] + face[2]),
-                   "note": "round arm (D_leg) on the rectangular duct (W x H_inlet), no transition"})
+    # the leg's bottom face on C5_plant's riser stub (the standard riser inlet turned upside down): the stub's
+    # axis in the part (-+a, yd), its top face the height z_end over C5's roof; L the horizontal gap (0: axis to axis)
+    r5 = c5_riser(g)
+    ra = apply(R5, ((-1.0 if out5 else 1.0) * r5["x"], r5["y"], 0.0))
+    joints.append({"what": f"gooseneck leg {k} -> C5_{k} riser inlet", "kind": "face",
+                   "L": math.hypot(axis[5][0] + ra[0] - gn["x_mouth"], axis[5][1] + ra[1] - gn["y_mouth"]),
+                   "z": (z_arm, lay["z_dust"][5] + cyclone(g, "C5")["height"] + c5_leg_end_over_roof(g)),
+                   "note": "round leg (D_leg) on the stub's round face, the same bore"})
     below = 5
     for n in (4, 3, 2):
         d = (axis[below][0] - axis[n][0], axis[below][1] - axis[n][1])     # the riser: towards the cyclone below
@@ -3657,49 +3651,22 @@ def column_offset(g):
     return max(r["offset"] for r in rs.values())
 
 
-def c5_mouth_a(g):
-    """The elbow's mouth (the horizontal cut of the leaning pipe) is an ellipse: its semi-axis along x."""
-    return 0.5 * v(g["gooseneck"]["D_leg"]) / math.cos(math.radians(v(g["gooseneck"]["elbow_angle"])))
+def c5_riser(g):
+    """C5's inlet as the plant has it (user, 30 Nov 2026: "the standard riser and elbow", turned upside down
+    for the gooseneck's leg coming down from above): the CFD C5's own riser inlet (riser_inlet), of the leg's
+    bore, mirrored in z about the level duct's centreline."""
+    return riser_inlet(g, "C5", v(g["gooseneck"]["D_leg"]))
 
 
 def c5_leg_to_axis(g):
-    """The leg's axis to C5's barrel axis plane along the inlet duct (x): the leg's
-    radius and the duct's straight run (yaml gooseneck.c5_inlet_run)."""
-    return c5_mouth_a(g) + v(g["gooseneck"]["c5_inlet_run"])
+    """The leg's axis to C5's barrel axis plane along the inlet duct (x)."""
+    return -c5_riser(g)["x"]
 
 
-def c5_inlet_duct_L(g):
-    """C5's level inlet duct as the plant has it (C5_plant): its face back from the
-    barrel's axis plane -- the leg's axis, the leg's radius and the back wall."""
-    return c5_leg_to_axis(g) + c5_mouth_a(g) + v(g["gooseneck"]["c5_inlet_back_wall"])
-
-
-def c5_housing(g):
-    """C5's inlet housing as C5_plant builds it (cyclone.bas, user 28 Nov 2026, the images' wide
-    box round the leg's foot): a vertical cylinder of radius r_leg + c5_housing_clearance on the
-    leg's axis, the duct's height, from the roof plane down; open to the duct. In C5's frame (barrel
-    axis at the origin, the duct along +x on its +y side): the leg's axis (-a, yd). `area` is what the
-    housing adds to the duct in plan (the circle less its part inside the duct's rectangle: the
-    barrel is clear of it, checked), `volume` that times the duct's height; midpoint rule."""
-    gn = g["gooseneck"]
-    c5, duct = cyclone(g, "C5"), cyclone_duct_inlet(g, "C5")
-    r_h = c5_mouth_a(g) + v(gn["c5_housing_clearance"])
-    a = c5_leg_to_axis(g)
-    cy = 0.5 * (duct["y_inner"] + duct["y_outer"])
-    L_in = c5_inlet_duct_L(g)
-    if math.hypot(a, cy) - r_h < 0.5 * c5["D_barrel"] + 0.05:
-        raise ValueError("c5_housing: the housing reaches the barrel")
-    n = 20000
-    dy = 2.0 * r_h / n
-    inside = 0.0
-    for i in range(n):
-        y = cy - r_h + (i + 0.5) * dy
-        if duct["y_inner"] <= y <= duct["y_outer"]:
-            w = math.sqrt(max(r_h * r_h - (y - cy) ** 2, 0.0))
-            inside += max(0.0, min(-a + w, 0.0) - max(-a - w, -L_in)) * dy
-    area = math.pi * r_h * r_h - inside
-    return {"r": r_h, "a": a, "y": cy, "x_back": -a - r_h, "y_max": cy + r_h, "H": c5["H_inlet"],
-            "area": area, "volume": area * c5["H_inlet"], "protrusion": (a + r_h) - L_in}
+def c5_leg_end_over_roof(g):
+    """The leg's bottom face (C5_plant's stub top) over C5's roof plane: the mirrored seam's foot,
+    drop - H_inlet over it, then the stub `c5_riser_stub` of the leg's bore above that."""
+    return c5_riser(g)["drop"] - cyclone(g, "C5")["H_inlet"] + v(g["gooseneck"]["c5_riser_stub"])
 
 
 def c5_offset_from_leg(g):

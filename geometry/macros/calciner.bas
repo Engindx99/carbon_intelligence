@@ -60,7 +60,7 @@ Const X_CO2                        As Double  = 0.13         ' [literature, calc
 Const U_THROAT                     As Double  = 29#          ' m/s [literature, calciner/calciner.md]
 Const THROAT_LEN_OVER_D            As Double  = 1#           ' [model, calciner/calciner.md]
 Const D_GOOSENECK_SRC              As Double  = 3.5          ' each leg [published, preheater/gooseneck.md]
-Const GN_OUTLET_AT_VESSEL_H        As Double  = 0.835065504959 ' the arms' level runs' axis, x H_VESSEL (C5's inlet axis, plant_geometry.py) [derived]
+Const GN_OUTLET_AT_VESSEL_H        As Double  = 0.985881802994 ' the arms' level runs' axis, x H_VESSEL (C5's inlet axis, plant_geometry.py) [derived]
 Const GN_ROOF_DEG                  As Double  = 50#          ' the roof cone's wall, to the horizontal [model, preheater/gooseneck.md]
 Const GN_NECK_OVER_D               As Double  = 0.5          ' the neck's length, x neck D [model, preheater/gooseneck.md]
 Const GN_ARM_DEG                   As Double  = 35#          ' each arm's angle to the vertical [model, preheater/gooseneck.md]
@@ -68,9 +68,9 @@ Const GN_ARM_LEN                   As Double  = 7#           ' each arm's axis, 
 Const GN_LEVEL_LEN                 As Double  = 2#           ' the level piece's axis, node A to node B [model, preheater/gooseneck.md]
 Const GN_DESC_DEG                  As Double  = 55#          ' the falling piece's angle below the horizontal, node B to the leg's top C [model, preheater/gooseneck.md]
 Const GN_SETBACK_OVER_D            As Double  = 0.15         ' an arm's axis starts this far behind the neck's top centre, x leg D [model, preheater/gooseneck.md]
-Const GN_ELBOW_DEG                 As Double  = 45#          ' the elbow's lean from the vertical, away from the calciner [model, preheater/gooseneck.md]
+Const GN_ELBOW_DEG                 As Double  = 0#           ' the elbow's lean from the vertical, away from the calciner [model, preheater/gooseneck.md]
 Const GN_LEAN_Y                    As Double  = 1            ' the elbows' lean in the solid's y: back (plant -y), through the kiln line's turn (layout.kiln_turn_deg) [derived]
-Const GN_ELBOW_LEN                 As Double  = 3#           ' the elbow's axis, the leg's mitre to the mouth's centre (the mouth is the horizontal cut at C5's roof) [model, preheater/gooseneck.md]
+Const GN_ELBOW_LEN                 As Double  = 0#           ' the elbow's axis, the leg's mitre to the mouth's centre (the mouth is the horizontal cut at C5's roof) [model, preheater/gooseneck.md]
 Const GN_X_LEG                     As Double  = 10.0302      ' the legs' axes, x (over C5's axis, plant_geometry.tower_x5) [derived]
 Const GN_OVERLAP_NECK_ARM          As Double  = 5.713519     ' neck x one arm, m3 (grid, plant_geometry.py) [derived]
 Const GN_OVERLAP_ARMS              As Double  = 15.889778    ' arm x arm, m3 [derived]
@@ -639,7 +639,7 @@ Private Sub PreChecks()
     If armLa <= eArm Or legLen <= eC + eE Or (Not apexMode And levLen <= eArm + eB) Or descLen <= eB + eC Or xLevEnd >= xGnLeg Then
         Fail "a piece of the arch (arm " & Fmt(armLa) & ", level " & Fmt(levLen) & ", falling " & Fmt(descLen) & ", leg " & Fmt(legLen) & " m) is shorter than its mitres need."
     End If
-    If GN_ELBOW_DEG <= 0# Or GN_ELBOW_DEG >= 90# Then
+    If GN_ELBOW_DEG < 0# Or GN_ELBOW_DEG >= 90# Or (GN_ELBOW_LEN <= 0# And GN_ELBOW_DEG <> 0#) Then
         Fail "GN_ELBOW_DEG is " & Fmt(GN_ELBOW_DEG) & "; the elbow has to lean between the vertical and the horizontal."
     End If
     If xGnLeg - rGn <= R Then
@@ -862,32 +862,42 @@ Private Sub Build()
         ' the leg: from above node C down to its mitre with the elbow
         d4(0) = 0#: d4(1) = GN_LEAN_Y * Sin(elbAng): d4(2) = -Cos(elbAng)
         jE(0) = sg * xGnLeg: jE(1) = 0#: jE(2) = zElb
-        BisectorOf d3, d4, mjE
+        If elbLen > 0# Then
+            BisectorOf d3, d4, mjE
+        Else
+            mjE(0) = 0#: mjE(1) = 0#: mjE(2) = 1#         ' no elbow: the leg ends in the horizontal plane (C5_plant's riser stub)
+        End If
         q0(0) = jC(0) - eC * d3(0): q0(1) = 0#: q0(2) = jC(2) - eC * d3(2)
         q1(0) = jE(0) + eE * d3(0): q1(1) = 0#: q1(2) = jE(2) + eE * d3(2)
         PutJointCut cuts, 0, jC, mC, 1#
-        PutJointCut cuts, 1, jE, mjE, -1#
+        PutJointCut cuts, 1, jE, mjE, IIf(elbLen > 0#, -1#, 1#)
         cutOvr = True
         Set cutPl(0) = planeYoff: cutUS(0) = uSignO: cutVS(0) = vSignO: cutInX(0) = False        ' the cut at C: in x, z
-        If i = 0 Then
-            Set cutPl(1) = planeEp: cutUS(1) = uSignEp: cutVS(1) = vSignEp
+        If elbLen <= 0# Then
+            Set cutPl(1) = planeYoff: cutUS(1) = uSignO: cutVS(1) = vSignO: cutInX(1) = False    ' the cut at E: horizontal, in x, z
         Else
-            Set cutPl(1) = planeEm: cutUS(1) = uSignEm: cutVS(1) = vSignEm
+            If i = 0 Then
+                Set cutPl(1) = planeEp: cutUS(1) = uSignEp: cutVS(1) = vSignEp
+            Else
+                Set cutPl(1) = planeEm: cutUS(1) = uSignEm: cutVS(1) = vSignEm
+            End If
+            cutInX(1) = True                                                                     ' the cut at E: in y, z
         End If
-        cutInX(1) = True                                                                         ' the cut at E: in y, z
         MitrePiece planeYoff, uSignO, vSignO, False, q0, q1, rGn, cuts, 2, PI * rGn * rGn * legLen, "3 arm leg"
         cutOvr = False
-        ' the elbow: from the mitre on, ending in the horizontal cut at C5's roof (the mouth)
-        nend(0) = sg * xGnLeg: nend(1) = yMouth: nend(2) = zGnOut
-        mend(0) = 0#: mend(1) = 0#: mend(2) = 1#
-        q0(0) = jE(0) - eE * d4(0): q0(1) = jE(1) - eE * d4(1): q0(2) = jE(2) - eE * d4(2)
-        q1(0) = nend(0) + eEnd * d4(0): q1(1) = nend(1) + eEnd * d4(1): q1(2) = nend(2) + eEnd * d4(2)
-        PutJointCut cuts, 0, jE, mjE, 1#
-        PutJointCut cuts, 1, nend, mend, 1#
-        If i = 0 Then
-            MitrePiece planeEp, uSignEp, vSignEp, True, q0, q1, rGn, cuts, 2, PI * rGn * rGn * elbLen, "3 elbow"
-        Else
-            MitrePiece planeEm, uSignEm, vSignEm, True, q0, q1, rGn, cuts, 2, PI * rGn * rGn * elbLen, "3 elbow"
+        If elbLen > 0# Then
+            ' the elbow: from the mitre on, ending in the horizontal cut at C5's roof (the mouth)
+            nend(0) = sg * xGnLeg: nend(1) = yMouth: nend(2) = zGnOut
+            mend(0) = 0#: mend(1) = 0#: mend(2) = 1#
+            q0(0) = jE(0) - eE * d4(0): q0(1) = jE(1) - eE * d4(1): q0(2) = jE(2) - eE * d4(2)
+            q1(0) = nend(0) + eEnd * d4(0): q1(1) = nend(1) + eEnd * d4(1): q1(2) = nend(2) + eEnd * d4(2)
+            PutJointCut cuts, 0, jE, mjE, 1#
+            PutJointCut cuts, 1, nend, mend, 1#
+            If i = 0 Then
+                MitrePiece planeEp, uSignEp, vSignEp, True, q0, q1, rGn, cuts, 2, PI * rGn * rGn * elbLen, "3 elbow"
+            Else
+                MitrePiece planeEm, uSignEm, vSignEm, True, q0, q1, rGn, cuts, 2, PI * rGn * rGn * elbLen, "3 elbow"
+            End If
         End If
         If i = 0 Then
             CheckStageVol "3a + gooseneck arm and leg, +x", vStage3a

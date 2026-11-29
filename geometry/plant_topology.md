@@ -202,7 +202,7 @@ Değerler (çizimin bütün sayısal Const'ları; çizim kendi Const'larını ke
 | `GN_ARM_DEG` | 35 | plant_geometry.yaml |
 | `GN_ARM_RUN_OVER_D` | 0 | plant_geometry.yaml |
 | `GN_ROOT_FWD` | 0 | plant_geometry.yaml |
-| `GN_OUT_AT_H` | 0.835065504959 | plant_geometry.yaml |
+| `GN_OUT_AT_H` | 0.985881802994 | plant_geometry.yaml |
 | `CALC_TA_Z` | 8.270908 | plant_geometry.yaml |
 | `CALC_FEED_Z` | 11.409087 | plant_geometry.yaml |
 | `TA_D` | 2.4393 | plant_geometry.yaml |

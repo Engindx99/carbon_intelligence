@@ -87,8 +87,8 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
         self.near(cal["h_roof"], 1.067, 0.001)       # 50 deg roof cone, R 3.370 -> r_neck 2.475
         self.near(gn["x_leg"], 10.030, 0.001)         # R + r_leg + 4.91 m (leg_calciner_gap, 30 Nov 2026: the arm and the falling piece equal, 7 m, so the legs stand 10 m out); the elbows lean back (-y), C5 behind, barrel outboard
         self.near(gn["y_off"], 0.0, 1e-12)
-        self.near(gn["z_end"], 31.522, 0.001)        # the mouth centre: C5 roof plane (c5_over_tertiary_air 8.0 since 30 Nov 2026, meal min_slope 45)
-        self.near(gn["outlet_area"], 13.606, 0.001)  # pi r^2 / cos 45 deg
+        self.near(gn["z_end"], 36.650, 0.001)        # the leg's bottom face: C5's roof plane 31.522 (c5_over_tertiary_air 8.0, meal min_slope 45) + the upside-down riser elbow's seam foot 4.128 + the 1 m stub
+        self.near(gn["outlet_area"], 9.621, 0.001)   # pi r^2: no elbow (30 Nov 2026), the leg ends in a horizontal face
 
     def test_the_gooseneck_pieces(self):
         """User decision, 28 Nov 2026 (the ILC reference images): over the
@@ -118,6 +118,9 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
         self.near(gn["x_mouth"], gn["x_leg"], 1e-9)                        # the elbow leans back (-y), in the leg's plane
         self.near(gn["y_mouth"], -gn["elbow"] * math.sin(eps), 1e-9)
         self.near(gn["leg"], gn["z_leg_top"] - gn["z_elbow_top"], 1e-9)
+        self.near(gn["elbow"], 0.0, 1e-12)                                 # no elbow: the standard riser elbow of C5, upside down
+        lay = pg.layout(self.g)
+        self.near(lay["z_calciner_throat"] + gn["z_end"], lay["z_roof"][5] + pg.c5_leg_end_over_roof(self.g), 1e-9)
         # a mitre between equal pipes adds the axis lengths
         self.near(gn["arm_length"], gn["arm_piece"] + gn["level"] + gn["descent"] + gn["leg"] + gn["elbow"], 1e-9)
         # the arm's start disc lies inside the neck's cylinder
@@ -127,8 +130,8 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
         # the legs stand clear of the vessel, over the start of C5's inlet duct: the leg's axis is the leg's
         # radius and the duct's straight run short of C5's axis (the tower's x)
         self.assertGreater(gn["x_leg"] - r_l, cal["R"])
-        tl5 = pg.tower_layout(self.g)["cols"][5]                          # C5 behind the mouth: back by the duct run, inboard by yd
-        self.near(gn["y_mouth"] - tl5[1], pg.c5_mouth_a(self.g) + pg.v(self.g["gooseneck"]["c5_inlet_run"]), 1e-9)
+        tl5 = pg.tower_layout(self.g)["cols"][5]                          # C5 behind the leg: back by the riser's x, inboard by yd
+        self.near(gn["y_mouth"] - tl5[1], pg.c5_leg_to_axis(self.g), 1e-9)
         self.near(tl5[0] - gn["x_mouth"], 0.5 * sum((pg.cyclone_duct_inlet(self.g, "C5")["y_inner"], pg.cyclone_duct_inlet(self.g, "C5")["y_outer"])), 1e-9)
         # the arch's crown, by points: the highest point of the arm's surface where the mitre plane at A
         # (normal d_arm + d_level through the node) cuts it
@@ -145,9 +148,9 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
             t = -(m[0] * off[0] + m[1] * off[1]) / (m[0] * d_a[0] + m[1] * d_a[1])
             best = max(best, gn["z_node"] + t * d_a[1] + off[1])
         self.near(gn["crown"], best, 1e-3)
-        # the legs end at C5's inlet axis (the layout puts C5 there)
+        # the legs end on C5's riser stub (the layout puts C5 there)
         lay = pg.layout(self.g)
-        self.near(lay["z_c5_inlet"], lay["z_gooseneck_cfd_end"], 1e-9)
+        self.near(lay["z_c5_inlet"] + pg.c5_leg_end_over_roof(self.g), lay["z_gooseneck_cfd_end"], 1e-9)   # the leg ends on the upside-down riser elbow stub (30 Nov 2026)
 
     def test_the_shared_volumes_do_not_depend_on_the_grid(self):
         gn = pg.gooseneck(self.g)
@@ -1799,10 +1802,9 @@ class TheTowerStandsOnOneGasPathTest(unittest.TestCase):
     def test_the_gooseneck_arm_meets_c5s_inlet_level(self):
         for j in self.t["joints"]:
             if j["what"].startswith("gooseneck"):
-                # the elbow's mouth stands on C5's roof plane (29 Nov 2026), the housing's top
-                self.assertAlmostEqual(j["z"][0], pg.layout(self.g)["z_roof"][5], places=6)
-                # (j["L"], the leg's distance to C5's inlet face, is step 2b of the calciner redesign: the leg's
-                # oblique end into C5's inlet housing; until then it is C5's duct offset from its axis)
+                # the leg's bottom face stands on C5_plant's riser stub (30 Nov 2026: the standard riser elbow, upside down)
+                self.assertAlmostEqual(j["z"][0], j["z"][1], places=6)
+                self.assertAlmostEqual(j["L"], 0.0, places=9)                  # axis to axis
 
     def test_the_gooseneck_clears_the_cyclones_and_meal_pipes(self):
         """The calciner's arms and legs must not pass through the tower (28-29 Nov 2026: the leg at y = 0
@@ -1815,33 +1817,22 @@ class TheTowerStandsOnOneGasPathTest(unittest.TestCase):
         turned about C5 can run into either)."""
         self.assertGreater(pg.tower_plan_clearance(self.g), 1.0)
 
-    def test_c5_inlet_housing(self):
-        """User 28 Nov 2026 (the images' wide box round the leg's foot): a cylinder on the leg's axis,
-        clear of the barrel, a little behind the duct's face and out past the duct's sides; its added
-        plan area by an independent Monte-Carlo-free check (the circle less its part in the duct)."""
-        h, c5 = pg.c5_housing(self.g), pg.cyclone(self.g, "C5")
-        d = pg.cyclone_duct_inlet(self.g, "C5")
-        L_in = pg.c5_plant_inlet_L(self.g)
-        r_l = 0.5 * pg.v(self.g["gooseneck"]["D_leg"])
-        self.assertAlmostEqual(h["r"], pg.c5_mouth_a(self.g) + pg.v(self.g["gooseneck"]["c5_housing_clearance"]), places=12)
-        self.assertGreater(math.hypot(h["a"], h["y"]) - h["r"], 0.5 * c5["D_barrel"])      # clear of the barrel
-        self.assertGreater(h["protrusion"], 0.0)                                           # behind the duct's face
-        self.assertLess(h["y"] - h["r"], d["y_inner"])                                     # out past its sides
-        self.assertGreater(h["y"] + h["r"], d["y_outer"])
-        # the leg stands inside the housing
+    def test_c5_inlet_is_the_standard_riser_elbow_upside_down(self):
+        """User 30 Nov 2026 (the reference render: the calciner's leg enters C5 as the cyclones' riser and
+        riser elbow, turned over): C5_plant's inlet is the CFD C5's riser inlet of the leg's bore (riser_inlet),
+        mirrored in z about the level duct's centreline; the leg's bottom face is the stub's top."""
+        r, c5 = pg.c5_riser(self.g), pg.cyclone(self.g, "C5")
         gn = pg.gooseneck(self.g)
-        self.assertAlmostEqual(h["a"], gn["y_mouth"] - pg.tower_layout(self.g)["cols"][5][1], places=9)   # C5 behind the mouth
-        self.assertLess(r_l, h["r"])
-        # area: circle less the strip's part, by a coarse grid
-        n, tot = 400, 0.0
-        for i in range(n):
-            for j in range(n):
-                x = -h["a"] - h["r"] + (i + 0.5) * 2.0 * h["r"] / n
-                y = h["y"] - h["r"] + (j + 0.5) * 2.0 * h["r"] / n
-                if (x + h["a"]) ** 2 + (y - h["y"]) ** 2 <= h["r"] ** 2 and not (
-                        -L_in <= x <= 0.0 and d["y_inner"] <= y <= d["y_outer"]):
-                    tot += (2.0 * h["r"] / n) ** 2
-        self.assertAlmostEqual(h["area"], tot, delta=0.01 * tot)
+        self.assertAlmostEqual(r["D"], gn["D_leg"], places=12)
+        self.assertAlmostEqual(pg.c5_leg_to_axis(self.g), -r["x"], places=12)
+        # the seam's foot stands drop - H_inlet over the roof plane (the mirror of drop under it)
+        self.assertAlmostEqual(pg.c5_leg_end_over_roof(self.g),
+                               r["drop"] - c5["H_inlet"] + pg.v(self.g["gooseneck"]["c5_riser_stub"]), places=12)
+        self.assertGreater(pg.c5_leg_end_over_roof(self.g), r["drop"] - c5["H_inlet"])   # the stub stands over the foot
+        # the leg's length: node C to that face, and long enough for its mitre
+        self.assertGreater(gn["leg"], 0.0)
+        # clear of the barrel
+        self.assertGreaterEqual(r["clearance"], pg.v(self.g["cyclone_domain"]["riser_barrel_clearance"]) - 1e-9)
 
     def test_string_2_is_string_1s_mirror(self):
         parts = {p["name"]: p for p in self.t["parts"]}

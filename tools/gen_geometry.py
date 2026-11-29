@@ -177,11 +177,10 @@ def cyclone_bas(g):
     if abs(rv[4] - rv[3]) > 1e-9 or abs(rv[3] - rv[2]) > 1e-9:
         raise ValueError("the plant variants' risers (C4_r4, C4_s3, C4_s2) are one length; layout gives " + str(rv))
     out.append(der("RISER_OWN_STUB", rv[4], "plant variants: the riser inlet's vertical, from the roof below to the elbow's seam [m]"))
-    out.append(der("C5_PLANT_L_INLET", pg.c5_plant_inlet_L(g), "C5_plant (c5_plant): the level duct run to the gooseneck arm's face"))
-    h5 = pg.c5_housing(g)
-    out.append(der("C5_PLANT_HOUSING_R", h5["r"], "C5_plant: the inlet housing's radius, on the leg's axis"))
-    out.append(der("C5_PLANT_HOUSING_AX", h5["a"], "C5_plant: the leg's axis, back from the barrel's axis plane (x = -this)"))
-    out.append(der("C5_PLANT_V_HOUSING", h5["volume"], "C5_plant: what the housing adds to the duct, m3 (plant_geometry.c5_housing)"))
+    r5 = pg.c5_riser(g)
+    out.append(der("C5_PLANT_RISER_D", r5["D"], "C5_plant: the riser inlet's bore, the gooseneck leg's (the CFD C5's, turned upside down)"))
+    out.append(der("C5_PLANT_RISER_OFFSET", r5["offset"], "C5_plant: the riser inlet's axis from the barrel axis"))
+    out.append(der("C5_PLANT_RISER_STUB", pg.v(g["gooseneck"]["c5_riser_stub"]), "C5_plant: the leg's bottom face over the seam's foot [m]"))
     return out
 
 
