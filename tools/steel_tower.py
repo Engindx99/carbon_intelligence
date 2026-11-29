@@ -106,7 +106,8 @@ def equipment_axes(g, loads):
         segs.append((np.array([x, y, z]), np.array([x, y, z + c["H_barrel"]]), 0.5 * c["D_barrel"]))
         segs.append((np.array([x, y, z - c["H_cone"]]), np.array([x, y, z]), 0.5 * 0.5 * (c["D_barrel"] + c["D_dust"])))
         z_top = lay["z_top"][s]
-        segs.append((np.array([x, y, z + c["H_barrel"]]), np.array([x, y, max(z_top, z + c["H_barrel"])]), 0.5 * c["D_vortex"]))
+        if z_top > z + c["H_barrel"]:                    # (C1's outlet pipe has no rise since 30 Nov 2026: the Y's bends start at the roof)
+            segs.append((np.array([x, y, z + c["H_barrel"]]), np.array([x, y, z_top]), 0.5 * c["D_vortex"]))
     for r in pg.meal_routes(g):
         pts = [np.array(p) for p in r["pts"]]
         for a, b in zip(pts, pts[1:]):

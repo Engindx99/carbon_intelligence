@@ -30,7 +30,7 @@ Yayınlanmış olan yalnız çap D'dir (HFC2500); gövde, koni, vorteks bulucu, 
 | Giriş eğimi | 0 ° | CFD kararı |
 | Volüt | var | CFD kararı |
 | Çıkış dönüşü | 0 ° | CFD kararı |
-| Çıkış borusu yükselişi (çatının üstünde) | 2.700 m | 1.25 D_x |
+| Çıkış borusu yükselişi (çatının üstünde) | 0.000 m | 0 D_x |
 | Toplam yükseklik (gövde + koni) | 11.440 m | türetilmiş |
 | **Ekipman hacmi (gövde + koni)** | 124.54 m³ | türetilmiş |
 | **Islak alan (gövde + çatı halkası + koni)** | 140.56 m² | türetilmiş |

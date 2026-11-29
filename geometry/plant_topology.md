@@ -86,7 +86,7 @@ Kalsinatör, Y kaz boynu, TAD, fırın ve soğutucu 5000 t/d'nindir: PF5000'den,
 <!-- BEGIN GENERATED (tools/gen_geometry.py) cfd -- elle düzenlenmez; kaynak geometry/plant_geometry.yaml -->
 | Blok | Domen (donmuş) | Giriş yüzü | Çıkış yüzü |
 |---|---|---|---|
-| C1 (×4) | gövde, VF 3.45, Ø2.227 kol, 90° R 2.227 dirsek, 1.5 m geçiş, 0° kanal, 0.6 m oluk; 2.70 m çıkış borusu, R 0.00 180° dirsek, 0.00 m iniş | kolun tabanı, toz çıkışının 0.213 m üstü | inişin ucu, çatı kotunda, eksenden 0.00 m |
+| C1 (×4) | gövde, VF 3.45, Ø2.227 kol, 90° R 2.227 dirsek, 1.5 m geçiş, 0° kanal, 0.6 m oluk; 0.00 m çıkış borusu, R 0.00 180° dirsek, 0.00 m iniş | kolun tabanı, toz çıkışının 0.213 m üstü | inişin ucu, çatı kotunda, eksenden 0.00 m |
 | C2–C4 (×6) | Ø3.15 dik riser 3.15 m, 45° eğik kanal, 2.00 m yatay kanal, volüt, gövde, VF 3.900, 5.355 m (1.7·VD) dik çıkış borusu | riser parçasının tabanı, gövde ekseninden 6.803 m, dönüşün 3.15 m altı | çıkış borusunun ucu, eksende, çatının 5.355 m üstünde |
 | C5 (×2) | C2–C4'ün 1.0317 katı (CFD'si ayrıca çözülmez) | riser parçasının tabanı, eksenden 7.019 m | çıkış borusunun ucu, eksende, çatının 5.525 m üstünde |
 <!-- END GENERATED -->
@@ -235,7 +235,7 @@ Değerler (çizimin bütün sayısal Const'ları; çizim kendi Const'larını ke
 | `C1_FEED_Z` | 4.712614 | plant_geometry.yaml |
 | `C1_FEED_L` | 1 | plant_geometry.yaml |
 | `C1_FEED_W` | 0.6 | plant_geometry.yaml |
-| `C1_OUT_RISE` | 2.7 | plant_geometry.yaml |
+| `C1_OUT_RISE` | 0 | plant_geometry.yaml |
 | `C1_OUT_R` | 0 | plant_geometry.yaml |
 | `C1_Y_JOIN` | 7.096472 | plant_geometry.yaml |
 | `C1_Y_NECK` | 1.527351 | plant_geometry.yaml |
@@ -329,8 +329,8 @@ Konumlar ve kotlar (z zeminden, x kalsinatör ekseninden, sağ hat):
 | C4 toz çıkışı / çıkış borusu tepesi | z 44.572 / 63.527 |
 | C3 toz çıkışı / çıkış borusu tepesi | z 58.672 / 77.627 |
 | C2 toz çıkışı / çıkış borusu tepesi | z 72.772 / 91.727 |
-| C1 toz çıkışı / çıkış borusu tepesi | z 94.090 / 108.230 |
-| Kule tepesi (C1 çıkış Y'sinin yatay çıkışının tepesi) | z 126.018 |
+| C1 toz çıkışı / çıkış borusu tepesi | z 94.090 / 105.530 |
+| Kule tepesi (C1 çıkış Y'sinin yatay çıkışının tepesi) | z 123.318 |
 | Fırın | (3.400, 10.000) → (63.373, 8.201) |
 | Soğutucu | x 63.373 .. 93.273, z 1.801 .. 4.801 |
 | Fırın başlığı | x 63.373 .. 69.353, z 4.801 .. 12.001 |

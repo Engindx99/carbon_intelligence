@@ -115,7 +115,7 @@ Const C1_VOL_FAR                   As Double  = 2.226723     ' C1 volute scroll'
 Const C1_FEED_Z                    As Double  = 4.712614     ' C1 feed chute axis at the branch wall [derived]
 Const C1_FEED_L                    As Double  = 1#           ' C1 feed chute depth [model, preheater/riser_R1.md]
 Const C1_FEED_W                    As Double  = 0.6          ' C1 feed chute side [literature, preheater/riser_R1.md]
-Const C1_OUT_RISE                  As Double  = 2.7          ' C1 outlet pipe rise [derived]
+Const C1_OUT_RISE                  As Double  = 0#           ' C1 outlet pipe rise [derived]
 Const C1_OUT_R                     As Double  = 0#           ' C1 outlet 180 deg bend centreline R (0: straight disc, 30 Nov 2026) [derived]
 Const C1_Y_JOIN                    As Double  = 7.096472     ' C1 outlet Y: the arms' joint over the outlet discs [derived]
 Const C1_Y_NECK                    As Double  = 1.527351     ' C1 outlet Y: the neck, joint to bend [derived]
@@ -1268,11 +1268,13 @@ Private Sub C1Outline(ByVal xc As Double, ByVal inSide As Double)
         u = Array(0.5 * C1_DD, xr, xr, xo, xo, xs, xs)    ' from the axis
         w = Array(zDust(1), zcone, zv, zv, zr, zr, zt)
         For i = 0 To 5
-            If sg = inSide Then
-                ClipLineM xc + sg * u(i), w(i), xc + sg * u(i + 1), w(i + 1), _
-                          xc + sg * b0, xc + sg * b1, z0, z1
-            Else
-                LineM xc + sg * u(i), w(i), xc + sg * u(i + 1), w(i + 1)
+            If Abs(u(i + 1) - u(i)) + Abs(w(i + 1) - w(i)) > 0.000001 Then      ' (C1's outlet pipe has no rise: no segment)
+                If sg = inSide Then
+                    ClipLineM xc + sg * u(i), w(i), xc + sg * u(i + 1), w(i + 1), _
+                              xc + sg * b0, xc + sg * b1, z0, z1
+                Else
+                    LineM xc + sg * u(i), w(i), xc + sg * u(i + 1), w(i + 1)
+                End If
             End If
         Next i
     Next k

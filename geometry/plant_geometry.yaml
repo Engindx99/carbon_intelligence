@@ -49,7 +49,7 @@ cyclones:
     inlet_slope:       {value: 0.0,  unit: deg,   source: cfd_decision, doc: preheater/cyclone_C1.md}
     volute:            {value: true, unit: "-",   source: cfd_decision, doc: preheater/cyclone_C1.md}
     outlet_turn:       {value: 0.0, unit: deg,  source: cfd_decision, doc: preheater/cyclone_C1.md}  # 30 Nov 2026: was 180 (to the ID fan); the two C1 outlets now join in a Y (c1_outlet_y)
-    outlet_rise_over_Dx: {value: 1.25, unit: "-", source: model,        doc: preheater/cyclone_C1.md}
+    outlet_rise_over_Dx: {value: 0.0, unit: "-", source: model,        doc: preheater/cyclone_C1.md}  # 30 Nov 2026 (user): the Y arms' bends start at the roof (was 1.25 D_x of straight pipe)
     # which way the outlet bend goes, along the inlet gas (+1, +x of the
     # cyclone frame) or back over the inlet duct (-1). -1 since 24 Nov 2026
     # (user): the twin stands turned half round over C3's riser and its
