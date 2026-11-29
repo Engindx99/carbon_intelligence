@@ -199,27 +199,32 @@ class C1LevelYTest(unittest.TestCase):
         if cls.y.get("mode") != 2:
             raise unittest.SkipTest("c1_outlet_y.enabled is not 2")
 
-    def test_arms_end_inside_the_neck_symmetric_about_its_axis(self):
+    def test_arms_meet_on_the_necks_axis_inside_it(self):
         import numpy as np
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
-        n = 6
+        y = self.y
         for s in (1, 2):
-            ends = [np.array(bodies[f"c1y_{s}_P{n}_{t}"]["axis"][1]) for t in "ab"]
-            cone, neck = bodies[f"c1y_{s}_CONE"], bodies[f"c1y_{s}_NECK"]
-            c = 0.5 * (ends[0] + ends[1])
-            np.testing.assert_allclose(cone["p"][:3], c, atol=1e-6)            # the diffuser starts where the arms end
-            self.assertAlmostEqual(np.linalg.norm(ends[0] - ends[1]), 2.0 * self.y["arm_offset"], places=6)
-            self.assertAlmostEqual(cone["p"][6], 0.5 * self.y["D_arm"], places=9)     # bore r_a in, the neck's out
-            self.assertAlmostEqual(cone["p"][7], 0.5 * self.y["D_neck"], places=9)
-            dip = math.radians(self.y["dip_deg"])
-            for b in (cone, neck):
-                np.testing.assert_allclose(b["p"][3:6], (0.0, -math.cos(dip), -math.sin(dip)), atol=1e-9)
-            np.testing.assert_allclose(neck["p"][:3], np.array(cone["axis"][1]), atol=1e-6)     # the neck follows the diffuser
+            ends = [np.array(bodies[f"c1y_{s}_P7_{t}"]["axis"][1]) for t in "ab"]
+            np.testing.assert_allclose(ends[0], ends[1], atol=1e-6)            # both arms end at J, on the neck's axis
+            cap, neck = bodies[f"c1y_{s}_CAP"], bodies[f"c1y_{s}_NECK"]
+            dip = math.radians(y["dip_deg"])
+            hn = np.array([0.0, -math.cos(dip), -math.sin(dip)])
+            np.testing.assert_allclose(neck["p"][3:6], hn, atol=1e-9)
+            np.testing.assert_allclose(neck["p"][:3], ends[0] - hn * y["neck_start"], atol=1e-6)   # the neck starts upstream of J
+            np.testing.assert_allclose(cap["p"][:3], neck["p"][:3], atol=1e-9)                     # the cap closes its upstream end
+            np.testing.assert_allclose(cap["p"][3:6], -hn, atol=1e-9)
+            self.assertAlmostEqual(cap["p"][6], 0.5 * y["D_neck"], places=9)
+            # the arms' areas add up to the neck's: no contraction at the junction
+            self.assertAlmostEqual(2.0 * y["D_arm"] ** 2, y["D_neck"] ** 2, places=9)
+            # J and the arm end discs lie inside the neck's cylinder
+            r_a, r_n = 0.5 * y["D_arm"], 0.5 * y["D_neck"]
+            self.assertLessEqual(y["neck_start"] + 0.0, 10.0)
+            self.assertGreaterEqual(y["neck_start"], r_a * math.sin(math.radians(y["arm_end_angle"])) - 1e-9)
 
     def test_arms_keep_their_axis_continuous_through_the_bends(self):
         import numpy as np
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
-        n = 6
+        n = 7
         for t in "ab":
             for k in range(1, n):
                 a1 = np.array(bodies[f"c1y_1_P{k}_{t}"]["axis"][1])
@@ -229,7 +234,7 @@ class C1LevelYTest(unittest.TestCase):
     def test_no_falling_piece_and_one_flat_mouth(self):
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
         self.assertEqual(len(pg.c1_outlet_y_twin(self.g)["ends"]), 1)
-        self.assertEqual(sum(1 for b in bodies if b.startswith("c1y_1_")), 2 * 6 + 2)
+        self.assertEqual(sum(1 for b in bodies if b.startswith("c1y_1_")), 2 * 7 + 2)
 
     def test_volume_between_the_union_and_the_sum(self):
         y = self.y
