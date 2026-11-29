@@ -1,6 +1,8 @@
 """Steel tower: equipment loads and frame (docs/superpowers/plans/2026-11-29-preheater-steel-tower.md)."""
 import unittest
 
+import numpy as np
+
 from geometry import plant_geometry as pg
 from tools import steel_tower as st
 
@@ -124,6 +126,32 @@ class MembersFileTest(unittest.TestCase):
             R = np.array([float(x) for x in r[4:13]]).reshape(3, 3)
             self.assertTrue(np.allclose(R @ R.T, np.eye(3), atol=1e-5))
             self.assertAlmostEqual(float(np.linalg.det(R)), 1.0, places=5)
+
+
+
+
+class C1BranchPlacementTest(unittest.TestCase):
+    """c1_axes(): the Y's branches stand where the twin part puts them (c1_twin(): R1 y_branch off the middle of
+    the two C1, each branch branch_half either side of R1's axis along the twin's x), for both C1."""
+
+    def test_each_branch_is_where_the_twin_part_has_it(self):
+        g = pg.load()
+        loads = st.equipment_loads(g)
+        tw = pg.c1_twin(g)
+        segs = st.c1_axes(g, loads)
+        twin = sorted((l for l in loads if l["name"].startswith("C1") and l["string"] == 1), key=lambda l: l["xyz"][0])
+        c2 = next(l for l in loads if l["name"] == "C2" and l["string"] == 1)
+        want = tw["spacing"] and ((tw["y_duct"]) ** 2 + tw["y_branch"] ** 2) ** 0.5
+        vertical = [s for s in segs if abs(s[0][0] - s[1][0]) < 1e-9 and abs(s[0][1] - s[1][1]) < 1e-9 and s[1][2] - s[0][2] > 5.0
+                    and (s[0][0], s[0][1]) != tuple(c2["xyz"][:2])]
+        branches = [s for s in vertical if abs(s[1][2] - s[0][2] - (pg.c1_branch(g)["z_bend"] - pg.c1_branch(g)["z_floor"])) < 1e-6]
+        self.assertEqual(len(branches), 2)
+        for l in twin:
+            d = min(np.hypot(b[0][0] - l["xyz"][0], b[0][1] - l["xyz"][1]) for b in branches)
+            self.assertAlmostEqual(d, want, places=6)
+        # R1 is the twin's y_branch off the middle of the two C1
+        mid = 0.5 * (np.array(twin[0]["xyz"][:2]) + np.array(twin[1]["xyz"][:2]))
+        self.assertAlmostEqual(float(np.linalg.norm(np.array(c2["xyz"][:2]) - mid)), abs(tw["y_branch"]), places=6)
 
 
 if __name__ == "__main__":
