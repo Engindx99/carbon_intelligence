@@ -3737,14 +3737,24 @@ def c1_outlet_y(g):
             l_arm = hs / math.sin(gam)
             l_n = v(y["y_neck_over_D_neck"]) * 2.0 * r_n
             n_len = r_a * math.sin(gam) + l_n
+            dip = math.radians(v(y["y_dip_deg"]))
+            ph = math.acos(math.cos(gam) * math.cos(dip))                 # the turn from the level piece to the arm
+            nc = int(v(y["y_arm_bend_chords"]))
+            Rb = v(y["y_arm_bend_R_over_D_arm"]) * D
+            t_ = Rb * math.tan(0.5 * ph)
+            tau = Rb * math.tan(0.5 * ph / nc)
+            if t_ >= L0 or t_ >= l_arm:
+                raise ValueError("the Y arms' bends are longer than the level piece or the arm")
+            d_bend = 2.0 * nc * tau - 2.0 * t_                              # the chords' axis length over the sharp corner's
             # the arms and the neck as a union (the vertical Y rotated to the level: x_b = hs, z_b = 0, the neck along the run)
             union = _y_union(round(r_a, 12), round(r_n, 12), round(hs, 12), 0.0, round(l_arm * math.cos(gam), 12),
                              round(l_arm * math.cos(gam) - r_a * math.sin(gam), 12), round(l_arm * math.cos(gam) + l_n, 12), gam,
                              round(l_arm, 12))
             out.update({"D_neck": 2.0 * r_n, "arm_angle": math.degrees(gam), "dip_deg": v(y["y_dip_deg"]), "arm_length": l_arm, "neck_length": n_len,
                         "y_join": hs / math.tan(gam), "y_mouth": hs / math.tan(gam) + l_n, "volume_union": union,
-                        "volume": 2.0 * math.pi * r_a * r_a * (v0 + L1 + L0) + union,
-                        "wall_area": 2.0 * math.pi * 2.0 * r_a * (v0 + L1 + L0) + 2.0 * math.pi * r_a * 2.0 * l_arm + 2.0 * math.pi * r_n * n_len})
+                        "volume": 2.0 * math.pi * r_a * r_a * (v0 + L1 + L0 + d_bend) + union,
+                        "arm_turn": ph, "arm_bend_chords": nc, "arm_bend_R": Rb, "arm_tangent": t_, "chord_tau": tau,
+                        "wall_area": 2.0 * math.pi * 2.0 * r_a * (v0 + L1 + L0 + d_bend) + 2.0 * math.pi * r_a * 2.0 * l_arm + 2.0 * math.pi * r_n * n_len})
         return out
     r_n = r_a * math.sqrt(2.0)
     D_n = 2.0 * r_n
@@ -3933,24 +3943,29 @@ def c1_outlet_y_bodies(g):
         for tag, sg in (("a", -1.0), ("b", 1.0)):
             if mode2:
                 dip = math.radians(y["dip_deg"])                         # the whole Y tipped down about x (user, 30 Nov 2026)
-                ts[3] = (-sg * math.sin(gam), -math.cos(gam) * math.cos(dip), -math.cos(gam) * math.sin(dip))
+                d_arm = (-sg * math.sin(gam), -math.cos(gam) * math.cos(dip), -math.cos(gam) * math.sin(dip))
                 hn = (0.0, -math.cos(dip), -math.sin(dip))              # the neck's axis
-                lens[3] = y["arm_length"]
+                # the arm turns from the level piece (h) to d_arm in a swept bend: n chords circumscribing the arc
+                # (tangent lengths t from the sharp corner), as mitred cylinders
+                ph, nc, Rb_, tau, t_ = y["arm_turn"], y["arm_bend_chords"], y["arm_bend_R"], y["chord_tau"], y["arm_tangent"]
+                m_ = tuple((d_arm[i] - h[i] * math.cos(ph)) / math.sin(ph) for i in range(3))
+                ts = [up, ts[1], h] + [tuple(h[i] * math.cos(j * ph / nc) + m_[i] * math.sin(j * ph / nc) for i in range(3)) for j in range(1, nc)] + [d_arm]
+                lens = [y["vertical"], y["slope"], y["level"] - t_ + tau] + [2.0 * tau] * (nc - 1) + [y["arm_length"] - t_ + tau]
             nodes = [pl((sg * hs, 0.0, z_disc))]
-            for k in range(4):
+            for k in range(len(ts)):
                 nodes.append(tuple(nodes[-1][i] + ts[k][i] * lens[k] for i in range(3)))
             planes = [None]
-            for k in range(1, 4):                      # the mitre plane at node k: through it, normal the mean of the two axes
+            for k in range(1, len(ts)):                      # the mitre plane at node k: through it, normal the mean of the two axes
                 nn = tuple(ts[k - 1][i] + ts[k][i] for i in range(3))
                 nl = math.sqrt(sum(x * x for x in nn))
                 planes.append((nodes[k], tuple(x / nl for x in nn)))
             planes.append(None)
-            for k in range(4):
+            for k in range(len(ts)):
                 one.append(mcyl(f"c1y_P{k + 1}_{tag}", nodes[k], ts[k], r_a, lens[k], planes[k], planes[k + 1]))
             if mode2:
                 # the arm ends flat inside the neck; the neck (plant -y, level, on the pair's mirror plane) starts just upstream
                 # of the arms' end discs and ends flat
-                J = nodes[4]
+                J = nodes[-1]
                 n0 = tuple(J[i] - hn[i] * r_a * math.sin(gam) for i in range(3))
                 if tag == "a":
                     nk = cyl("c1y_NECK", n0, hn, r_n, y["neck_length"])

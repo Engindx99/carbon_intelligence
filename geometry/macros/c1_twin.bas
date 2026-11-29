@@ -53,12 +53,15 @@ Const Y_BZ0                        As Double  = 8.730845     ' z min [derived]
 Const Y_BX1                        As Double  = 5.333693     ' x max [derived]
 Const Y_BY1                        As Double  = 1.08         ' y max [derived]
 Const Y_BZ1                        As Double  = 17.734701    ' z max [derived]
-Const Y_N                          As Double  = 9            ' the Y system's bodies (copied from c1_outlet_y.SLDPRT) [derived]
+Const Y_N                          As Double  = 15           ' the Y system's bodies (copied from c1_outlet_y.SLDPRT) [derived]
 Const Y_ENDS                       As String  = "0|-13.138557998|9.810844592;" ' the outlet faces' centres (twin frame): the Y system's tail end, or each outlet's mouth
-Const Y_VOL                        As Double  = 153.557219   ' the Y system's volume (arms and neck as a union, bends, run, tail) [derived]
+Const Y_VOL                        As Double  = 149.794236   ' the Y system's volume (arms and neck as a union, bends, run, tail) [derived]
 Const Y_OVL                        As Double  = 0#           ' most the arms' tilted bases share with the C1 outlet pipes [derived]
 Const Y_MAP                        As String  = "1|0|0|0|1|0|0|0|1|12.78634684|-7.97860817|94.089721624" ' plant -> twin: R rows, then o
-Const Y_BODIES                     As String  = "P1_a|-5.333693097|-1.079999667|11.44|-3.173693264|1.08|14.047350647;P2_a|-5.33369318|-3.502051908|13.152649387|-3.173693514|1.079999917|17.734701211;P3_a|-5.33369318|-6.956085155|15.574701378|-3.173693514|-2.607350682|17.734701211;P4_a|-5.33369314|-9.780553597|13.168848923|0.694210444|-5.633317429|17.734701056;NECK|-1.527350647|-14.218557998|8.730844592|1.527350647|-7.15354876|15.79585383;P1_b|3.173693264|-1.079999667|11.44|5.333693097|1.08|14.047350647;P2_b|3.17369318|-3.502051908|13.152649387|5.333692847|1.079999917|17.734701211;P3_b|3.17369318|-6.956085092|15.574701378|5.333692847|-2.607350682|17.734701211;P4_b|-0.694210616|-9.780553712|13.168848923|5.333693038|-5.633317508|17.734701287;" ' the Y system's bodies (c1_outlet_y.SLDPRT c1y_1_<name>) and their boxes in the twin frame
+Const Y_BODIES_1                   As String  = "P1_a|-5.333693097|-1.079999667|11.44|-3.173693264|1.08|14.047350647;P2_a|-5.33369318|-3.502051908|13.152649387|-3.173693514|1.079999917|17.734701211;P3_a|-5.33369318|-4.395667792|15.574701378|-3.173693514|-2.607350682|17.734701211;P4_a|-5.333692942|-5.832677505|15.429849532|-2.9543132|-4.097066992|17.734701255;P5_a|-4.995718777|-7.105904313|15.147460891|-2.527863878|-4.959272896|17.548856026;P6_a|-4.349265724|-8.119844704|14.741840104|-1.915438999|-5.723208973|17.194656352;P7_a|-3.453717696|-9.780553597|13.168848923|0.694210444|-6.331573179|16.705547113;NECK|-1.527350647|-14.218557998|8.730844592|1.527350647|-7.15354876|15.79585383;" ' the Y system's bodies (c1_outlet_y.SLDPRT c1y_1_<name>) and their boxes in the twin frame
+Const Y_BODIES_2                   As String  = "P1_b|3.173693264|-1.079999667|11.44|5.333693097|1.08|14.047350647;P2_b|3.17369318|-3.502051908|13.152649387|5.333692847|1.079999917|17.734701211;P3_b|3.17369318|-4.395667778|15.574701378|5.333692847|-2.607350682|17.734701211;P4_b|2.9543132|-5.832677504|15.429849816|5.333693172|-4.097066992|17.734701152;P5_b|2.527864136|-7.105904216|15.147460792|4.995718636|-4.959272835|17.548856248;P6_b|1.91543914|-8.119844655|14.741840271|4.349265597|-5.723208936|17.194656649;P7_b|-0.694210616|-9.780553712|13.168848923|3.453717704|-6.331573285|16.705547109;" ' the Y system's bodies (c1_outlet_y.SLDPRT c1y_1_<name>) and their boxes in the twin frame
+Const Y_BODIES_3                   As String  = ""           ' the Y system's bodies (c1_outlet_y.SLDPRT c1y_1_<name>) and their boxes in the twin frame
+Const Y_BODIES_4                   As String  = ""           ' the Y system's bodies (c1_outlet_y.SLDPRT c1y_1_<name>) and their boxes in the twin frame
 Const OUT_Z_END                    As Double  = 11.44        ' the outlet legs' end faces [derived]
 Const OUT_Y                        As Double  = 0#           ' the outlet legs' axes, twin y (C1 frame x; outlet_side) [derived]
 ' END GENERATED
@@ -493,7 +496,7 @@ Private Sub AddY()
     bodies = pd.GetBodies2(swSolidBody, True)
     If IsEmpty(bodies) Then Fail "c1_outlet_y has no solid body."
     m = Split(Y_MAP, "|")
-    recs = Split(Y_BODIES, ";")
+    recs = Split(Y_BODIES_1 & Y_BODIES_2 & Y_BODIES_3 & Y_BODIES_4, ";")
     For i = 0 To UBound(recs)
         If Len(recs(i)) > 0 Then
             f = Split(recs(i), "|")

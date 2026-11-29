@@ -873,6 +873,23 @@ def _twin_sheet_consts(g):
 # ======================================================================
 # c1_twin.bas
 # ======================================================================
+def _y_bodies_consts(g):
+    """Y_BODIES_1 .. Y_BODIES_4: the Y system's bodies and boxes (twin frame), split so no VBA line passes 1023 chars."""
+    recs = [q["name"] + "|" + "|".join(_fixed(x) for x in q["box"]) + ";" for q in pg.c1_outlet_y_twin(g)["bodies"]]
+    chunks, cur = [], ""
+    for r in recs:
+        if len(cur) + len(r) > 700:
+            chunks.append(cur)
+            cur = ""
+        cur += r
+    chunks.append(cur)
+    if len(chunks) > 4:
+        raise ValueError(f"Y_BODIES: {len(chunks)} chunks, the macro joins 4")
+    chunks += [""] * (4 - len(chunks))
+    return [Const(f"Y_BODIES_{i + 1}", c, "the Y system's bodies (c1_outlet_y.SLDPRT c1y_1_<name>) and their boxes in the twin frame", kind="String")
+            for i, c in enumerate(chunks)]
+
+
 def c1_twin_bas(g):
     d, lay = g["cyclone_domain"], g["layout"]
     c1, br, tw = pg.cyclone(g, "C1"), pg.c1_branch(g), pg.c1_twin(g)
@@ -913,8 +930,7 @@ def c1_twin_bas(g):
         der("Y_OVL", pg.c1_outlet_y_twin(g)["overlap"], "most the arms' tilted bases share with the C1 outlet pipes"),
         Const("Y_MAP", "|".join(_fixed(x) for r in pg.c1_outlet_y_twin(g)["R"] for x in r) + "|" +
               "|".join(_fixed(x) for x in pg.c1_outlet_y_twin(g)["o"]), "plant -> twin: R rows, then o", kind="String"),
-        Const("Y_BODIES", ";".join(q["name"] + "|" + "|".join(_fixed(x) for x in q["box"]) for q in pg.c1_outlet_y_twin(g)["bodies"]) + ";",
-              "the Y system's bodies (c1_outlet_y.SLDPRT c1y_1_<name>) and their boxes in the twin frame", kind="String"),
+        *_y_bodies_consts(g),
         der("OUT_Z_END", o["z_end"], "the outlet legs' end faces"),
         der("OUT_Y", o["side"] * o["leg_x"], "the outlet legs' axes, twin y (C1 frame x; outlet_side)"),
     ]
@@ -1164,9 +1180,9 @@ def c1_outlet_y_bas(g):
             cur = ""
         cur += rec
     chunks.append(cur)
-    if len(chunks) > 8:
-        raise ValueError(f"c1_outlet_y: {len(chunks)} chunks, the macro joins 8")
-    chunks += [""] * (8 - len(chunks))
+    if len(chunks) > 16:
+        raise ValueError(f"c1_outlet_y: {len(chunks)} chunks, the macro joins 16")
+    chunks += [""] * (16 - len(chunks))
     out = [der("N_BODIES", len(recs), "bodies in the part")]
     out += [Const(f"C1Y_{i + 1}", c, "plant_geometry.c1_outlet_y_bodies() bodies", kind="String")
             for i, c in enumerate(chunks)]

@@ -203,7 +203,7 @@ class C1LevelYTest(unittest.TestCase):
         import numpy as np
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
         for s in (1, 2):
-            joints = [np.array(bodies[f"c1y_{s}_P4_{t}"]["axis"][1]) for t in "ab"]
+            joints = [np.array(bodies[f"c1y_{s}_P{3 + pg.c1_outlet_y(self.g)['arm_bend_chords']}_{t}"]["axis"][1]) for t in "ab"]
             np.testing.assert_allclose(joints[0], joints[1], atol=1e-6)
             neck = bodies[f"c1y_{s}_NECK"]
             self.assertAlmostEqual(neck["p"][0], joints[0][0], places=6)      # the neck is on the pair's centre line
@@ -215,12 +215,12 @@ class C1LevelYTest(unittest.TestCase):
         neck = bodies["c1y_1_NECK"]
         self.assertAlmostEqual(neck["p"][5], -math.sin(math.radians(self.y["dip_deg"])), places=9)
         self.assertEqual(len(pg.c1_outlet_y_twin(self.g)["ends"]), 1)
-        self.assertEqual(sum(1 for b in bodies if b.startswith("c1y_1_")), 9)
+        self.assertEqual(sum(1 for b in bodies if b.startswith("c1y_1_")), 2 * (3 + self.y["arm_bend_chords"]) + 1)
 
     def test_volume_is_pieces_plus_union(self):
         y = self.y
         r = 0.5 * y["D_arm"]
-        self.assertAlmostEqual(y["volume"], 2.0 * math.pi * r * r * (y["vertical"] + y["slope"] + y["level"]) + y["volume_union"], places=6)
+        self.assertAlmostEqual(y["volume"], 2.0 * math.pi * r * r * (y["vertical"] + y["slope"] + y["level"] + 2.0 * y["arm_bend_chords"] * y["chord_tau"] - 2.0 * y["arm_tangent"]) + y["volume_union"], places=6)
 
 
 if __name__ == "__main__":
