@@ -103,8 +103,8 @@ Hat ölçüsü durumu çizimlerdeki gibidir: yayınlanmış → Verified, türet
 | M108 | meal_hot | MP3A.out | R4A.meal_in | PH | D 0.849 E | Estimated |
 | M109 | meal_hot | C4A.dust_out | MP4A.in | PH | D 0.849 E | Estimated |
 | M110 | meal_hot | MP4A.out | OPC-02 | PH | D 0.849 E | Estimated |
-| M111 | meal_hot | C5A.dust_out | MP5A.in | PH | D 0.698 E | Estimated |
-| M112 | meal_hot | MP5A.out | OPC-03 | PH | D 0.698 E | Estimated |
+| M111 | meal_hot | C5A.dust_out | MP5A.in | PH | D 0.693 E | Estimated |
+| M112 | meal_hot | MP5A.out | OPC-03 | PH | D 0.693 E | Estimated |
 | A201 | air_hot | OPC-05 | TAD.air_in | CA | D 2.439 E | Estimated |
 | A202 | air_hot | TAD.air_out | ILC.tertiary_air_inlet | CA | D 2.439 E | Estimated |
 | F201 | fuel | SRC.fuel_calciner | NOZF.fuel_in | CA | - | Unknown |
@@ -124,7 +124,7 @@ Hat ölçüsü durumu çizimlerdeki gibidir: yayınlanmış → Verified, türet
 | G302 | gas | KILN.gas_out | KIC.gas_in | KI | D 4.800 | Verified |
 | G303 | gas | KIC.gas_out | OPC-04 | KI | D 3.130 E | Estimated |
 | K301 | clinker | KILN.clinker_out | OPC-08 | KI | - | Unknown |
-| M301 | meal_hot | OPC-03 | KIC.meal_in | KI | D 0.698 E | Estimated |
+| M301 | meal_hot | OPC-03 | KIC.meal_in | KI | D 0.693 E | Estimated |
 | M302 | meal_hot | KIC.meal_out | KILN.meal_in | KI | - | Unknown |
 | A401 | air_cooler | SRC.cooler_air | COOL.grate_air | CO | - | Unknown |
 | A402 | air_hot | COOL.hood_1 | OPC-06 | CO | - | Unknown |

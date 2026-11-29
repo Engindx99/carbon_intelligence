@@ -869,7 +869,7 @@ kiln_inlet_chamber:
 # ---------------------------------------------------------------------
 meal_pipe:
   feed_per_string:     {value: 44.85,   unit: kg/s,  source: model,       doc: preheater/meal_pipe_C4.md}
-  c5_meal_per_string:  {value: 30.3084, unit: kg/s,  source: model,       doc: preheater/meal_pipe_C5.md}
+  c5_meal_per_string:  {value: 29.9431, unit: kg/s,  source: model,       doc: preheater/meal_pipe_C5.md}
 
 # The meal pipes' routes in the tower (plant_geometry.meal_routes; user,
 # 24 Nov 2026: "farin borularını bağlayalım"). Each cyclone's meal falls
