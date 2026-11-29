@@ -193,6 +193,29 @@ class ManualEditsTest(unittest.TestCase):
         for a, b in (((19.47, -10.96), (24.53, -10.96)), ((19.47, -10.96), (19.47, -14.06)), ((17.04, -14.06), (16.54, -14.06))):
             self.assertFalse(self._has_at(z, a, b), (a, b))
 
+    def _covered(self, z, a, b, tag="S1"):
+        """Every point along a-b lies on a member of the floor (a run may be split at nodes that stayed)."""
+        import numpy as np
+        segs = []
+        for m in self.f["members"]:
+            if m["id"].startswith(tag) and m["role"] in ("beam", "platform"):
+                p, q = np.array(self.n[m["n1"]]), np.array(self.n[m["n2"]])
+                if abs(p[2] - z) < 0.05 and abs(q[2] - z) < 0.05:
+                    segs.append((p[:2], q[:2]))
+        for t_ in np.linspace(0.0, 1.0, 21):
+            pt = np.array(a) + t_ * (np.array(b) - np.array(a))
+            if not any(np.linalg.norm(pt - (p + np.clip((pt - p) @ (q - p) / ((q - p) @ (q - p)), 0, 1) * (q - p))) < 0.08 for p, q in segs):
+                return False
+        return True
+
+    def test_c4_ring_is_the_c2_ring_moved(self):
+        z = 51.87
+        for a, b in (((9.81, -6.93), (12.57, -6.93)), ((12.57, -6.93), (14.21, -9.37)), ((14.21, -9.37), (14.21, -11.39))):
+            self.assertTrue(self._covered(z, a, b), (a, b))
+            self.assertTrue(self._covered(z, (-a[0], a[1]), (-b[0], b[1]), "S2"), (a, b))
+        for a, b in (((18.22, -6.93), (24.53, -6.93)), ((18.22, -6.93), (18.22, -9.97)), ((14.71, -9.97), (14.21, -9.97))):
+            self.assertFalse(self._has_at(z, a, b), (a, b))
+
     def test_removed_beams_are_gone(self):
         for a, b in ((( 5.3, -15.05), (9.5, -15.05)), ((16.6, -15.05), (17.6, -15.05)), ((16.6, -15.05), (16.6, -19.86))):
             self.assertFalse(self._has(a, b), (a, b))
