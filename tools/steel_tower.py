@@ -506,6 +506,31 @@ def _string_frame(loads, tag, segs=()):
                     break
             if not tied:
                 break
+    # a node that lies in the middle of another beam (a cut piece's end, a tie, a bypass corner landing on a
+    # grid line) joins it: the through beam is split there, so the joint is one node, not two beams
+    # that touch
+    split = True
+    while split:
+        split = False
+        for m in list(members):
+            if m["role"] not in ("beam", "platform"):
+                continue
+            a, b = np.array(nodes[m["n1"]]), np.array(nodes[m["n2"]])
+            v = b - a
+            L2 = float(v @ v)
+            for k, p in nodes.items():
+                if k in (m["n1"], m["n2"]) or abs(p[2] - a[2]) > 1e-6:
+                    continue
+                t = float((np.array(p) - a) @ v) / L2
+                if 1e-6 < t < 1.0 - 1e-6 and np.linalg.norm(a + t * v - np.array(p)) < 1e-3:
+                    members.remove(m)
+                    members.append({"id": m["id"], "n1": m["n1"], "n2": k, "section": m["section"], "role": m["role"]})
+                    members.append({"id": f"{tag}_m{len(members):04d}", "n1": k, "n2": m["n2"],
+                                    "section": m["section"], "role": m["role"]})
+                    split = True
+                    break
+            if split:
+                break
     return nodes, members, levels
 
 
