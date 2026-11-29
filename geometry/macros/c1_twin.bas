@@ -52,12 +52,13 @@ Const Y_BY0                        As Double  = -13.227535   ' y min [derived]
 Const Y_BZ0                        As Double  = 14.14        ' z min [derived]
 Const Y_BX1                        As Double  = 11.344971    ' x max [derived]
 Const Y_BY1                        As Double  = 1.527351     ' y max [derived]
-Const Y_BZ1                        As Double  = 28.192179    ' z max [derived]
-Const Y_Z_END                      As Double  = 19.028075    ' the Y system's level outlet (the tail's end) [derived]
-Const Y_VOL                        As Double  = 238.598488   ' the Y system's volume (arms and neck as a union, bends, run, tail) [derived]
+Const Y_BZ1                        As Double  = 31.927926    ' z max [derived]
+Const Y_N                          As Double  = 8            ' the Y system's bodies (copied from c1_outlet_y.SLDPRT) [derived]
+Const Y_Z_END                      As Double  = 19.709121    ' the Y system's level outlet (the tail's end) [derived]
+Const Y_VOL                        As Double  = 267.994036   ' the Y system's volume (arms and neck as a union, bends, run, tail) [derived]
 Const Y_OVL                        As Double  = 0#           ' most the arms' tilted bases share with the C1 outlet pipes [derived]
 Const Y_MAP                        As String  = "0.766044443|-0.64278761|0|0.64278761|0.766044443|0|0|0|1|17.110627438|-9.552517593|94.089721624" ' plant -> twin: R rows, then o
-Const Y_BODIES                     As String  = "BEND|-1.527350647|-4.4918175|22.082776776|4.115304691|1.527350647|28.192179366;BEND2|5.702316026|-13.227535408|22.082776776|11.344971365|-7.208367261|28.192179366;STUB_a|-5.333693097|-1.079999667|14.14|-3.173693264|1.08|14.821045358;ARM_a|-5.333693097|-1.08|14.140000026|0.88468414|1.079999667|21.174888632;STUB_b|3.173693264|-1.079999667|14.14|5.333693097|1.08|14.821045358;ARM_b|-0.88468414|-1.079999667|14.140000026|5.333693097|1.08|21.174888632;NECK|-1.527350647|-1.527350647|19.935963578|1.527350647|1.527350647|22.082776776;RUN|1.775267739|-9.171891405|25.137478071|8.042352979|-2.528293357|28.192179366;TAIL|8.29027007|-13.227535408|19.028075481|11.344971365|-10.172834114|22.082776776;" ' the Y system's bodies (c1_outlet_y.SLDPRT c1y_1_<name>) and their boxes in the twin frame
+Const Y_BODIES                     As String  = "ARM_BEND_a|-5.33369318|-1.08|14.14|-2.783061596|1.08|16.617850205;ARM_BEND_b|2.783061596|-1.08|14.14|5.33369318|1.08|16.617850205;BEND|-1.527350647|-6.831854452|22.76382216|6.078828835|1.527350647|31.927926044;BEND2|3.738791883|-13.227535408|22.76382216|11.344971365|-4.868330309|31.927926044;ARM_a|-4.552430012|-1.08|15.378925103|0.884684208|1.08|21.855934064;ARM_b|-0.884684208|-1.08|15.378925103|4.552430012|1.08|21.855934064;NECK|-1.527350647|-1.527350647|20.617008962|1.527350647|1.527350647|22.76382216;TAIL|8.29027007|-13.227535408|19.709120865|11.344971365|-10.172834114|22.76382216;" ' the Y system's bodies (c1_outlet_y.SLDPRT c1y_1_<name>) and their boxes in the twin frame
 Const OUT_Z_END                    As Double  = 14.14        ' the outlet legs' end faces [derived]
 Const OUT_Y                        As Double  = 0#           ' the outlet legs' axes, twin y (C1 frame x; outlet_side) [derived]
 ' END GENERATED
@@ -471,7 +472,7 @@ End Sub
 '==================================================================
 ' The outlets' Y (user, 30 Nov 2026): the same system as the plant's
 ' c1_outlet_y.SLDPRT (string 1), taken as a section: arms from the two
-' outlet discs, the neck, the bend, the level run, the second bend and
+' outlet discs (smooth bends), the neck, the bend over, the second bend and
 ' only a short tail of the down pipe, ending in a level outlet disc.
 ' Its bodies are copies of c1y_1_<name> of that part, turned into the
 ' twin's frame (Y_MAP: the placement's R rows, then o), checked against
@@ -535,7 +536,7 @@ Private Sub AddY()
         End If
     Next i
     swApp.CloseDoc doc.GetTitle
-    Note "Y system: " & (UBound(recs)) & " bodies from c1_outlet_y.SLDPRT, outlet z " & Fmt(Y_Z_END)
+    Note "Y system: " & CLng(Y_N) & " bodies from c1_outlet_y.SLDPRT, outlet z " & Fmt(Y_Z_END)
 End Sub
 
 '==================================================================
@@ -546,7 +547,7 @@ Private Sub JoinAll()
     Dim i As Long
     Dim f As SldWorks.Feature
     bodies = swPart.GetBodies2(swSolidBody, True)
-    If UBound(bodies) <> 13 Then Fail (UBound(bodies) + 1) & " bodies before the join, not 14 (two C1, R1, two legs, the Y system's nine)."
+    If UBound(bodies) <> 4 + CLng(Y_N) Then Fail (UBound(bodies) + 1) & " bodies before the join, not " & (5 + CLng(Y_N)) & " (two C1, R1, two legs, the Y system's " & CLng(Y_N) & ")."
     ReDim tools(UBound(bodies))
     For i = 0 To UBound(bodies)
         Set tools(i) = bodies(i)

@@ -905,6 +905,7 @@ def c1_twin_bas(g):
         der("Y_BX1", pg.c1_outlet_y_twin(g)["box"][3], "x max"),
         der("Y_BY1", pg.c1_outlet_y_twin(g)["box"][4], "y max"),
         der("Y_BZ1", pg.c1_outlet_y_twin(g)["box"][5], "z max"),
+        der("Y_N", len(pg.c1_outlet_y_twin(g)["bodies"]), "the Y system's bodies (copied from c1_outlet_y.SLDPRT)"),
         der("Y_Z_END", pg.c1_outlet_y_twin(g)["z_end"], "the Y system's level outlet (the tail's end)"),
         der("Y_VOL", pg.c1_outlet_y_twin(g)["volume"], "the Y system's volume (arms and neck as a union, bends, run, tail)"),
         der("Y_OVL", pg.c1_outlet_y_twin(g)["overlap"], "most the arms' tilted bases share with the C1 outlet pipes"),

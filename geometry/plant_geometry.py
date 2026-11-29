@@ -3681,15 +3681,13 @@ def c1_twin(g):
 
 
 @lru_cache(maxsize=None)
-def _y_union(r_a, r_n, hs, z_j, z_n0, z_n1, gamma, l_arm, h_s, nn=300):
-    """Volume of the Y's arms and neck together (midpoint grid, error about 0.3 %):
-    two arms of radius r_a, each a mitre joint (the plane through the node (+-hs, 0, h_s), its normal
-    the mean of the two axes) between a vertical stub up from its outlet disc (z = 0) and the inclined pipe
-    from the node to the joint (0, 0, z_j), flat at the joint, and the neck's vertical cylinder of
-    radius r_n from z_n0 to z_n1."""
+def _y_union(r_a, r_n, x_b, z_b, z_j, z_n0, z_n1, gamma, l_arm, nn=300):
+    """Volume of the Y's straight arms and neck together (midpoint grid, error about 0.3 %): two arm
+    cylinders of radius r_a from (+-x_b, 0, z_b) leaning in at gamma to the joint (0, 0, z_j), flat at both
+    ends (the bends' end discs, the neck), and the neck's vertical cylinder of radius r_n from z_n0 to z_n1."""
     sg_, cg_ = math.sin(gamma), math.cos(gamma)
-    hx, hy = hs + r_a + 0.2, r_n + 0.1
-    z0, z1 = -0.2, z_n1 + 0.2
+    hx, hy = x_b + r_a + 0.2, r_n + 0.1
+    z0, z1 = z_b - 0.2, z_n1 + 0.2
     nx = nn
     ny = max(8, int(nn * hy / hx))
     nz = max(8, int(nn * (z1 - z0) / (2.0 * hx)))
@@ -3700,28 +3698,20 @@ def _y_union(r_a, r_n, hs, z_j, z_n0, z_n1, gamma, l_arm, h_s, nn=300):
     for i0 in range(0, nx, 25):
         x = ((np.arange(i0, min(i0 + 25, nx)) + 0.5) * dx - hx + 0.00311)[:, None, None]
         m = (x * x + y * y <= r_n * r_n) & (z >= z_n0) & (z <= z_n1)
-        for s in (-1.0, 1.0):                      # the arm at x = s hs leans to -s
-            vx, vz = -s * sg_, cg_
-            nl = math.hypot(vx, 1.0 + vz)
-            nx_, nz_ = vx / nl, (1.0 + vz) / nl     # the mitre plane's normal: (u + v) / |u + v|
-            px, pz = x - s * hs, z - h_s
-            side = px * nx_ + pz * nz_
-            ax = px * vx + pz * vz
-            perp2 = px * px + y * y + pz * pz - ax * ax
-            m = m | ((side >= 0.0) & (ax <= l_arm) & (ax >= -r_a) & (perp2 <= r_a * r_a))
-            m = m | ((side <= 0.0) & (z >= 0.0) & (z <= h_s + r_a) & (px * px + y * y <= r_a * r_a))
+        m = m | _cyl(x, y, z, (-x_b, 0.0, z_b), (sg_, 0.0, cg_), l_arm, r_a)
+        m = m | _cyl(x, y, z, (x_b, 0.0, z_b), (-sg_, 0.0, cg_), l_arm, r_a)
         total += float(np.count_nonzero(m))
     return total * dx * dy * dz
 
 
 def c1_outlet_y(g):
-    """The two C1 outlets of a string in a Y (user, 30 Nov 2026), in the pair's frame:
-    x across the pair (mirror plane x = 0), z up from the outlet discs' plane z_disc = 0,
-    the Y in the x-z plane. Each arm (the vortex finder's bore) starts at its disc's centre
-    and leans in at `arm_angle` from the vertical; they meet on x = 0 at z_join. The neck
-    (D_x x sqrt 2, velocity kept) rises neck_length, bends 90 deg (centreline radius elbow_R)
-    and runs level run_length (along local y, `y_mouth` from the mirror plane's pair axis).
-    Arms and neck share a volume (grid, _y_union); the bend and the run are exact."""
+    """The two C1 outlets of a string in a Y (user, 30 Nov 2026; smooth bends after his reference image), in the
+    pair's frame: x across the pair (mirror plane x = 0), z up from the outlet discs' plane z_disc = 0, the Y in the
+    x-z plane. Each arm (the vortex finder's bore) leaves its disc's centre in a bend (centreline R arm_bend_R)
+    turning in to `arm_angle` from the vertical, then runs straight to the joint on x = 0 at z_join. The neck
+    (D_x x sqrt 2, velocity kept) rises neck_length and turns over in one bend of elbow_R (the level run_length
+    between, 0 for an upside-down U) to fall behind the tower (c1_outlet_y_drop). The straight arms and the neck
+    share a volume (grid, _y_union); the bends and the run are exact."""
 
     y = g["c1_outlet_y"]
     c = cyclone(g, "C1")
@@ -3731,25 +3721,33 @@ def c1_outlet_y(g):
     D_n = 2.0 * r_n
     gamma = math.radians(v(y["arm_angle"]))
     hs = 0.5 * spacing
-    l_arm = hs / math.sin(gamma)
-    h_s = r_a * math.tan(0.5 * gamma)               # the node over each outlet disc: the vertical pipe's height at its axis
-    z_join = h_s + l_arm * math.cos(gamma)
+    Ra = v(y["arm_bend_R_over_D_arm"]) * 2.0 * r_a
+    x_b = hs - Ra * (1.0 - math.cos(gamma))         # where an arm's bend ends and its straight run starts
+    z_b = Ra * math.sin(gamma)
+    if x_b <= 0.0:
+        raise ValueError("the Y's arm bends reach past the mirror plane")
+    l_arm = x_b / math.sin(gamma)
+    z_join = z_b + l_arm * math.cos(gamma)
     l_n = v(y["neck_over_D_neck"]) * D_n
     R = v(y["elbow_R_over_D_neck"]) * D_n
     run = v(y["run_over_D_neck"]) * D_n
     z_n0 = z_join - r_a * math.sin(gamma)           # the neck's foot: under the arms' end discs
     z_n1 = z_join + l_n
-    union = _y_union(round(r_a, 12), round(r_n, 12), round(hs, 12), round(z_join, 12),
-                     round(z_n0, 12), round(z_n1, 12), gamma, round(l_arm, 12), round(h_s, 12))
-    a_n = math.pi * r_n * r_n
-    volume = union + a_n * (0.5 * math.pi * R + run)
-    wall = 2.0 * math.pi * r_a * l_arm * 2.0 + math.pi * D_n * (l_n + 0.5 * math.pi * R + run)
+    union = _y_union(round(r_a, 12), round(r_n, 12), round(x_b, 12), round(z_b, 12), round(z_join, 12),
+                     round(z_n0, 12), round(z_n1, 12), gamma, round(l_arm, 12))
+    a_n, a_a = math.pi * r_n * r_n, math.pi * r_a * r_a
+    arm_bends = 2.0 * a_a * Ra * gamma
+    volume = union + arm_bends + a_n * (0.5 * math.pi * R + run)
+    wall = 2.0 * math.pi * r_a * (l_arm + Ra * gamma) * 2.0 + math.pi * D_n * (l_n + 0.5 * math.pi * R + run)
     return {
         "D_arm": 2.0 * r_a,
         "D_neck": D_n,
         "arm_angle": math.degrees(gamma),
+        "arm_bend_R": Ra,
+        "x_b": x_b,
+        "z_b": z_b,
         "arm_length": l_arm,
-        "arm_axis_length_total": 2.0 * l_arm,
+        "arm_axis_length_total": 2.0 * (l_arm + Ra * gamma),
         "neck_length": l_n,
         "elbow_R": R,
         "run_length": run,
@@ -3760,7 +3758,6 @@ def c1_outlet_y(g):
         "z_run": z_n1 + R,
         "y_mouth": R + run,
         "y_mouth_run": R + run,                       # the level run's end behind the neck axis (a bend's R + the run)
-        "stub_h": h_s,
         "volume_union": union,
         "volume": volume,
         "wall_area": wall,
@@ -3768,9 +3765,9 @@ def c1_outlet_y(g):
 
 
 def c1_outlet_y_drop(g):
-    """The Y's down pipe behind the tower (user, 30 Nov 2026): after the level run (plant -y) a second bend of
-    the neck's R turns it down; the pipe falls from the bend's foot to drop_end_z (the mill's mouth, not modelled).
-    Plant z, y from the twin's neck axis."""
+    """The Y's down pipe behind the tower (user, 30 Nov 2026): the neck's bend (and the level run, if any) turn
+    over and a second bend of the same R turns it down; the pipe falls from the second bend's foot to drop_end_z
+    (the mill's mouth, not modelled). Plant z; `tail`, the part the C1 twin's CFD solid takes."""
     y = c1_outlet_y(g)
     c = cyclone(g, "C1")
     z_disc = layout(g)["z_dust"][1] + c["height"] + c["outlet_rise"]
@@ -3781,9 +3778,104 @@ def c1_outlet_y_drop(g):
         raise ValueError("the Y's down pipe ends above its bend")
     a_n = math.pi * 0.25 * y["D_neck"] ** 2
     length = z_foot - z_end
-    return {"tail": v(g["c1_outlet_y"]["cfd_tail_over_D_neck"]) * y["D_neck"], "z_run": z_run, "z_foot": z_foot, "z_end": z_end, "length": length,
+    return {"tail": v(g["c1_outlet_y"]["cfd_tail_over_D_neck"]) * y["D_neck"], "z_run": z_run, "z_foot": z_foot,
+            "z_end": z_end, "length": length,
             "volume": a_n * (0.5 * math.pi * y["elbow_R"] + length),
             "wall_area": math.pi * y["D_neck"] * (0.5 * math.pi * y["elbow_R"] + length)}
+
+
+def _bend_box(P0, h, zt, Rb, phi, r, n=4000):
+    """The exact extent of a bend (kind "bend": start P0, the horizontal direction h, the up direction zt, radius Rb,
+    turn phi, bore radius r; it starts along zt and turns towards h): along each axis the centreline's coordinate
+    +- r sqrt(1 - T_e^2), T the unit tangent, extremised over the turn (the two end discs included)."""
+    lo, hi = [1e30] * 3, [-1e30] * 3
+    for jj in range(n + 1):
+        ps = phi * jj / n
+        tan = tuple(h[i] * math.sin(ps) + zt[i] * math.cos(ps) for i in range(3))
+        for i in range(3):
+            cc = P0[i] + Rb * (h[i] * (1.0 - math.cos(ps)) + zt[i] * math.sin(ps))
+            w = r * math.sqrt(max(0.0, 1.0 - tan[i] ** 2))
+            lo[i], hi[i] = min(lo[i], cc - w), max(hi[i], cc + w)
+    return tuple(lo) + tuple(hi)
+
+
+def _cyl_box(p0, d, r, L):
+    half = tuple(r * math.sqrt(max(0.0, 1.0 - x * x)) for x in d)
+    e = tuple(p0[i] + d[i] * L for i in range(3))
+    return (tuple(min(p0[i], e[i]) - half[i] for i in range(3)) + tuple(max(p0[i], e[i]) + half[i] for i in range(3)))
+
+
+def c1_outlet_y_bodies(g):
+    """c1_outlet_y.bas's bodies, in the plant frame (string 1 from the twin's placement, string 2 its x mirror):
+    per string the two arms' bends (kind "bend", from the outlet discs' centres) and straight arms (cylinders),
+    the neck, the neck's bend, the level run (only if run_length > 0), the second bend (the first run backwards:
+    from its foot up and towards +y), the down pipe's tail and the rest. The run leaves along plant -y, behind
+    the tower (the twin's placement is turned, so it is not the twin's y). The arms and the neck overlap at the
+    joint; each body keeps its own volume (c1_outlet_y(g)["volume"] is the union)."""
+    y = c1_outlet_y(g)
+    tp = next(q for q in tower_placement(g)["parts"] if q["name"] == "C1_twin_1")
+    R, o = tp["R"], tp["o"]
+    c = cyclone(g, "C1")
+    z_disc = c["height"] + c["outlet_rise"]          # from the dust outlet, = twin z
+
+    def pl(p):                                        # twin frame -> plant frame
+        return tuple(o[k] + sum(p[i] * R[i][k] for i in range(3)) for k in range(3))
+
+    def dirp(d):
+        return tuple(sum(d[i] * R[i][k] for i in range(3)) for k in range(3))
+
+    a = math.radians(y["arm_angle"])
+    r_a, r_n = 0.5 * y["D_arm"], 0.5 * y["D_neck"]
+    n_top = (0.0, 0.0, z_disc + y["z_join"] + y["neck_length"])
+    n_base = (0.0, 0.0, z_disc + y["z_neck_base"])
+    rgb = (0.85, 0.35, 0.1)
+    up = (0.0, 0.0, 1.0)
+
+    def cyl(name, p0, d, r, length):
+        return {"name": name, "kind": "cyl", "p": tuple(p0) + tuple(d) + (r, length),
+                "V": math.pi * r * r * length, "box": _cyl_box(p0, d, r, length), "rgb": rgb}
+
+    def bend(name, P0, h, Rb, phi, r):
+        return {"name": name, "kind": "bend", "p": tuple(P0) + tuple(h) + (Rb, phi, r),
+                "V": math.pi * r * r * Rb * phi, "box": _bend_box(P0, h, up, Rb, phi, r), "rgb": rgb}
+
+    one = []
+    for tag, sg in (("a", -1.0), ("b", 1.0)):
+        # the arm leaves its disc going up and turns in (towards the mirror plane) by gamma, then runs straight
+        h_in = dirp((-sg, 0.0, 0.0))
+        one.append(bend(f"c1y_ARM_BEND_{tag}", pl((sg * (y["x_b"] + y["arm_bend_R"] * (1.0 - math.cos(a))), 0.0, z_disc)),
+                        h_in, y["arm_bend_R"], a, r_a))
+        d = dirp((-sg * math.sin(a), 0.0, math.cos(a)))
+        one.append(cyl(f"c1y_ARM_{tag}", pl((sg * y["x_b"], 0.0, z_disc + y["z_b"])), d, r_a, y["arm_length"]))
+    one.append(cyl("c1y_NECK", pl(n_base), dirp(up), r_n, n_top[2] - n_base[2]))
+    P0 = pl(n_top)
+    h = (0.0, -1.0, 0.0)                              # the run leaves behind the tower: plant -y (user, 30 Nov 2026)
+    Rb, phi = y["elbow_R"], 0.5 * math.pi
+    one.append(bend("c1y_BEND", P0, h, Rb, phi, r_n))
+    S = (P0[0] + Rb * h[0], P0[1] + Rb * h[1], P0[2] + Rb)
+    if y["run_length"] > 0.0:
+        one.append(cyl("c1y_RUN", S, h, r_n, y["run_length"]))
+    E = (S[0] + y["run_length"] * h[0], S[1] + y["run_length"] * h[1], S[2])
+    dp = c1_outlet_y_drop(g)
+    foot = (E[0], E[1] + Rb * h[1], E[2] - Rb)      # y: E.y - Rb (further behind)
+    one.append(bend("c1y_BEND2", foot, (0.0, 1.0, 0.0), Rb, phi, r_n))
+    # the down pipe in two bodies: the tail (the C1 twin's CFD solid takes up to here) and the rest
+    tail = min(dp["tail"], dp["length"])
+    one.append(cyl("c1y_TAIL", (foot[0], foot[1], foot[2] - tail), up, r_n, tail))
+    one.append(cyl("c1y_DROP", (foot[0], foot[1], dp["z_end"]), up, r_n, dp["length"] - tail))
+
+    def mirror(b):                                   # string 2: x -> -x
+        p = list(b["p"])
+        for k in (0, 3):
+            p[k] = -p[k]
+        bx = b["box"]
+        return dict(b, p=tuple(p), box=(-bx[3], bx[1], bx[2], -bx[0], bx[4], bx[5]))
+
+    bodies = [dict(b, name=b["name"].replace("c1y_", "c1y_1_")) for b in one]
+    bodies += [dict(mirror(b), name=b["name"].replace("c1y_", "c1y_2_")) for b in one]
+    # the bends first: the macro revolves them (a revolve merges with what it touches), the rest follow
+    bodies.sort(key=lambda b: b["kind"] != "bend")
+    return bodies
 
 
 def c1_outlet_y_twin(g):
@@ -3807,167 +3899,17 @@ def c1_outlet_y_twin(g):
         if not b["name"].startswith("c1y_1_") or b["name"].endswith("_DROP"):
             continue
         p = b["p"]
-        if b["kind"] == "mcyl":
-            lo_hi = _mcyl_box(pt(p[:3]), dr(p[3:6]), p[6], p[7], pt(p[8:11]), dr(p[11:14]), p[14])
-            lo, hi = lo_hi[:3], lo_hi[3:]
-        elif b["kind"] == "cyl":
-            p0, d, r, L = pt(p[:3]), dr(p[3:6]), p[6], p[7]
-            half = tuple(r * math.sqrt(max(0.0, 1.0 - x * x)) for x in d)
-            e = tuple(p0[i] + d[i] * L for i in range(3))
-            lo = tuple(min(p0[i], e[i]) - half[i] for i in range(3))
-            hi = tuple(max(p0[i], e[i]) + half[i] for i in range(3))
+        if b["kind"] == "cyl":
+            box = _cyl_box(pt(p[:3]), dr(p[3:6]), p[6], p[7])
         else:
-            P0, h, Rb, phi, r = pt(p[:3]), dr(p[3:6]), p[6], p[7], p[8]
-            zt = dr((0.0, 0.0, 1.0))
-            n = 4000
-            lo, hi = [1e30] * 3, [-1e30] * 3
-            for jj in range(n + 1):
-                ps = phi * jj / n
-                tan = tuple(h[i] * math.sin(ps) + zt[i] * math.cos(ps) for i in range(3))
-                for i in range(3):
-                    cc = P0[i] + Rb * (h[i] * (1.0 - math.cos(ps)) + zt[i] * math.sin(ps))
-                    w = r * math.sqrt(max(0.0, 1.0 - tan[i] ** 2))
-                    lo[i], hi[i] = min(lo[i], cc - w), max(hi[i], cc + w)
-        out.append({"name": b["name"][len("c1y_1_"):], "box": tuple(lo) + tuple(hi)})
+            box = _bend_box(pt(p[:3]), dr(p[3:6]), dr((0.0, 0.0, 1.0)), p[6], p[7], p[8])
+        out.append({"name": b["name"][len("c1y_1_"):], "box": box})
     box = tuple(min(q["box"][i] for q in out) for i in range(3)) + tuple(max(q["box"][i + 3] for q in out) for i in range(3))
     r_n = 0.5 * y["D_neck"]
     tail = min(dp["tail"], dp["length"])
-    vol = (y["volume"] + math.pi * r_n * r_n * (0.5 * math.pi * y["elbow_R"] + tail))
-    vol -= math.pi * r_n * r_n * 0.0
-    return {"bodies": out, "box": box, "R": R, "o": o, "z_end": dp["z_foot"] - tail - o[2], "volume": vol,
-            "overlap": 0.0}
+    vol = y["volume"] + math.pi * r_n * r_n * (0.5 * math.pi * y["elbow_R"] + tail)
+    return {"bodies": out, "box": box, "R": R, "o": o, "z_end": dp["z_foot"] - tail - o[2], "volume": vol, "overlap": 0.0}
 
-
-def _mcyl_axis_cut(p0, d, P, n):
-    """The axial distance from p0 at which the cylinder's axis meets the plane (P, n)."""
-    return sum(n[i] * (P[i] - p0[i]) for i in range(3)) / sum(n[i] * d[i] for i in range(3))
-
-
-def _mcyl_volume(p0, d, r, L, P, n, keep):
-    """A cylinder (axis from p0 along d, length L) cut by a plane that keeps the side keep*(n.(p-P)) >= 0: a cut
-    through the whole section takes off a wedge about the axis point, so the volume is pi r^2 times the axis' kept length."""
-    s = _mcyl_axis_cut(p0, d, P, n)
-    sd = sum(n[i] * d[i] for i in range(3))
-    kept = (L - s) if keep * sd > 0.0 else s
-    return math.pi * r * r * kept
-
-
-def _mcyl_box(p0, d, r, L, P, n, keep, m=4000):
-    """The exact extent of the cut cylinder (convex: its boundary's end circle and the cut ellipse)."""
-    d = np.array(d, float)
-    e1 = np.cross(d, [0.0, 0.0, 1.0] if abs(d[2]) < 0.9 else [1.0, 0.0, 0.0])
-    e1 /= np.linalg.norm(e1)
-    e2 = np.cross(d, e1)
-    ph = np.linspace(0.0, 2.0 * math.pi, m)[:, None]
-    ring = r * (np.cos(ph) * e1 + np.sin(ph) * e2)
-    n = np.array(n, float)
-    sd = float(n @ d)
-    far = L if keep * sd > 0.0 else 0.0
-    pts_far = np.array(p0, float) + far * d + ring
-    s = (n @ (np.array(P, float) - np.array(p0, float)) - ring @ n) / sd          # per point of the ring
-    pts_cut = np.array(p0, float) + s[:, None] * d + ring
-    allp = np.vstack([pts_far, pts_cut])
-    return tuple(allp.min(axis=0)) + tuple(allp.max(axis=0))
-
-
-def c1_outlet_y_bodies(g):
-    """c1_outlet_y.bas's bodies: per string two arms (cylinders from the C1 outlet discs' centres to the
-    joint), the neck (cylinder), the bend (kind "bend", as ta_duct) and the level run to the mouth, in the
-    plant frame (string 1 from the twin's placement, string 2 its x mirror). The run leaves along the
-    twin's +y (away from the calciner in x). Bodies overlap at the joint (the arms in the neck); their
-    volumes are each body's own, c1_outlet_y(g)["volume"] is the union."""
-    y = c1_outlet_y(g)
-    tp = next(q for q in tower_placement(g)["parts"] if q["name"] == "C1_twin_1")
-    R, o = tp["R"], tp["o"]
-    c = cyclone(g, "C1")
-    z_disc = c["height"] + c["outlet_rise"]          # from the dust outlet, = twin z
-
-    def pl(p):                                        # twin frame -> plant frame
-        return tuple(o[k] + sum(p[i] * R[i][k] for i in range(3)) for k in range(3))
-
-    def dirp(d):
-        return tuple(sum(d[i] * R[i][k] for i in range(3)) for k in range(3))
-
-    a = math.radians(y["arm_angle"])
-    hs = 0.5 * y["spacing"]
-    r_a, r_n = 0.5 * y["D_arm"], 0.5 * y["D_neck"]
-    j = (0.0, 0.0, z_disc + y["z_join"])
-    n_top = (0.0, 0.0, z_disc + y["z_join"] + y["neck_length"])
-    n_base = (0.0, 0.0, z_disc + y["z_neck_base"])
-    rgb = (0.85, 0.35, 0.1)
-
-    def cyl(name, p0, d, r, length):
-        half = tuple(r * math.sqrt(max(0.0, 1.0 - x * x)) for x in d)
-        e = tuple(p0[i] + d[i] * length for i in range(3))
-        lo = tuple(min(p0[i], e[i]) - half[i] for i in range(3))
-        hi = tuple(max(p0[i], e[i]) + half[i] for i in range(3))
-        return {"name": name, "kind": "cyl", "p": tuple(p0) + tuple(d) + (r, length),
-                "V": math.pi * r * r * length, "box": lo + hi, "rgb": rgb}
-
-    def mcyl(name, p0, d, r, L, P, n, keep):
-        """A cylinder cut by the plane through P with normal n, keeping the side keep * (n . (p - P)) >= 0."""
-        d, n = tuple(d), tuple(n)
-        return {"name": name, "kind": "mcyl", "p": tuple(p0) + d + (r, L) + tuple(P) + n + (float(keep),),
-                "V": _mcyl_volume(p0, d, r, L, P, n, keep), "box": _mcyl_box(p0, d, r, L, P, n, keep), "rgb": rgb}
-
-    one = []
-    h_s = y["stub_h"]
-    for tag, sg in (("a", -1.0), ("b", 1.0)):
-        # the vertical pipe over the outlet disc and the inclined arm, one mitre joint at the node (plane: through
-        # the node, normal (u + v) / |u + v|): each a cylinder cut by it (kind "mcyl")
-        v_loc = (-sg * math.sin(a), 0.0, math.cos(a))
-        un = (0.0, 0.0, 1.0)
-        nl = math.sqrt(sum((un[i] + v_loc[i]) ** 2 for i in range(3)))
-        n_loc = tuple((un[i] + v_loc[i]) / nl for i in range(3))
-        node = (sg * hs, 0.0, z_disc + h_s)
-        stub = mcyl(f"c1y_STUB_{tag}", pl((sg * hs, 0.0, z_disc)), dirp(un), r_a, h_s + r_a, pl(node), dirp(n_loc), -1)
-        arm = mcyl(f"c1y_ARM_{tag}", tuple(pl(node)[i] - dirp(v_loc)[i] * r_a for i in range(3)), dirp(v_loc), r_a,
-                   y["arm_length"] + r_a, pl(node), dirp(n_loc), 1)
-        one += [stub, arm]
-    one.append(cyl("c1y_NECK", pl(n_base), dirp((0.0, 0.0, 1.0)), r_n, n_top[2] - n_base[2]))
-    P0 = pl(n_top)
-    h = (0.0, -1.0, 0.0)                              # the run leaves behind the tower: plant -y (user, 30 Nov 2026)
-    Rb, phi = y["elbow_R"], 0.5 * math.pi
-    def bend_body(name, P0, h):
-        # the bend's extent (as tertiary_air_duct_bodies): the centreline c(psi) = P0 + Rb (h (1 - cos psi) + z sin psi)
-        n = 4000
-        lo, hi = [1e30] * 3, [-1e30] * 3
-        for jj in range(n + 1):
-            ps = phi * jj / n
-            tan = tuple(h[i] * math.sin(ps) + (math.cos(ps) if i == 2 else 0.0) for i in range(3))
-            for i in range(3):
-                cc = P0[i] + Rb * (h[i] * (1.0 - math.cos(ps)) + (math.sin(ps) if i == 2 else 0.0))
-                w = r_n * math.sqrt(max(0.0, 1.0 - tan[i] ** 2))
-                lo[i], hi[i] = min(lo[i], cc - w), max(hi[i], cc + w)
-        return {"name": name, "kind": "bend", "p": tuple(P0) + tuple(h) + (Rb, phi, r_n),
-                "V": math.pi * r_n * r_n * Rb * phi, "box": tuple(lo) + tuple(hi), "rgb": rgb}
-
-    one.append(bend_body("c1y_BEND", P0, h))
-    S = (P0[0] + Rb * h[0], P0[1] + Rb * h[1], P0[2] + Rb)
-    one.append(cyl("c1y_RUN", S, h, r_n, y["run_length"]))
-    # the second bend turns the run down: the same torus segment run backwards (from its foot, up and
-    # towards +y, ending level at the run's end E), then the down pipe from the foot to the ground
-    E = (S[0] + y["run_length"] * h[0], S[1] + y["run_length"] * h[1], S[2])
-    dp = c1_outlet_y_drop(g)
-    foot = (E[0], E[1] + Rb * h[1], E[2] - Rb)      # y: E.y - Rb (further behind)
-    one.append(bend_body("c1y_BEND2", foot, (0.0, 1.0, 0.0)))
-    # the down pipe in two bodies: the tail (the C1 twin's CFD solid takes up to here) and the rest
-    tail = min(dp["tail"], dp["length"])
-    one.append(cyl("c1y_TAIL", (foot[0], foot[1], foot[2] - tail), (0.0, 0.0, 1.0), r_n, tail))
-    one.append(cyl("c1y_DROP", (foot[0], foot[1], dp["z_end"]), (0.0, 0.0, 1.0), r_n, dp["length"] - tail))
-
-    def mirror(b):                                   # string 2: x -> -x
-        p = list(b["p"])
-        for k in ((0, 3, 8, 11) if b["kind"] == "mcyl" else (0, 3)):
-            p[k] = -p[k]
-        bx = b["box"]
-        return dict(b, p=tuple(p), box=(-bx[3], bx[1], bx[2], -bx[0], bx[4], bx[5]))
-
-    bodies = [dict(b, name=b["name"].replace("c1y_", "c1y_1_")) for b in one]
-    bodies += [dict(mirror(b), name=b["name"].replace("c1y_", "c1y_2_")) for b in one]
-    # the bends first: the macro revolves them (a revolve merges with what it touches), the rest follow
-    bodies.sort(key=lambda b: b["kind"] != "bend")
-    return bodies
 
 # ======================================================================
 # Layout (plant_topology_2d.bas Derive): one string, x > 0 outboard
@@ -4340,3 +4282,192 @@ def load_config(path):
     with open(path, encoding="utf-8") as handle:
         cfg = yaml.safe_load(handle)
     return apply_to_config(cfg)
+
+
+# ======================================================================
+# Raw-material VRM (user, 29 Nov 2026): mechanical envelope, not a CFD input
+# ======================================================================
+def raw_mill(g):
+    """The raw-material VRM as simple envelopes (geometry/mill/raw_mill.md), in
+    the mill's own frame: origin on the table's axis at the ground, z up, azimuths
+    in plan from +x counter-clockwise. A three-roller mill with a cage-rotor
+    separator, sized from the vendor table's table diameter and the images' ratios
+    (plant_geometry.yaml: raw_mill). It takes string 2's preheater exhaust.
+
+    "bodies" as kiln_rotax(): ring, box, cyl, plus the new
+      cone  p = (r_bottom, r_top, z0, z1, t)   frustum shell about z, outer radii, wall t
+    "ports": named openings {centre, dir (the flow's direction through it), D}.
+    "drying": the gas's heat balance against the meal's; "w_max" is the highest feed
+    moisture (wet basis) the string's gas dries, the limit the plant must meet."""
+    m = g["raw_mill"]
+    f = g["id_fan"]
+    Dt = v(m["table_D"])
+    Rt = 0.5 * Dt
+    wt = v(m["wall_t"])
+    z_tt = v(m["table_t"])
+
+    # -- the duty: string 2's exhaust through the mill ------------------------
+    m_in, T_in = v(f["exhaust_flow_per_string"]), v(f["exhaust_T"])
+    M_g = v(f["exhaust_molar_mass"]) * 1.0e-3
+    P = P_ATM - v(f["inlet_underpressure"])
+    rho_in = P * M_g / (R_GAS * T_in)
+    q_in = m_in / rho_in
+    D_in = math.sqrt(4.0 * q_in / (math.pi * v(m["inlet_duct_velocity"])))
+    m_dry = v(m["design_throughput"])
+    w_ref = v(m["moisture_ref"])
+    T_out = v(m["outlet_T"])
+    leak = m_in * v(m["false_air"])
+    evap = m_dry * w_ref / (1.0 - w_ref)
+    m_out = m_in + leak + evap
+    n_out = m_in / M_g + leak / AIR_M + evap / MOLAR_MASS["H2O"]
+    rho_out = P * (m_out / n_out) / (R_GAS * T_out)
+    q_out = m_out / rho_out
+    D_out = math.sqrt(4.0 * q_out / (math.pi * v(m["outlet_duct_velocity"])))
+    # drying: the gas's sensible heat from T_in to T_out; the meal and the leak air take their
+    # share to T_out, the rest evaporates water (liquid heated to T_out + latent heat)
+    q_avail = m_in * v(m["gas_cp"]) * (T_in - T_out)
+    q_leak = leak * v(m["gas_cp"]) * (T_out - v(m["feed_T"]))
+    q_meal = m_dry * v(m["meal_cp"]) * (T_out - v(m["feed_T"]))
+    h_ev = v(m["latent_heat"]) + v(m["water_cp"]) * (T_out - v(m["feed_T"]))
+    e_max = max(0.0, (q_avail - q_leak - q_meal) / h_ev)
+    drying = {"q_avail": q_avail, "q_leak": q_leak, "q_meal": q_meal, "evap_max": e_max,
+              "w_max": e_max / (m_dry + e_max), "w_ref": w_ref, "evap_ref": evap,
+              "ok_ref": e_max >= evap}
+
+    # -- the shell ------------------------------------------------------------
+    R_b = 0.5 * v(m["base_D_over_table"]) * Dt
+    z_t = v(m["base_h_over_table"]) * Dt                 # table top
+    z_b = z_t - z_tt                                     # base top, table bottom
+    R_l = 0.5 * v(m["lower_D_over_table"]) * Dt
+    z_l1 = z_t + v(m["lower_h_over_table"]) * Dt
+    R_s = 0.5 * v(m["sep_D_over_table"]) * Dt
+    z_c1 = z_l1 + v(m["cone_h_over_table"]) * Dt
+    z_s1 = z_c1 + v(m["sep_h_over_table"]) * Dt
+    R_rot = 0.5 * v(m["rotor_D_over_table"]) * Dt
+    z_r0 = z_c1 + v(m["rotor_base_over_table"]) * Dt
+    z_r1 = z_r0 + v(m["rotor_h_over_table"]) * Dt
+    if not (R_b < R_l and R_s < R_l and R_rot < R_s and z_r1 < z_s1):
+        raise ValueError("raw_mill: the shell's stack is not nested")
+    R_roof = 0.5 * v(m["roof_top_D_over_table"]) * Dt
+    z_roof = z_s1 + v(m["roof_h_over_table"]) * Dt
+
+    # -- the rollers ----------------------------------------------------------
+    n_r = int(v(m["roller_n"]))
+    r_m = 0.5 * v(m["track_D_over_table"]) * Dt
+    r_r = 0.5 * v(m["roller_D_over_table"]) * Dt
+    w_r = v(m["roller_w_over_table"]) * Dt
+    z_rc = z_t + r_r - v(m["roller_bed"])
+    r_in = r_m - 0.5 * w_r
+    if r_m + 0.5 * w_r > Rt:
+        raise ValueError("raw_mill: a roller runs past the table's edge")
+    if n_r > 1 and 2.0 * r_in * math.sin(math.pi / n_r) < 2.0 * r_r + 0.05:
+        raise ValueError("raw_mill: neighbouring rollers touch")
+    R_rej = 0.5 * v(m["reject_outlet_D_over_table"]) * Dt
+    z_rb = z_rc + r_r + v(m["reject_gap"])
+    if z_rb > z_r0 - 0.5:
+        raise ValueError("raw_mill: no room for the reject cone")
+
+    bodies = []
+
+    def add(name, kind, p, V, box, rgb):
+        bodies.append({"name": name, "kind": kind, "p": tuple(p), "V": V, "box": tuple(box), "rgb": rgb})
+
+    STEEL, RED, BLUE, GREY = (0.62, 0.64, 0.66), (0.75, 0.15, 0.15), (0.1, 0.16, 0.72), (0.45, 0.46, 0.48)
+
+    def ring(name, r0, r1, z0, z1, rgb):
+        add(name, "ring", (r0, r1, z0, z1), math.pi * (r1 * r1 - r0 * r0) * (z1 - z0), (-r1, -r1, z0, r1, r1, z1), rgb)
+
+    def cone(name, rb, rt, z0, z1, t, rgb):
+        def vol(a, b):
+            return math.pi * (z1 - z0) / 3.0 * (a * a + a * b + b * b)
+        add(name, "cone", (rb, rt, z0, z1, t), vol(rb, rt) - vol(rb - t, rt - t),
+            (-max(rb, rt), -max(rb, rt), z0, max(rb, rt), max(rb, rt), z1), rgb)
+
+    def cyl(name, base, d, r, L, rgb):
+        e = tuple(base[i] + d[i] * L for i in range(3))
+        half = tuple(r * math.sqrt(max(0.0, 1.0 - d[i] ** 2)) for i in range(3))
+        lo = tuple(min(base[i], e[i]) - half[i] for i in range(3))
+        hi = tuple(max(base[i], e[i]) + half[i] for i in range(3))
+        add(name, "cyl", tuple(base) + tuple(d) + (r, L), math.pi * r * r * L, lo + hi, rgb)
+
+    def box(name, x0, x1, y0, y1, z0, z1, rgb):
+        add(name, "box", (x0, x1, y0, y1, z0, z1), (x1 - x0) * (y1 - y0) * (z1 - z0), (x0, y0, z0, x1, y1, z1), rgb)
+
+    def u_of(az):
+        a = math.radians(az)
+        return math.cos(a), math.sin(a)
+
+    def axis_u(az):                                      # a box's side direction: a quarter turn only
+        ux, uy = u_of(az)
+        if min(abs(ux), abs(uy)) > 1e-9:
+            raise ValueError("raw_mill: a motor's azimuth must be a multiple of 90 deg (its box is axis-aligned)")
+        return round(ux), round(uy)
+
+    def side_box(name, u, r0, L, a, z0, a_z, rgb):
+        # a box a (across) x a_z (high) from r0 to r0 + L along the axis-aligned direction u
+        xs = sorted((u[0] * r0, u[0] * (r0 + L))) if u[0] else (-0.5 * a, 0.5 * a)
+        ys = sorted((u[1] * r0, u[1] * (r0 + L))) if u[1] else (-0.5 * a, 0.5 * a)
+        box(name, xs[0], xs[1], ys[0], ys[1], z0, z0 + a_z, rgb)
+
+    # base, table, louver ring
+    ring("base", R_b - v(m["base_wall_t"]), R_b, 0.0, z_b, STEEL)
+    ring("table", 0.0, Rt, z_b, z_t, BLUE)
+    ring("louver_ring", Rt + 0.05, Rt + 0.05 + v(m["louver_width"]), z_b, z_t + 0.1, GREY)
+    # housings
+    ring("lower_housing", R_l - wt, R_l, z_b, z_l1, STEEL)
+    cone("upper_cone", R_l, R_s, z_l1, z_c1, wt, STEEL)
+    ring("separator_housing", R_s - wt, R_s, z_c1, z_s1, STEEL)
+    cone("roof", R_s, R_roof, z_s1, z_roof, wt, STEEL)
+    ring("cage_rotor", R_rot - 0.15, R_rot, z_r0, z_r1, RED)
+    cone("reject_cone", R_rej, R_rot, z_rb, z_r0, wt, STEEL)
+    # rollers and their arms
+    for k in range(n_r):
+        ux, uy = u_of(v(m["roller_azimuth"]) + 360.0 * k / n_r)
+        cyl(f"roller_{k + 1}", (ux * r_in, uy * r_in, z_rc), (ux, uy, 0.0), r_r, w_r, BLUE)
+        r_a0 = r_m + 0.5 * w_r
+        cyl(f"roller_arm_{k + 1}", (ux * r_a0, uy * r_a0, z_rc), (ux, uy, 0.0), 0.5 * v(m["arm_D"]),
+            R_l + v(m["arm_out"]) - r_a0, GREY)
+    # main motor (at ground, off the base) and the separator's drive on the roof
+    a_m = v(m["motor_side_ref"]) * (v(m["main_motor_P"]) / 1.0e5) ** (1.0 / 3.0)
+    L_m = v(m["motor_length_ratio"]) * a_m
+    side_box("main_motor", axis_u(v(m["motor_azimuth"])), R_b + v(m["motor_gap"]), L_m, a_m, 0.0, a_m, BLUE)
+    a_s = v(m["motor_side_ref"]) * (v(m["sep_drive_P"]) / 1.0e5) ** (1.0 / 3.0)
+    s_g = v(m["sep_gearbox_side"])
+    cyl("separator_pedestal", (0.0, 0.0, z_roof), (0.0, 0.0, 1.0), 0.55, 1.2, GREY)
+    box("separator_gearbox", -0.5 * s_g, 0.5 * s_g, -0.5 * s_g, 0.5 * s_g, z_roof + 1.2, z_roof + 1.2 + s_g, GREY)
+    u_sm = axis_u(v(m["outlet_azimuth"]) + 180.0)
+    side_box("separator_motor", u_sm, 0.5 * s_g, v(m["motor_length_ratio"]) * a_s, a_s, z_roof + 1.2, a_s, BLUE)
+    # the ducts and the chute
+    ports = {}
+    ux, uy = u_of(v(m["gas_azimuth"]))
+    z_g = z_b + 0.5 * D_in
+    L_g = v(m["gas_leg"]) + 0.2
+    cyl("hot_gas_duct", ((R_l - 0.2) * ux, (R_l - 0.2) * uy, z_g), (ux, uy, 0.0), 0.5 * D_in, L_g, STEEL)
+    ports["hot_gas_in"] = {"centre": ((R_l + v(m["gas_leg"])) * ux, (R_l + v(m["gas_leg"])) * uy, z_g),
+                           "dir": (-ux, -uy, 0.0), "D": D_in, "m": m_in, "T": T_in}
+    th = math.radians(v(m["outlet_angle"]))
+    ux, uy = u_of(v(m["outlet_azimuth"]))
+    d_o = (math.cos(th) * ux, math.cos(th) * uy, math.sin(th))
+    b_o = ((R_s - 0.3) * ux, (R_s - 0.3) * uy, z_s1 - 1.0)
+    L_o = v(m["outlet_leg"])
+    cyl("outlet_duct", b_o, d_o, 0.5 * D_out, L_o, STEEL)
+    ports["product_out"] = {"centre": tuple(b_o[i] + d_o[i] * L_o for i in range(3)), "dir": d_o,
+                            "D": D_out, "m": m_out, "T": T_out}
+    th = math.radians(v(m["chute_angle"]))
+    ux, uy = u_of(v(m["feed_azimuth"]))
+    z_w = z_t + v(m["chute_z_over_table"]) * Dt
+    if not z_l1 <= z_w <= z_c1:
+        raise ValueError("raw_mill: the chute meets the wall outside the upper cone")
+    r_w = R_l - (R_l - R_s) * (z_w - z_l1) / (z_c1 - z_l1)
+    L_c = v(m["chute_len"])
+    mouth = (r_w * ux + L_c * math.cos(th) * ux, r_w * uy + L_c * math.cos(th) * uy, z_w + L_c * math.sin(th))
+    d_c = (-math.cos(th) * ux, -math.cos(th) * uy, -math.sin(th))
+    cyl("feed_chute", mouth, d_c, 0.5 * v(m["chute_D"]), L_c, GREY)
+    ports["feed_in"] = {"centre": mouth, "dir": d_c, "D": v(m["chute_D"]), "m": m_dry}
+
+    lo = tuple(min(b["box"][i] for b in bodies) for i in range(3))
+    hi = tuple(max(b["box"][i] for b in bodies) for i in range(3, 6))
+    return {"bodies": bodies, "box": lo + tuple(hi), "ports": ports, "drying": drying,
+            "table_D": Dt, "z_table": z_t, "R_lower": R_l, "R_sep": R_s, "z_top": z_roof + 1.2 + s_g,
+            "D_gas_in": D_in, "D_gas_out": D_out, "q_in": q_in, "q_out": q_out,
+            "main_motor_side": a_m, "roller_R": r_r, "roller_z": z_rc}

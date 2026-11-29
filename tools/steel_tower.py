@@ -119,22 +119,23 @@ def equipment_axes(g, loads):
 
 
 def c1_outlet_y_axes(g):
-    """(a, b, r) segments of the C1 outlet Y of string 1 (c1_outlet_y_bodies): the two arms, the neck, the bend
-    as two chords (the arc's bulge past a chord, R (1 - cos 22.5 deg) = 0.076 R, in the chords' radius) and the
-    level run out of the tower. Flat pieces (cylinders, no spherical caps), as the volutes."""
+    """(a, b, r) segments of the C1 outlet Y of string 1 (c1_outlet_y_bodies): the arms' bends, the arms, the neck,
+    the neck's bend, the level run (if any), the second bend and the down pipe (tail and rest). Each bend as two
+    chords (the arc's bulge past a chord, R (1 - cos (turn / 4)), in the chords' radius). Flat pieces
+    (cylinders, no spherical caps), as the volutes."""
     out = []
+    z = np.array([0.0, 0.0, 1.0])
     for b in pg.c1_outlet_y_bodies(g):
         if not b["name"].startswith("c1y_1_"):
             continue
         p = np.array(b["p"][:3])
-        if b["kind"] in ("cyl", "mcyl"):                     # (a mitred cylinder: its axis' length, a little over)
+        if b["kind"] == "cyl":
             d, r, length = np.array(b["p"][3:6]), b["p"][6], b["p"][7]
             out.append(Flat((p, p + d * length, r)))
         else:
-            h, Rb, r = np.array(b["p"][3:6]), b["p"][6], b["p"][8]
-            z = np.array([0.0, 0.0, 1.0])
-            pts = [p + Rb * (h * (1.0 - math.cos(a)) + z * math.sin(a)) for a in (0.0, 0.25 * math.pi, 0.5 * math.pi)]
-            pad = Rb * (1.0 - math.cos(0.125 * math.pi))
+            h, Rb, phi, r = np.array(b["p"][3:6]), b["p"][6], b["p"][7], b["p"][8]
+            pts = [p + Rb * (h * (1.0 - math.cos(a)) + z * math.sin(a)) for a in (0.0, 0.5 * phi, phi)]
+            pad = Rb * (1.0 - math.cos(0.25 * phi))
             out += [Flat((pts[0], pts[1], r + pad)), Flat((pts[1], pts[2], r + pad))]
     return out
 

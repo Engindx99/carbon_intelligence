@@ -247,10 +247,12 @@ dispersion_box:
 c1_outlet_y:
   arm_angle:           {value: 35.0, unit: deg, source: model, doc: preheater/c1_outlet_y.md}
   neck_over_D_neck:    {value: 0.5,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
-  elbow_R_over_D_neck: {value: 1.5,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
+  # smooth bends, as the user's reference image (30 Nov 2026): the arms leave the outlet discs in a bend of this R (x D_arm)
+  arm_bend_R_over_D_arm: {value: 1.5, unit: "-", source: model, doc: preheater/c1_outlet_y.md}
+  elbow_R_over_D_neck: {value: 2.5,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   # 30 Nov 2026 (user): the Ys end behind the tower as down pipes ("at kuyrugu"): the level run leaves the
   # tower's back (plant -y, away from the calciner), a second bend turns it down and the pipe falls to drop_end_z
-  run_over_D_neck:     {value: 2.0,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
+  run_over_D_neck:     {value: 0.0,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   drop_end_z:          {value: 0.0,  unit: m,   source: model, doc: preheater/c1_outlet_y.md}
   # the C1 twin's CFD solid takes the same system as a section (user, 30 Nov 2026: "kisa kuyruk"): the Y, the
   # level run, the second bend and only this much of the down pipe, ending in a level outlet disc
@@ -946,6 +948,76 @@ meal_route:
 tertiary_air_duct:
   bend_R_over_D:       {value: 1.0,  unit: "-",   source: model,        doc: plant_topology.md}
   bend_pieces:         {value: 4,    unit: "-",   source: model,        doc: plant_topology.md}
+
+# ---------------------------------------------------------------------
+# Raw-material VRM (user, 29 Nov 2026): a three-roller mill with a cage-rotor
+# dynamic separator, mechanical envelope only (not a CFD input; mill/raw_mill.md).
+# It takes string 2's preheater exhaust (id_fan: exhaust_flow_per_string, exhaust_T).
+# Table size and motor power are a vendor table's (LM50.5 class, 5000 t/d);
+# every other size is a ratio of the table diameter read off the user's
+# reference images (Raw Meal VRM/*.png): schematic.
+# ---------------------------------------------------------------------
+raw_mill:
+  table_D:             {value: 5.0,    unit: m,    source: published,    doc: mill/raw_mill.md}   # vendor table: LM50.5, 5000 t/d, table 5000 mm
+  main_motor_P:        {value: 4000000.0, unit: W,    source: published,    doc: mill/raw_mill.md}   # same table: 3800-4200 kW
+  design_throughput:   {value: 94.42,  unit: kg/s, source: model,        doc: mill/raw_mill.md}   # 5000 t/d clinker x 1.55 meal/clinker / 0.95 availability = 340 t/h
+  roller_n:            {value: 3,      unit: "-",  source: cfd_decision, doc: mill/raw_mill.md}   # user, 29 Nov 2026
+  # duty (drying): a model basis, not a plant figure
+  moisture_ref:        {value: 0.05,  unit: "-",   source: model,        doc: mill/raw_mill.md}   # feed moisture, wet basis, sizes the outlet duct only; the drying limit is returned by raw_mill()
+  outlet_T:            {value: 363.15, unit: K,    source: literature,   doc: mill/raw_mill.md}   # mill outlet ~90 C (Pfeiffer / Loesche practice)
+  false_air:           {value: 0.10,   unit: "-",   source: model,        doc: mill/raw_mill.md}   # leak air / hot gas inlet mass
+  gas_cp:              {value: 1100.0, unit: J/(kg K), source: model,    doc: mill/raw_mill.md}
+  meal_cp:             {value: 900.0,  unit: J/(kg K), source: model,    doc: mill/raw_mill.md}
+  feed_T:              {value: 293.15, unit: K,    source: model,        doc: mill/raw_mill.md}
+  latent_heat:         {value: 2257000.0, unit: J/kg, source: literature,  doc: mill/raw_mill.md}
+  water_cp:            {value: 4186.0, unit: J/(kg K), source: literature, doc: mill/raw_mill.md}
+  inlet_duct_velocity: {value: 20.0,   unit: m/s,  source: model,        doc: mill/raw_mill.md}
+  outlet_duct_velocity: {value: 18.0,  unit: m/s,  source: model,        doc: mill/raw_mill.md}
+  # shell, in table diameters (the images' ratios)
+  wall_t:              {value: 0.05,   unit: m,    source: schematic,    doc: mill/raw_mill.md}
+  base_D_over_table:   {value: 1.30,   unit: "-",  source: schematic,    doc: mill/raw_mill.md}
+  base_h_over_table:   {value: 0.80,   unit: "-",  source: schematic,    doc: mill/raw_mill.md}   # gearbox housing under the table, table top at this height
+  base_wall_t:         {value: 0.30,   unit: m,    source: schematic,    doc: mill/raw_mill.md}
+  table_t:             {value: 0.50,   unit: m,    source: schematic,    doc: mill/raw_mill.md}
+  louver_width:        {value: 0.30,   unit: m,    source: schematic,    doc: mill/raw_mill.md}
+  lower_D_over_table:  {value: 1.45,   unit: "-",  source: schematic,    doc: mill/raw_mill.md}   # grinding housing
+  lower_h_over_table:  {value: 0.75,   unit: "-",  source: schematic,    doc: mill/raw_mill.md}   # above the table top
+  cone_h_over_table:   {value: 0.45,   unit: "-",  source: schematic,    doc: mill/raw_mill.md}   # upper housing, lower D to separator D
+  sep_D_over_table:    {value: 1.15,   unit: "-",  source: schematic,    doc: mill/raw_mill.md}   # separator housing
+  sep_h_over_table:    {value: 0.80,   unit: "-",  source: schematic,    doc: mill/raw_mill.md}
+  rotor_D_over_table:  {value: 0.72,   unit: "-",  source: schematic,    doc: mill/raw_mill.md}   # cage rotor
+  rotor_h_over_table:  {value: 0.55,   unit: "-",  source: schematic,    doc: mill/raw_mill.md}
+  rotor_base_over_table: {value: 0.10, unit: "-",  source: schematic,    doc: mill/raw_mill.md}   # rotor bottom over the separator housing's floor
+  reject_outlet_D_over_table: {value: 0.30, unit: "-", source: schematic, doc: mill/raw_mill.md}  # the reject cone's lower mouth
+  reject_gap:          {value: 0.30,   unit: m,    source: schematic,    doc: mill/raw_mill.md}   # reject cone's mouth over the rollers' top
+  roof_h_over_table:   {value: 0.30,   unit: "-",  source: schematic,    doc: mill/raw_mill.md}
+  roof_top_D_over_table: {value: 0.30, unit: "-",  source: schematic,    doc: mill/raw_mill.md}
+  # rollers: horizontal radial cylinders on the table, an arm each out through the housing
+  track_D_over_table:  {value: 0.80,   unit: "-",  source: schematic,    doc: mill/raw_mill.md}   # mean grinding track
+  roller_D_over_table: {value: 0.52,   unit: "-",  source: schematic,    doc: mill/raw_mill.md}
+  roller_w_over_table: {value: 0.16,   unit: "-",  source: schematic,    doc: mill/raw_mill.md}
+  roller_bed:          {value: 0.20,   unit: m,    source: schematic,    doc: mill/raw_mill.md}   # roller axis over the table = r_roller - this
+  arm_D:               {value: 0.90,   unit: m,    source: schematic,    doc: mill/raw_mill.md}
+  arm_out:             {value: 0.80,   unit: m,    source: schematic,    doc: mill/raw_mill.md}   # the arm's end past the housing
+  # drives and ducts
+  motor_side_ref:      {value: 0.6,    unit: m,    source: schematic,    doc: cooler/cooler.md}   # a 100 kW motor's side, scaled by (P / 100 kW)^(1/3) as the cooler's
+  motor_length_ratio:  {value: 1.6,    unit: "-",  source: schematic,    doc: mill/raw_mill.md}
+  motor_gap:           {value: 0.60,   unit: m,    source: schematic,    doc: mill/raw_mill.md}   # main motor off the base
+  sep_drive_P:         {value: 300000.0, unit: W,    source: model,        doc: mill/raw_mill.md}
+  sep_gearbox_side:    {value: 1.60,   unit: m,    source: schematic,    doc: mill/raw_mill.md}
+  gas_leg:             {value: 3.0,    unit: m,    source: schematic,    doc: mill/raw_mill.md}   # hot-gas duct's stub out of the housing
+  outlet_leg:          {value: 5.0,    unit: m,    source: schematic,    doc: mill/raw_mill.md}
+  outlet_angle:        {value: 45.0,   unit: deg,  source: schematic,    doc: mill/raw_mill.md}   # up from the horizontal (the images)
+  chute_D:             {value: 1.00,   unit: m,    source: schematic,    doc: mill/raw_mill.md}
+  chute_angle:         {value: 55.0,   unit: deg,  source: schematic,    doc: mill/raw_mill.md}   # down from the horizontal
+  chute_len:           {value: 4.0,    unit: m,    source: schematic,    doc: mill/raw_mill.md}
+  chute_z_over_table:  {value: 0.85,   unit: "-",  source: schematic,    doc: mill/raw_mill.md}   # where it meets the wall, over the table top / table D, in the upper cone
+  # azimuths in plan, deg from +x counter-clockwise (rollers 120 deg apart)
+  roller_azimuth:      {value: 90.0,   unit: deg,  source: schematic,    doc: mill/raw_mill.md}   # the first roller
+  gas_azimuth:         {value: 150.0,  unit: deg,  source: schematic,    doc: mill/raw_mill.md}
+  feed_azimuth:        {value: 30.0,   unit: deg,  source: schematic,    doc: mill/raw_mill.md}
+  outlet_azimuth:      {value: 0.0,    unit: deg,  source: schematic,    doc: mill/raw_mill.md}
+  motor_azimuth:       {value: 270.0,  unit: deg,  source: schematic,    doc: mill/raw_mill.md}
 
 # ---------------------------------------------------------------------
 # Layout: where the equipment stands. No source gives any of it; it
