@@ -113,7 +113,7 @@ def clashes(frame, segs, step=0.25):
 # ------------------------------------------------------------------ frame
 MAX_BAY = 30.0        # [m] largest post spacing on a perimeter face
 MAX_STOREY = 15.0     # [m] largest storey height (intermediate perimeter levels are added)
-OPEN_FRONT = True     # no bracing on the front face (plant -y, the face the front view looks at; user 29 Nov): portal frame there
+OPEN_Y_FACES = True   # no bracing on the front (plant -y) and back faces (user 29 Nov): portal frames there; the x faces are braced
 MARGIN = 2.0          # [m] perimeter clear of the outermost cyclone wall
 RING_CLEAR = 0.6      # [m] support ring clear of the barrel wall
 
@@ -220,7 +220,7 @@ def _string_frame(loads, tag, segs=()):
         # zigzag bracing, not an X in every bay)
         k = len(levels_done)
         levels_done.append(z0)
-        for ya in ((y_hi,) if OPEN_FRONT else (y_lo, y_hi)):
+        for ya in (() if OPEN_Y_FACES else (y_lo, y_hi)):
             for j, (xa, xb) in enumerate(zip(px, px[1:])):
                 a, b = (xa, xb) if (k + j) % 2 == 0 else (xb, xa)
                 add(nid(a, ya, z0), nid(b, ya, z1), "brace")

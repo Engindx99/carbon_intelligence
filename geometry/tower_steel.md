@@ -15,9 +15,10 @@ Design: `docs/superpowers/specs/2026-11-29-preheater-steel-tower-design.md`. Cod
 
 One braced steel frame per string (string 2 the x-mirror): corner columns, floors at each cyclone's
 support level, an H of beams under each cyclone (two beams wall to wall, the ring's two sides across),
-one alternating diagonal per face and storey (storey <= 15 m) on three faces, none on the front face
-(plant -y; `OPEN_FRONT`, user 29 Nov: it stays a portal frame, so its columns and beams take the sway), a ladder up one face.
-450 members, 8 storeys, top 98.7 m.
+one alternating diagonal per face and storey (storey <= 15 m) on the two x faces only; the front (plant -y)
+and back faces carry none (`OPEN_Y_FACES`, user 29 Nov): they are portal frames, so their columns and beams
+take the sway in y (columns grow to box sections), a ladder up one face.
+434 members, 8 storeys, top 98.7 m.
 
 ## Loads and check (Estimated unless a source is named)
 
@@ -27,7 +28,7 @@ one alternating diagonal per face and storey (storey <= 15 m) on three faces, no
 - Self-weight; wind EN 1991-1-4 principle, v_b 30 m/s, q = 1/2 rho v^2 (z/10)^0.4, c_f 1.3, along x and y.
 - ULS: 1.35 G, 1.35 G + 1.5 W_x, 1.35 G + 1.5 W_y. S355, EN 1993-1-1 principle (linear interaction,
   chi from 6.3.1 curve b about the weak axis, system length), partial factors 1.0.
-- Result: max utilisation 0.876 (limit 0.9 in sizing), 0 clashes with the cyclones' barrels, cones, outlet
+- Result: max utilisation 0.870 (limit 0.9 in sizing), 0 clashes with the cyclones' barrels, cones, outlet
   pipes and the meal routes; reactions equal the weights (relative 1e-10); cantilever test of the
   frame element passes (PL^3/3EI, both axes).
 
