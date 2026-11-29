@@ -1,0 +1,58 @@
+"""C1 outlet Y: the two C1 outlets of a string join in one pipe (user, 30 Nov 2026)."""
+import math
+import unittest
+
+import numpy as np
+
+from geometry import plant_geometry as pg
+
+
+class C1OutletYTest(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.g = pg.load()
+        cls.y = pg.c1_outlet_y(cls.g)
+
+    def test_arms_start_on_the_two_outlet_discs(self):
+        y, g = self.y, self.g
+        self.assertEqual(y["spacing"], pg.c1_twin(g)["spacing"])
+        self.assertEqual(y["D_arm"], pg.cyclone(g, "C1")["D_vortex"])
+        self.assertAlmostEqual(y["D_neck"], y["D_arm"] * math.sqrt(2.0), places=12)
+
+    def test_neck_is_the_joint_of_the_arms(self):
+        y = self.y
+        a = math.radians(y["arm_angle"])
+        self.assertAlmostEqual(y["arm_length"] * math.sin(a), 0.5 * y["spacing"], places=9)
+        self.assertAlmostEqual(y["z_join"] - y["z_disc"], y["arm_length"] * math.cos(a), places=9)
+
+    def test_run_is_level_at_the_elbows_top(self):
+        y = self.y
+        self.assertAlmostEqual(y["z_run"], y["z_join"] + y["neck_length"] + y["elbow_R"], places=9)
+
+    def test_volume_matches_a_voxel_estimate(self):
+        y = self.y
+        r_a, r_n = 0.5 * y["D_arm"], 0.5 * y["D_neck"]
+        a = math.radians(y["arm_angle"])
+        s, c = math.sin(a), math.cos(a)
+        z_j, hs = y["z_join"], 0.5 * y["spacing"]
+        z_n0, z_n1 = y["z_neck_base"], z_j + y["neck_length"]
+        h = 0.05
+        xs = np.arange(-hs - r_a - 0.3 + h / 2, hs + r_a + 0.3, h)
+        ys = np.arange(-r_n - 0.1 + h / 2, r_n + 0.1, h)
+        zs = np.arange(y["z_disc"] - 0.3 + h / 2, z_n1 + 0.3, h)
+        X, Y, Z = np.meshgrid(xs, ys, zs, indexing="ij")
+        inside = (X ** 2 + Y ** 2 <= r_n ** 2) & (Z >= z_n0) & (Z <= z_n1)
+        for sg in (-1.0, 1.0):                      # arm from (sg hs, 0, z_disc) to the joint (0, 0, z_join)
+            dx, dz = -sg * s, c
+            px, pz = X - sg * hs, Z - y["z_disc"]
+            ax = px * dx + pz * dz
+            perp2 = px ** 2 + Y ** 2 + pz ** 2 - ax ** 2
+            inside |= (ax >= 0.0) & (ax <= y["arm_length"]) & (perp2 <= r_a ** 2)
+        self.assertAlmostEqual(y["volume_union"] / (inside.sum() * h ** 3), 1.0, delta=0.01)
+        pieces = (math.pi * r_n ** 2 * (0.5 * math.pi * y["elbow_R"] + y["run_length"]))
+        self.assertAlmostEqual(y["volume"], y["volume_union"] + pieces, places=9)
+
+
+if __name__ == "__main__":
+    unittest.main()

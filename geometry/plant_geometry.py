@@ -3674,6 +3674,80 @@ def c1_twin(g):
     }
 
 
+
+@lru_cache(maxsize=None)
+def _y_union(r_a, r_n, hs, z_j, z_n0, z_n1, gamma, l_arm, nn=300):
+    """Volume of the Y's arms and neck together (midpoint grid, error about 0.3 %):
+    two arm cylinders of radius r_a from (+-hs, 0, 0) to the joint (0, 0, z_j), flat
+    ends, and the neck's vertical cylinder of radius r_n from z_n0 to z_n1."""
+    sg_, cg_ = math.sin(gamma), math.cos(gamma)
+    hx, hy = hs + r_a + 0.2, r_n + 0.1
+    z0, z1 = -0.2, z_n1 + 0.2
+    nx = nn
+    ny = max(8, int(nn * hy / hx))
+    nz = max(8, int(nn * (z1 - z0) / (2.0 * hx)))
+    dx, dy, dz = 2.0 * hx / nx, 2.0 * hy / ny, (z1 - z0) / nz
+    y = ((np.arange(ny) + 0.5) * dy - hy + 0.00227)[None, :, None]
+    z = (z0 + (np.arange(nz) + 0.5) * dz + 0.00173)[None, None, :]
+    total = 0.0
+    for i0 in range(0, nx, 25):
+        x = ((np.arange(i0, min(i0 + 25, nx)) + 0.5) * dx - hx + 0.00311)[:, None, None]
+        m = (x * x + y * y <= r_n * r_n) & (z >= z_n0) & (z <= z_n1)
+        m = m | _cyl(x, y, z, (-hs, 0.0, 0.0), (sg_, 0.0, cg_), l_arm, r_a)
+        m = m | _cyl(x, y, z, (hs, 0.0, 0.0), (-sg_, 0.0, cg_), l_arm, r_a)
+        total += float(np.count_nonzero(m))
+    return total * dx * dy * dz
+
+
+def c1_outlet_y(g):
+    """The two C1 outlets of a string in a Y (user, 30 Nov 2026), in the pair's frame:
+    x across the pair (mirror plane x = 0), z up from the outlet discs' plane z_disc = 0,
+    the Y in the x-z plane. Each arm (the vortex finder's bore) starts at its disc's centre
+    and leans in at `arm_angle` from the vertical; they meet on x = 0 at z_join. The neck
+    (D_x x sqrt 2, velocity kept) rises neck_length, bends 90 deg (centreline radius elbow_R)
+    and runs level run_length (along local y, `y_mouth` from the mirror plane's pair axis).
+    Arms and neck share a volume (grid, _y_union); the bend and the run are exact."""
+
+    y = g["c1_outlet_y"]
+    c = cyclone(g, "C1")
+    spacing = c1_twin(g)["spacing"]
+    r_a = 0.5 * c["D_vortex"]
+    r_n = r_a * math.sqrt(2.0)
+    D_n = 2.0 * r_n
+    gamma = math.radians(v(y["arm_angle"]))
+    hs = 0.5 * spacing
+    l_arm = hs / math.sin(gamma)
+    z_join = l_arm * math.cos(gamma)
+    l_n = v(y["neck_over_D_neck"]) * D_n
+    R = v(y["elbow_R_over_D_neck"]) * D_n
+    run = v(y["run_over_D_neck"]) * D_n
+    z_n0 = z_join - r_a * math.sin(gamma)           # the neck's foot: under the arms' end discs
+    z_n1 = z_join + l_n
+    union = _y_union(round(r_a, 12), round(r_n, 12), round(hs, 12), round(z_join, 12),
+                     round(z_n0, 12), round(z_n1, 12), gamma, round(l_arm, 12))
+    a_n = math.pi * r_n * r_n
+    volume = union + a_n * (0.5 * math.pi * R + run)
+    wall = 2.0 * math.pi * r_a * l_arm * 2.0 + math.pi * D_n * (l_n + 0.5 * math.pi * R + run)
+    return {
+        "D_arm": 2.0 * r_a,
+        "D_neck": D_n,
+        "arm_angle": math.degrees(gamma),
+        "arm_length": l_arm,
+        "arm_axis_length_total": 2.0 * l_arm,
+        "neck_length": l_n,
+        "elbow_R": R,
+        "run_length": run,
+        "spacing": spacing,
+        "z_disc": 0.0,
+        "z_join": z_join,
+        "z_neck_base": z_n0,
+        "z_run": z_n1 + R,
+        "y_mouth": R + run,
+        "volume_union": union,
+        "volume": volume,
+        "wall_area": wall,
+    }
+
 # ======================================================================
 # Layout (plant_topology_2d.bas Derive): one string, x > 0 outboard
 # ======================================================================

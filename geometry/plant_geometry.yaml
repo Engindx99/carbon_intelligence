@@ -238,6 +238,20 @@ dispersion_box:
   floor_slope_deg:     {value: 60.0, unit: deg,   source: model,        doc: calciner/calciner.md}
   pipe_rise:           {value: 1.0,  unit: m,     source: model,        doc: calciner/calciner.md}
 
+# ---------------------------------------------------------------------
+# C1 outlets joined in a Y (user, 30 Nov 2026): the two C1 outlet discs of a
+# string rise as two arms that lean in at arm_angle from the vertical and meet
+# on the pair's mirror plane; one neck of both arms' area (D_x x sqrt 2,
+# velocity kept) rises, turns 90 deg and runs level out of the tower to the
+# mill (string 1 the petcoke VRM, string 2 the raw-material VRM; the mills
+# and the route to them are not modelled). Not a CFD input.
+# ---------------------------------------------------------------------
+c1_outlet_y:
+  arm_angle:           {value: 35.0, unit: deg, source: model, doc: preheater/c1_outlet_y.md}
+  neck_over_D_neck:    {value: 0.5,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
+  elbow_R_over_D_neck: {value: 1.5,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
+  run_over_D_neck:     {value: 6.0,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
+
 gooseneck:
   D_leg:               {value: 3.5,  unit: m,     source: published,    doc: preheater/gooseneck.md}
   # The outlet as the user's ILC reference images show it (28 Nov 2026,
