@@ -54,5 +54,17 @@ class C1OutletYTest(unittest.TestCase):
         self.assertAlmostEqual(y["volume"], y["volume_union"] + pieces, places=9)
 
 
+    def test_c1_outlet_is_a_straight_disc(self):
+        o = pg.cyclone_outlet(self.g, "C1")
+        self.assertEqual(o["turn_deg"], 0.0)
+        self.assertIn("z_top", o)
+
+    def test_tower_top_is_the_y_crown(self):
+        g, y = self.g, self.y
+        L, c = pg.layout(g), pg.cyclone(g, "C1")
+        z_disc = L["z_dust"][1] + c["height"] + c["outlet_rise"]
+        self.assertAlmostEqual(L["z_tower"], z_disc + y["z_run"] + 0.5 * y["D_neck"], places=9)
+
+
 if __name__ == "__main__":
     unittest.main()

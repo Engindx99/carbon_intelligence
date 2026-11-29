@@ -421,7 +421,7 @@ def drawings_bas(g):
         der("C1_OUT_RISE", c1["outlet_rise"], "outlet pipe rise over the roof"),
         der("C1_OUT_R", c1["outlet_bend_R"], "outlet bend centreline R"),
         der("C1_OUT_RUN", c1["outlet_run"], "outlet drop leg"),
-        der("C1_LEG_X", o["leg_x"], "barrel axis to drop leg axis"),
+        der("C1_LEG_X", o.get("leg_x", 0.0), "barrel axis to drop leg axis"),
         der("C1_TOP", P["top"].value, "dust outlet to the top of the bend"),
         der("C1_Y_INNER", s["y_inner"], "inlet duct inner wall, y"),
         der("C1_Y_OUTER", s["y_outer"], "inlet duct outer wall, y"),
@@ -888,7 +888,7 @@ def c1_twin_bas(g):
         der("C1_R", 0.5 * c1["D_barrel"], "barrel radius"),
         der("C1_Y_FAR", -pg.cyclone_volute_extent(g, "C1")["y_min"] if c1["volute"] else 0.5 * c1["D_barrel"],
             "the C1_riser solid's side away from its duct (C1 frame -y): the barrel, or the volute's scroll end"),
-        der("C1_TOP", o["z_bend"] + o["bend_R"] + 0.5 * o["D"], "the outlet bend's crown"),
+        der("C1_TOP", o["z_top"] if o["turn_deg"] == 0.0 else o["z_bend"] + o["bend_R"] + 0.5 * o["D"], "the outlet bend's crown (the disc, straight)"),
         der("C1_X_MAX", o["leg_x"] + 0.5 * o["D"] if o["side"] > 0 else
             max(0.5 * c1["D_barrel"], pg.cyclone_volute_extent(g, "C1")["x_max"] if c1["volute"] else 0.0),
             "the C1_riser solid's far side (C1 frame x): its outlet leg, or (outlet_side -1) the barrel / scroll"),

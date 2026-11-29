@@ -3578,6 +3578,7 @@ def cyclone_outlet(g, name):
         # a level disc outlet_rise over the roof, on the axis
         out["z_end"] = z_bend
         out["z_top"] = z_bend
+        out["leg_x"] = 0.0
     elif c["outlet_turn"] == 180.0:
         out["leg_x"] = 2.0 * r_bend
         out["z_end"] = z_bend - c["outlet_run"]
@@ -3929,7 +3930,7 @@ def layout(g):
         "x_c1": (x_outer - d_c1, x_outer + d_c1),
         "z_r1_foot": z_foot,
         "z_r1_split": z_dust[1] + br["z_floor"] - y_rise,
-        "z_tower": z_dust[1] + c[1]["height"] + c[1]["outlet_rise"] + c[1]["outlet_bend_R"] + 0.5 * c[1]["D_vortex"],
+        "z_tower": z_dust[1] + c[1]["height"] + c[1]["outlet_rise"] + c1_outlet_y(g)["z_run"] + 0.5 * c1_outlet_y(g)["D_neck"],
         "x_gooseneck_leg": gn["x_leg"],
         "chamber_ramp_deg": sec["ramp_deg"],
         "chamber_ramp_toe": (x_toe, z_toe),

@@ -44,11 +44,11 @@ Const Z_SPLIT                      As Double  = -1.862386    ' R1's top: the Y s
 Const R1_STUB_L                    As Double  = 0.5          ' R1 straight under its Y, from the top of C2's CFD outlet pipe [derived]
 Const C1_R                         As Double  = 2.16         ' barrel radius [derived]
 Const C1_Y_FAR                     As Double  = 2.226723     ' the C1_riser solid's side away from its duct (C1 frame -y): the barrel, or the volute's scroll end [derived]
-Const C1_TOP                       As Double  = 18.46        ' the outlet bend's crown [derived]
-Const C1_X_MAX                     As Double  = 2.654055     ' the C1_riser solid's far side (C1 frame x): its outlet leg, or (outlet_side -1) the barrel / scroll [derived]
+Const C1_TOP                       As Double  = 14.14        ' the outlet bend's crown (the disc, straight) [derived]
+Const C1_X_MAX                     As Double  = 1.08         ' the C1_riser solid's far side (C1 frame x): its outlet leg, or (outlet_side -1) the barrel / scroll [derived]
 Const C1_X_MIN                     As Double  = -8.59108     ' the C1_riser solid's near side (C1 frame x): its feed chute, or the outlet leg past it [derived]
-Const OUT_Z_END                    As Double  = 11.44        ' the outlet legs' end faces [derived]
-Const OUT_Y                        As Double  = -6.48        ' the outlet legs' axes, twin y (C1 frame x; outlet_side) [derived]
+Const OUT_Z_END                    As Double  = 14.14        ' the outlet legs' end faces [derived]
+Const OUT_Y                        As Double  = 0#           ' the outlet legs' axes, twin y (C1 frame x; outlet_side) [derived]
 ' END GENERATED
 
 Const LINE_KEY As String = "2500"

@@ -84,10 +84,10 @@ def params(g, name="C1_twin"):
     P["D_barrel"] = D_b
     P["height"] = pv.derived("C1.height", "Barrel + cone height", c1["height"], "m", [H_b, H_c])
     P["D_vortex"] = D_v
-    top = o["z_bend"] + o["bend_R"] + 0.5 * o["D"]
-    P["top"] = pv.derived("c1_twin.top", "Dust outlets to the top of the bends", top, "m",
+    top = o["z_bend"] + (0.0 if o["turn_deg"] == 0.0 else o["bend_R"] + 0.5 * o["D"])
+    P["top"] = pv.derived("c1_twin.top", "Dust outlets to the top of the outlet discs", top, "m",
                           [P["height"], D_v, pv.cyclone_dim(g, "C1", "outlet_rise_over_Dx", ""),
-                           pv.cyclone_dim(g, "C1", "outlet_bend_R_over_Dx", "")])
+                           ])
 
     doc = D_b.doc
     P["u_wall"] = pv.unknown("c1_twin.shell", "Shell / refractory thickness",

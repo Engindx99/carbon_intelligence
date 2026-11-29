@@ -40,8 +40,8 @@ def params(g, name):
     gooseneck: C1)."""
     c = pg.cyclone(g, name)
     o = pg.cyclone_outlet(g, name)
-    if not c["volute"] or c["outlet_turn"] != 180.0:
-        raise ValueError(f"{name} is not a volute cyclone with a gooseneck outlet")
+    if not c["volute"] or c["outlet_turn"] not in (0.0, 180.0):
+        raise ValueError(f"{name} is not a volute cyclone with a straight or 180 deg outlet")
     dom = "cyclone_domain"
     P = {}
 
@@ -69,8 +69,8 @@ def params(g, name):
     dim("volute", "Volute")
     dim("outlet_turn", "Outlet bend angle")
     rise_k = pv.cyclone_dim(g, name, "outlet_rise_over_Dx", "")
-    bend_k = pv.cyclone_dim(g, name, "outlet_bend_R_over_Dx", "")
-    run_k = pv.cyclone_dim(g, name, "outlet_run_over_Dx", "")
+    bend_k = pv.cyclone_dim(g, name, "outlet_bend_R_over_Dx", "") if c["outlet_turn"] else rise_k
+    run_k = pv.cyclone_dim(g, name, "outlet_run_over_Dx", "") if c["outlet_turn"] else rise_k
     P["outlet_rise"] = pv.derived(f"{name}.outlet_rise", "Outlet pipe rise over the roof",
                                   c["outlet_rise"], "m", [rise_k, P["D_vortex"]])
     P["outlet_bend_R"] = pv.derived(f"{name}.outlet_bend_R", "Outlet bend centreline radius",
@@ -79,7 +79,7 @@ def params(g, name):
                                  c["outlet_run"], "m", [run_k, P["D_vortex"]])
     P["leg_x"] = pv.derived(f"{name}.leg_x", "Barrel axis to drop leg axis",
                             o["leg_x"], "m", [P["outlet_bend_R"]])
-    top = o["z_bend"] + o["bend_R"] + 0.5 * o["D"]
+    top = o["z_bend"] + (o["bend_R"] + 0.5 * o["D"] if c["outlet_turn"] == 180.0 else 0.0)
     P["top"] = pv.derived(f"{name}.top", "Dust outlet to top of the bend",
                           top, "m", [P["height"], P["outlet_rise"], P["outlet_bend_R"], P["D_vortex"]])
     P["volume"] = pv.derived(f"{name}.volume", "Volume (barrel + cone)", c["volume"], "m3",
