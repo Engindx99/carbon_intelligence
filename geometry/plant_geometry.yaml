@@ -567,7 +567,7 @@ cooler_body:
 id_fan:
   per_string:          {value: 1,      unit: "-",     source: cfd_decision, doc: fan/id_fan.md}
   exhaust_flow_per_string: {value: 57.526, unit: kg/s, source: cfd_decision, doc: fan/id_fan.md}
-  exhaust_T:           {value: 572.19, unit: K,       source: cfd_decision, doc: fan/id_fan.md}
+  exhaust_T:           {value: 579.41, unit: K,       source: cfd_decision, doc: fan/id_fan.md}
   exhaust_molar_mass:  {value: 31.9,   unit: g/mol,   source: model,        doc: fan/id_fan.md}
   inlet_underpressure: {value: 4000.0, unit: Pa,      source: model,        doc: fan/id_fan.md}
   total_pressure:      {value: 8000.0, unit: Pa,      source: model,        doc: fan/id_fan.md}
