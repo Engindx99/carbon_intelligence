@@ -116,7 +116,11 @@ Const C1_FEED_Z                    As Double  = 4.712614     ' C1 feed chute axi
 Const C1_FEED_L                    As Double  = 1#           ' C1 feed chute depth [model, preheater/riser_R1.md]
 Const C1_FEED_W                    As Double  = 0.6          ' C1 feed chute side [literature, preheater/riser_R1.md]
 Const C1_OUT_RISE                  As Double  = 2.7          ' C1 outlet pipe rise [derived]
-Const C1_OUT_R                     As Double  = 0#           ' C1 outlet 180 deg bend centreline R [derived]
+Const C1_OUT_R                     As Double  = 0#           ' C1 outlet 180 deg bend centreline R (0: straight disc, 30 Nov 2026) [derived]
+Const C1_Y_JOIN                    As Double  = 6.074903     ' C1 outlet Y: the arms' joint over the outlet discs [derived]
+Const C1_Y_NECK                    As Double  = 1.527351     ' C1 outlet Y: the neck, joint to bend [derived]
+Const C1_Y_R                       As Double  = 4.582052     ' C1 outlet Y: the bend's centreline R [derived]
+Const C1_Y_DN                      As Double  = 3.054701     ' C1 outlet Y: the neck's bore, D_x x sqrt 2 [derived]
 Const STAGE_GAP                    As Double  = 1#           ' [schematic, plant_topology.md]
 Const ZIG_DX                       As Double  = 6.802848     ' outer column outboard of the inner: the widest riser's offset [derived]
 Const DUST_OVER_ROOF               As Double  = 0.5          ' C4..C2's dust outlet over the roof below [schematic, plant_topology.md]
@@ -523,7 +527,7 @@ Private Sub Derive()
     ' tower's top over their outlet bends (turned in depth)
     dC1 = 0.5 * C1_TWIN_S
     dR1 = 0#                                   ' R1 on C2's axis (17 Nov 2026; it stood over C2's outlet leg)
-    zTower = zTop(1) + C1_OUT_R + 0.5 * C1_VD
+    zTower = zTop(1) + C1_Y_JOIN + C1_Y_NECK + C1_Y_R + 0.5 * C1_Y_DN
 
     ' Cooler under the kiln's discharge, running on in +x; the hood on
     ' it round the kiln's end (a box sized from the outlet seal, HOOD_L
@@ -1100,6 +1104,7 @@ Private Sub DrawPlant()
         R1Y xo - sd * dR1
         C1Unit side & " far", xo - sd * (dR1 + dC1), -sd
         C1Unit side & " near", xo - sd * (dR1 - dC1), sd
+        C1OutletY side, xo - sd * dR1, k
 
         '--- meal ---------------------------------------------------------
         phase = "drawing the meal path, string " & side
@@ -1199,12 +1204,6 @@ Private Sub DrawPlant()
         Next s
         ' R1 between its branches, under their meal chutes
         LabelM xo - sd * dR1, zDust(1) + 0.5 * (C1_RISER_Z0 + C1_FEED_Z) - 0.5, "R1", -0.002
-        ' beside each C1 outlet's bend, which turns away from the viewer,
-        ' on its side away from R1
-        LabelM xo - sd * (dR1 + dC1 + 0.5 * C1_VD + 0.6) - IIf(sd > 0#, 0.6 * TEXT_H * 18 * SHEET_SCALE, 0#), _
-               zTop(1) + C1_OUT_R + 0.6, "to ID fan (behind)", 0#
-        LabelM xo - sd * (dR1 - dC1 - 0.5 * C1_VD - 0.6) - IIf(sd < 0#, 0.6 * TEXT_H * 18 * SHEET_SCALE, 0#), _
-               zTop(1) + C1_OUT_R + 0.6, "to ID fan (behind)", 0#
     Next k
 
 End Sub
@@ -1552,15 +1551,31 @@ Private Sub C1Unit(ByVal side As String, ByVal xc As Double, ByVal g As Double)
     UseLayer L_TEXT
     LabelMH xr + g * (rb + 0.3), zo + q + RM_L + 0.4, "FEED", IIf(g > 0#, 0#, -0.0068), CAP_H
 
-    ' the outlet's 180 deg bend, in depth: the pipe's walls up to its
-    ' crown, a half circle there, the flow away from the viewer
+    ' the outlet pipe ends in a level disc (the Y, C1OutletY, stands on the two)
+    Note "-- gas: C1 " & side & " outlet pipe up to the Y"
+End Sub
+
+
+' The C1 outlets of one string in a Y (user, 30 Nov 2026): the two arms lean in from the outlet
+' discs to the joint on R1's axis, one neck (D_x x sqrt 2) rises, its bend turns away from the
+' viewer (the level run to the mill's mouth in depth: a half circle, the flow away); string 1
+' (R) goes to the petcoke VRM, string 2 (L) to the raw-material VRM.
+Private Sub C1OutletY(ByVal side As String, ByVal xm As Double, ByVal k As Long)
+    Dim z0 As Double, zj As Double, zn As Double, zc As Double, a As Double, hs As Double
+    Dim mill As String
+    z0 = zTop(1): zj = z0 + C1_Y_JOIN: zn = zj + C1_Y_NECK: zc = zn + C1_Y_R
+    hs = 0.5 * C1_TWIN_S
+    a = 0.5 * C1_Y_DN
     UseLayer L_GAS
-    a = 0.5 * C1_VD
-    LineM xc - a, zTop(1), xc - a, zTop(1) + C1_OUT_R
-    LineM xc + a, zTop(1), xc + a, zTop(1) + C1_OUT_R
-    ArcM xc, zTop(1) + C1_OUT_R, a, 0#, PI
-    AwayMark xc, zTop(1) + C1_OUT_R, 0.35 * a
-    Note "-- gas: C1 " & side & " outlet bend (in depth) -> leg behind -> ID fan"
+    Duct "gas: C1 " & side & " outlet Y arm 1", Array(xm - hs, z0, xm, zj), C1_VD, False, True
+    Duct "gas: C1 " & side & " outlet Y arm 2", Array(xm + hs, z0, xm, zj), C1_VD, False, True
+    LineM xm - a, zj, xm - a, zc
+    LineM xm + a, zj, xm + a, zc
+    ArcM xm, zc, a, 0#, PI
+    AwayMark xm, zc, 0.35 * a
+    If k = 0 Then mill = "to Petrokok VRM (behind)" Else mill = "to Hammadde VRM (behind)"
+    LabelM xm + a + 0.6, zc + 0.6, mill, 0#
+    Note "-- gas: C1 " & side & " outlet Y -> " & mill
 End Sub
 
 

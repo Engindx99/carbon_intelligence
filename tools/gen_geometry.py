@@ -329,7 +329,11 @@ def drawing_bas(g):
         src("C1_FEED_L", d["c1_feed_depth"], "C1 feed chute depth"),
         src("C1_FEED_W", d["c1_feed_width"], "C1 feed chute side"),
         der("C1_OUT_RISE", c1["outlet_rise"], "C1 outlet pipe rise"),
-        der("C1_OUT_R", c1["outlet_bend_R"], "C1 outlet 180 deg bend centreline R"),
+        der("C1_OUT_R", c1["outlet_bend_R"], "C1 outlet 180 deg bend centreline R (0: straight disc, 30 Nov 2026)"),
+        der("C1_Y_JOIN", pg.c1_outlet_y(g)["z_join"], "C1 outlet Y: the arms' joint over the outlet discs"),
+        der("C1_Y_NECK", pg.c1_outlet_y(g)["neck_length"], "C1 outlet Y: the neck, joint to bend"),
+        der("C1_Y_R", pg.c1_outlet_y(g)["elbow_R"], "C1 outlet Y: the bend's centreline R"),
+        der("C1_Y_DN", pg.c1_outlet_y(g)["D_neck"], "C1 outlet Y: the neck's bore, D_x x sqrt 2"),
         src("STAGE_GAP", lay["stage_gap"]),
         der("ZIG_DX", L["column_offset"], "outer column outboard of the inner: the widest riser's offset"),
         src("DUST_OVER_ROOF", lay["dust_over_roof"], "C4..C2's dust outlet over the roof below"),
@@ -2014,7 +2018,7 @@ def _topology_layout(g):
     ]
     rows += [(f"C{s} toz çıkışı / çıkış borusu tepesi", f"z {f(L['z_dust'][s])} / {f(L['z_top'][s])}") for s in (5, 4, 3, 2, 1)]
     rows += [
-        ("Kule tepesi (C1 çıkış dirseklerinin tepesi)", f"z {f(L['z_tower'])}"),
+        ("Kule tepesi (C1 çıkış Y'sinin yatay çıkışının tepesi)", f"z {f(L['z_tower'])}"),
         ("Fırın", f"({f(L['a_chamber'])}, {f(pg.v(g['layout']['kiln_axis_z']))}) → ({f(L['kiln_end'][0])}, {f(L['kiln_end'][1])})"),
         ("Soğutucu", f"x {xs(*L['cooler_x'])}, z {xs(*L['cooler_z'])}"),
         ("Fırın başlığı", f"x {xs(*L['hood_x'])}, z {xs(*L['hood_z'])}"),

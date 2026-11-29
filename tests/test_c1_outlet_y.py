@@ -88,5 +88,15 @@ class C1OutletYTest(unittest.TestCase):
         self.assertAlmostEqual(a1[3], -a2[3], places=9)
 
 
+    def test_2d_drawing_labels_the_two_mills(self):
+        import pathlib
+        log = pathlib.Path(__file__).resolve().parent.parent / "geometry" / "output" / "2500" / "plant_topology_2d_build.log"
+        if not log.is_file():
+            self.skipTest("no 2D log")
+        text = log.read_text(encoding="latin-1")
+        self.assertIn("C1 R outlet Y -> to Petrokok VRM", text)
+        self.assertIn("C1 L outlet Y -> to Hammadde VRM", text)
+
+
 if __name__ == "__main__":
     unittest.main()
