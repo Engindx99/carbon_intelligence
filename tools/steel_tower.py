@@ -216,8 +216,7 @@ def _string_frame(loads, tag, segs=()):
     for z0, z1 in zip(levels, levels[1:]):
         for x, y in post_xy:
             add(nid(x, y, z0), nid(x, y, z1), "column")
-        # one diagonal per face bay and storey, direction alternating (the plant's
-        # zigzag bracing, not an X in every bay)
+        # the x faces carry a full X per bay and storey; the y faces (front, back) none
         k = len(levels_done)
         levels_done.append(z0)
         for ya in (() if OPEN_Y_FACES else (y_lo, y_hi)):
@@ -225,9 +224,9 @@ def _string_frame(loads, tag, segs=()):
                 a, b = (xa, xb) if (k + j) % 2 == 0 else (xb, xa)
                 add(nid(a, ya, z0), nid(b, ya, z1), "brace")
         for xa in (x_lo, x_hi):
-            for j, (ya, yb) in enumerate(zip(py, py[1:])):
-                a, b = (ya, yb) if (k + j) % 2 == 0 else (yb, ya)
-                add(nid(xa, a, z0), nid(xa, b, z1), "brace")
+            for ya, yb in zip(py, py[1:]):      # a full X on the x faces (user 29 Nov)
+                add(nid(xa, ya, z0), nid(xa, yb, z1), "brace")
+                add(nid(xa, yb, z0), nid(xa, ya, z1), "brace")
     # a ladder up one face, outside the first post
     for z0, z1 in zip(levels, levels[1:]):
         add(nid(x_lo - 0.8, y_lo, z0), nid(x_lo - 0.8, y_lo, z1), "ladder")

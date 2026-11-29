@@ -37,8 +37,8 @@ Const LINE_KEY As String = "2500"
 ' BEGIN GENERATED (tools/gen_geometry.py) -- do not edit by hand.
 ' From geometry/plant_geometry.yaml through geometry/plant_geometry.py;
 ' change the source and run: python3 tools/gen_geometry.py
-Const N_MEMBERS                    As Double  = 434          ' members in the part [derived]
-Const V_TOTAL                      As Double  = 1129.0221    ' envelope volume of all members [m3] [derived]
+Const N_MEMBERS                    As Double  = 466          ' members in the part [derived]
+Const V_TOTAL                      As Double  = 1205.7313    ' envelope volume of all members [m3] [derived]
 ' END GENERATED
 
 Const OUT_ROOT As String = "C:\Users\engin\carbon_intelligence\geometry\output\"
