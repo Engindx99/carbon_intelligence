@@ -37,5 +37,6 @@ If available computational resources are insufficient for the required fidelity,
 ## Commands and environment
 - Tests: `pytest tests/` from the repo root. Pin `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1` for reproducible runs.
 - Geometry: edit only `geometry/plant_geometry.yaml`; `python3 tools/gen_geometry.py` writes macro Consts and doc tables (never hand-edit them); `--check` verifies. See `.claude/rules/geometry.md`.
+- Steel tower: `python3 -m tools.steel_check` (size, writes `geometry/tower_steel.json`), `python3 tools/gen_geometry.py`, `python3 tools/sw_run.py steel_tower_solid.main steel_tower_solid.sheet`, `python3 tools/acad_run.py tower|sheet` (AutoCAD 2027 `accoreconsole`; scripts must sit on C:). See `geometry/tower_steel.md`.
 - Skills: `/validate-conservation`, `/geom-regen`, `/cfd-record`. Agents: `physics-reviewer`, `log-scanner`.
 - Repo is on /mnt/c (slow search): avoid broad find/grep over `geometry/`; never read `.dxf`.
