@@ -46,15 +46,15 @@ Const LINE_KEY As String = "2500"
 ' BEGIN GENERATED (tools/gen_geometry.py) -- do not edit by hand.
 ' From geometry/plant_geometry.yaml through geometry/plant_geometry.py;
 ' change the source and run: python3 tools/gen_geometry.py
-Const N_BODIES                     As Double  = 7            ' bodies before joining [derived]
+Const N_BODIES                     As Double  = 10           ' bodies before joining [derived]
 Const N_GROUPS                     As Double  = 1            ' bodies in the part [derived]
 Const N_FACES                      As Double  = 7            ' boundary faces [derived]
-Const KFL_1                        As String  = "hood|flame|fbox|0|0.289569723|62.982658106|0|0.029986509|0.999550304|0|0.999550304|-0.029986509|1|0|0|5.98|7.2|7.6|327.2256|-3.8|-3.398471032|59.886051265|3.8|3.977610478|66.079264946|0.85|0.35|0.1;kiln_bore|flame|cyl|0|0|25|0|0|1|2.4|35.072072|634.64926315|-2.4|-2.4|25|2.4|2.4|60.072072|0.85|0.35|0.1;void_hopper_p|flame|fbox|4.474519053|-2.082216216|63.053811684|0|0.029986509|0.999550304|0.5|0.865635955|-0.025969079|0.866025404|-0.499775152|0.014993255|7.98|4.6|3.058845727|112.28410894|2|-4.957192628|58.982946066|6.949038106|0.792760196|67.124677302|0.85|0.35|0.1;void_hopper_m|flame|fbox|-4.474519053|-2.082216216|63.053811684|0|0.029986509|0.999550304|-0.5|0.865635955|-0.025969079|-0.866025404|-0.499775152|0.014993255|7.98|4.6|3.058845727|112.28410894|-6.949038106|-4.957192628|58.982946066|-2|0.792760196|67.124677302|0.85|0.35|0.1;" ' plant_geometry.kiln_flame() bodies
-Const KFL_2                        As String  = "tertiary_air_mouth|flame|cyl|0|3.931781096|64.369064363|0|0.999550304|-0.029986509|1.21965|7.3189|34.203151672|-1.21965|3.895208051|62.930494574|1.21965|11.283962859|65.588165891|0.85|0.35|0.1;void_burner_tip_ring|flame|cyl|0|0|59.75|0|0|1|0.314077459|0.698251959|0.216389195|-0.314077459|-0.314077459|59.75|0.314077459|0.314077459|60.448251959|0.85|0.35|0.1;void_burner_castable|flame|cyl|0|0|60.447251959|0|0|1|0.304655135|7.545374241|2.200126556|-0.304655135|-0.304655135|60.447251959|0.304655135|0.304655135|67.9926262|0.85|0.35|0.1;" ' plant_geometry.kiln_flame() bodies
-Const KFL_3                        As String  = ""           ' plant_geometry.kiln_flame() bodies
+Const KFL_1                        As String  = "hood|flame|fbox|0|2.054889788|62.929698504|0|0.029986509|0.999550304|0|0.999550304|-0.029986509|1|0|0|5.98|10.73222856|7.6|487.758323608|-3.8|-3.398471032|59.780132062|3.8|7.508250607|66.079264946|0.85|0.35|0.1;kiln_bore|flame|cyl|0|0|25|0|0|1|2.4|35.072072|634.64926315|-2.4|-2.4|25|2.4|2.4|60.072072|0.85|0.35|0.1;void_hopper_p|flame|fbox|4.474519053|-2.082216216|63.053811684|0|0.029986509|0.999550304|0.5|0.865635955|-0.025969079|0.866025404|-0.499775152|0.014993255|7.98|4.6|3.058845727|112.28410894|2|-4.957192628|58.982946066|6.949038106|0.792760196|67.124677302|0.85|0.35|0.1;void_hopper_m|flame|fbox|-4.474519053|-2.082216216|63.053811684|0|0.029986509|0.999550304|-0.5|0.865635955|-0.025969079|-0.866025404|-0.499775152|0.014993255|7.98|4.6|3.058845727|112.28410894|-6.949038106|-4.957192628|58.982946066|-2|0.792760196|67.124677302|0.85|0.35|0.1;" ' plant_geometry.kiln_flame() bodies
+Const KFL_2                        As String  = "hood_riser|flame|fbox|-5.275|4.295262617|62.862487319|0|0.029986509|0.999550304|0|0.999550304|-0.029986509|1|0|0|5.98|6.249467019|3.05|113.984028967|-6.8|1.082274627|59.780132062|-3.75|7.508250607|65.944842576|0.85|0.35|0.1;void_hood_roof|flame|fbox|1.296284757|8.369370214|62.740264091|0|0.029986509|0.999550304|-0.905773768|0.423571022|-0.012707131|0.423761586|0.905366445|-0.027160993|7.98|12.335414723|6|590.619656931|-5.561547536|2.921162601|58.592201537|8.15411705|13.817577827|66.888326645|0.85|0.35|0.1;void_bay_ramp|flame|fbox|-8.044244351|2.002629284|62.931266319|0|0.029986509|0.999550304|-0.573576436|0.818783675|-0.02456351|-0.819152044|-0.573318501|0.017199555|7.98|6.230340387|6|298.308697723|-12.288488702|-2.387622889|58.814942428|-3.8|6.392881456|67.04759021|0.85|0.35|0.1;" ' plant_geometry.kiln_flame() bodies
+Const KFL_3                        As String  = "tertiary_air_mouth|flame|cyl|-5.53035|5.80221706|60.049568423|0|0.112957868|-0.993599779|1.21965|7.543745729|35.253915115|-6.75|4.59037309|52.416335273|-4.3107|7.866186461|60.187337486|0.85|0.35|0.1;void_burner_tip_ring|flame|cyl|0|0|59.75|0|0|1|0.314077459|0.698251959|0.216389195|-0.314077459|-0.314077459|59.75|0.314077459|0.314077459|60.448251959|0.85|0.35|0.1;void_burner_castable|flame|cyl|0|0|60.447251959|0|0|1|0.304655135|7.545374241|2.200126556|-0.304655135|-0.304655135|60.447251959|0.304655135|0.304655135|67.9926262|0.85|0.35|0.1;" ' plant_geometry.kiln_flame() bodies
 Const KFL_4                        As String  = ""           ' plant_geometry.kiln_flame() bodies
-Const KFL_GROUPS                   As String  = "flame|-1|7;" ' the part's body: name|V (-1: parts overlap)|parts
-Const KFL_FACES                    As String  = "secondary_air_in|0|-3.353641201|61.596281835|0|-0.999550304|0.029986509|11.96|1|0.55|0;tertiary_supply_in|0|-3.263981539|64.584937242|0|-0.999550304|0.029986509|11.96|0.95|0.8|0.1;tertiary_air_out|0|11.247389813|64.149596102|0|0.999550304|-0.029986509|4.67326397|0.6|0.2|0.8;kiln_gas_out|0|0|25|0|0|-1|18.095573685|0.2|0.2|0.9;coal_in|0|0.033669104|60.797448325|0|0|1|0.034467921|0.55|0|0;axial_in|0|0.2165195|60.31|0|0|1|0.035743357|0.9|0|0;swirl_in|0|0.184814689|60.31|0|0|1|0.026647279|1|0.45|0.45;" ' boundaries: name|point|outward normal|area|rgb
+Const KFL_GROUPS                   As String  = "flame|-1|10;" ' the part's body: name|V (-1: parts overlap)|parts
+Const KFL_FACES                    As String  = "secondary_air_in|0|-3.353641201|61.596281835|0|-0.999550304|0.029986509|11.96|1|0.55|0;tertiary_supply_in|0|-3.263981539|64.584937242|0|-0.999550304|0.029986509|11.96|0.95|0.8|0.1;tertiary_air_out|-5.53035|6.654342491|52.554104336|0|0.112957868|-0.993599779|4.67326397|0.6|0.2|0.8;kiln_gas_out|0|0|25|0|0|-1|18.095573685|0.2|0.2|0.9;coal_in|0|0.033669104|60.797448325|0|0|1|0.034467921|0.55|0|0;axial_in|0|0.2165195|60.31|0|0|1|0.035743357|0.9|0|0;swirl_in|0|0.184814689|60.31|0|0|1|0.026647279|1|0.45|0.45;" ' boundaries: name|point|outward normal|area|rgb
 Const KFL_R11                      As Double  = -1#          ' the burner's x axis, kiln x [derived]
 Const KFL_R12                      As Double  = 0#           ' the burner's x axis, kiln y [derived]
 Const KFL_R13                      As Double  = 0#           ' the burner's x axis, kiln z [derived]
@@ -467,12 +467,16 @@ Private Sub TagFaces()
             cnt(hit) = cnt(hit) + 1: ar(hit) = ar(hit) + face.GetArea
             If nm(hit) = "secondary_air_in" Or nm(hit) = "tertiary_supply_in" Then
                 Paint face, P(hit, 7), P(hit, 8), P(hit, 9), 1#
+            ElseIf nm(hit) = "tertiary_air_out" Then
+                ' the tertiary mouth's end, where the duct carries on: opaque metallic grey as the duct (user, 30 Nov 2026)
+                Paint face, 0.66, 0.68, 0.71, 0#, True
             Else
                 Paint face, P(hit, 7), P(hit, 8), P(hit, 9)
             End If
         Else
             nWall = nWall + 1: aWall = aWall + face.GetArea
-            Paint face, 0.7, 0.7, 0.7
+            ' the walls opaque metallic grey, as the tertiary air duct (user, 30 Nov 2026); the boundaries stay see-through
+            Paint face, 0.66, 0.68, 0.71, 0#, True
         End If
     Next i
     For j = 0 To nF - 1
@@ -566,13 +570,15 @@ End Function
 
 ' Set through the property from a typed Double array, read back and checked.
 Private Sub Paint(face As SldWorks.Face2, ByVal r As Double, ByVal g As Double, ByVal b As Double, _
-                  Optional ByVal see As Double = 0.6)
+                  Optional ByVal see As Double = 0.6, Optional ByVal metal As Boolean = False)
     Dim m(8) As Double
     Dim got As Variant
     ' see-through (0.6) so the gas path can be looked along in the assembly;
-    ' the faces where two gas volumes meet fully (1: user, 23 Nov 2026)
+    ' the faces where two gas volumes meet fully (1: user, 23 Nov 2026);
+    ' metal: a higher specular and shininess for a metallic look
     m(0) = r: m(1) = g: m(2) = b
     m(3) = 1#: m(4) = 1#: m(5) = 0.3: m(6) = 0.3: m(7) = see: m(8) = 0#
+    If metal Then m(5) = 0.8: m(6) = 0.7
     face.MaterialPropertyValues = m
     got = face.MaterialPropertyValues
     If IsEmpty(got) Then Fail "a face reports no colour after one was set on it."

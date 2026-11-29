@@ -717,7 +717,11 @@ def _kiln_flame_sheet_consts(g):
     d, W, above, below = hd["depth"], hd["W"], hd["above"], hd["below"]
     seg, cw = co["segment_L"], co["width"]
     R, r_ta, z_cut, tip = 0.5 * kl["D"], f["r_ta"], f["z_cut"], f["tip"]
-    c_ta = at(f["h_ta"], above + f["L_ta"])
+    c_ta = f["ta_out"]                                      # the mouth face's centre (level duct out of the hood's upper section)
+    dk_ = f["ta_dir"]
+    w_ = (dk_[1] * 0.0 - dk_[2] * 0.0, dk_[2] * 1.0 - dk_[0] * 0.0, dk_[0] * 0.0 - dk_[1] * 1.0)   # dk x X
+    w_n = math.sqrt(sum(x * x for x in w_))
+    w_ = tuple(x / w_n for x in w_)
     bx = f["box"]
     out = [
         der("KFD_X0", bx[0], "the part's x min"), der("KFD_Y0", bx[1], "the part's y min (the hood's floor)"),
@@ -727,7 +731,7 @@ def _kiln_flame_sheet_consts(g):
         der("KFD_W", W, "hood inner width"), der("KFD_DEPTH", d, "hood depth"),
         der("KFD_SEG", seg, "cooler segment under the hood"),
         der("KFD_R", R, "kiln bore radius"), der("KFD_Z_CUT", z_cut, "kiln gas outlet, z"),
-        der("KFD_R_TA", r_ta, "tertiary air mouth radius"), der("KFD_Z_TA", c_ta[2], "its top face's centre, z"),
+        der("KFD_R_TA", r_ta, "tertiary air mouth radius"), der("KFD_Z_TA", c_ta[2], "its face's centre, z"),
         der("KFD_Z_TIP", tip[2], "burner tip, z"), der("KFD_TIP_TO_CUT", tip[2] - z_cut, "burner tip to the gas outlet"),
         der("KFD_Z_FRONT", at(d, 0.0)[2], "hood front wall at the kiln axis, z"),
     ]
@@ -735,16 +739,16 @@ def _kiln_flame_sheet_consts(g):
     out += pt("KFD_BACK", at(0.0, 0.5 * (above + 0.5 * kl["D"]), xs), "back wall's edge, side view")
     out += pt("KFD_FRONT", at(d, 0.5 * (above + 0.5 * kl["D"]), xs), "front wall's edge, side view")
     out += pt("KFD_ROOF", at(0.5 * f["h_ta"] - 0.5 * r_ta, above, xs), "roof's edge, side view")
-    out += [der("KFD_L_TA", f["L_ta"], "tertiary outlet run off the roof")]
-    out += pt("KFD_TAT", tuple(c_ta[i] + r_ta * 0.7071 * ((-1.0, 0.0, 0.0)[i] + Hd[i]) for i in range(3)),
-              "tertiary outlet's top circle, a point on it (side view)")
+    out += [der("KFD_L_TA", f["L_ta"], "tertiary outlet run out of the hood's side wall")]
+    out += pt("KFD_TAT", tuple(c_ta[i] + r_ta * 0.7071 * (w_[i] - (1.0, 0.0, 0.0)[i]) for i in range(3)),
+              "tertiary outlet's face circle, a point on it (the face is square to the kiln's x)")
     out += pt("KFD_BORE", (-0.7071 * R, 0.7071 * R, z_cut), "kiln gas outlet circle, a point on it")
-    out += pt("KFD_TA", tuple(c_ta[i] + r_ta * 0.7071 * ((1.0, 0.0, 0.0)[i] + Hd[i]) for i in range(3)),
+    out += pt("KFD_TA", tuple(c_ta[i] + r_ta * 0.7071 * (w_[i] + (1.0, 0.0, 0.0)[i]) for i in range(3)),
               "tertiary air mouth circle, a point on it")
     r_tipline = -0.5 * (ch["axial_plenum"][1] + 0.5 * pg.kiln_burner_body(g)["D_tip"])
     out += pt("KFD_TIPL", (0.0, r_tipline, tip[2]), "burner tip face's cut edge, A-A")
     out += pt("KFD_CUTL", (0.0, -0.5 * R, z_cut), "kiln gas outlet's cut edge, A-A")
-    out += pt("KFD_SEC_T", at(d, above + f["L_ta"] + 1.5), "A-A's cutting line, top (front view; over the tertiary outlet)")
+    out += pt("KFD_SEC_T", at(d, f["u_ta"] + r_ta + 1.5), "A-A's cutting line, top (front view; over the hood's upper section)")
     out += pt("KFD_SEC_B", at(d, -below - 0.8), "A-A's cutting line, bottom (front view)")
     out += _table_consts("kiln_flame", dkf.params(g), dkf.ORDER)
     return out
@@ -1147,21 +1151,19 @@ def meal_pipes_bas(g):
     return out
 
 
+TAD_CHUNKS = 48
+
+
 def ta_duct_bas(g):
     """ta_duct.bas: the plant's tertiary air duct (plant_geometry.
     tertiary_air_duct_bodies()) as meal_pipes_bas, joined from TAD_1, TAD_2."""
     recs = ["|".join([b["name"], b["kind"]] + [_fixed(q) for q in list(b["p"]) + [b["V"]] + list(b["box"]) + list(b["rgb"])]) + ";"
             for b in pg.tertiary_air_duct_bodies(g)]
-    chunks, cur = [], ""
-    for rec in recs:
-        if len(cur) + len(rec) > 900:
-            chunks.append(cur)
-            cur = ""
-        cur += rec
-    chunks.append(cur)
-    if len(chunks) > 2:
-        raise ValueError(f"ta_duct: {len(chunks)} chunks, the macro joins 2")
-    chunks += [""] * (2 - len(chunks))
+    text = "".join(recs)                               # a record may run over two constants: the macro joins them all
+    chunks = [text[i:i + 880] for i in range(0, len(text), 880)] or [""]
+    if len(chunks) > TAD_CHUNKS:
+        raise ValueError(f"ta_duct: {len(chunks)} chunks, the macro joins {TAD_CHUNKS}")
+    chunks += [""] * (TAD_CHUNKS - len(chunks))
     out = [der("N_BODIES", len(recs), "bodies in the part")]
     out += [Const(f"TAD_{i + 1}", c, "plant_geometry.tertiary_air_duct_bodies() bodies", kind="String")
             for i, c in enumerate(chunks)]

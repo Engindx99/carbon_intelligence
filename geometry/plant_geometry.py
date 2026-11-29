@@ -2002,6 +2002,45 @@ def kiln_burner_placement(g):
             "z_castable_end": z_cast_end, "castable_past_front": z_cast_end - z_front}
 
 
+def _ta_line(g, Bw):
+    """The tertiary air duct's corner path (user, 30 Nov 2026: one smooth swept solid, lengthened and curved so that its trestles
+    stand beside the kiln): the mouth's axis through the hood's back wall point Bw (the plant frame) runs parallel to the kiln in
+    plan (along the stub's flow direction tE), rising, to the corner C0 (L_ta + mouth_run_L from Bw: the duct leaves the hood
+    square to its back wall); then to C1 on the lateral track (x = +-lateral_x, on the side of the calciner inlet, clear of the
+    kiln), jog_in_L along the kiln; the track runs parallel to the kiln to C2; the duct returns across to C3 on the inlet's own
+    axis (x, z of E), jog_out_L along the kiln, then runs level into the stub. z rises evenly with the path's plan length from Bw
+    up to the inlet's height at C3 (the mouth's slope is that rise). Every corner is turned by a tangent arc of bend_R_over_D x D.
+    Returns the corners, the mouth axis' unit vector d0, E, tE and the bore radius r."""
+    tai = calciner_inlets(g)["tertiary_air"]
+    c = g["tertiary_air_duct"]
+    fk = round(math.cos(math.radians(v(g["layout"]["kiln_turn_deg"]))))
+    E = (fk * tai["centre"][0], fk * tai["centre"][1], layout(g)["z_calciner_throat"] + tai["centre"][2])
+    tE = (0.0, float(fk), 0.0)
+    D = tai["D"]
+    R = v(c["bend_R_over_D"]) * D
+    Lf = v(c["final_straight_over_D"]) * D
+    L0 = v(g["kiln_hood"]["tertiary_outlet_L_over_D"]) * D + v(c["mouth_run_L"])   # Bw to C0, along the mouth's axis
+    sx = 1.0 if E[0] >= 0.0 else -1.0
+    xr = sx * v(c["lateral_x"])
+    y3 = E[1] - tE[1] * (Lf + v(c["final_pad"]))
+    gam = 0.0
+    for _ in range(40):
+        y0 = Bw[1] + tE[1] * L0 * math.cos(gam)
+        y1 = y0 + tE[1] * v(c["jog_in_L"])
+        y2 = y3 - tE[1] * v(c["jog_out_L"])
+        if (y2 - y1) * tE[1] <= 0.0:
+            raise ValueError("tertiary_air_duct: the lateral track has no length (jog_in_L + jog_out_L too long)")
+        plan = [(Bw[0], Bw[1]), (Bw[0], y0), (xr, y1), (xr, y2), (E[0], y3)]
+        sp = [0.0]
+        for q in range(1, 5):
+            sp.append(sp[-1] + math.dist(plan[q], plan[q - 1]))
+        gam = math.atan((E[2] - Bw[2]) / sp[4])
+    zc = [Bw[2] + (E[2] - Bw[2]) * sp[q] / sp[4] for q in range(5)]
+    C = [(plan[q][0], plan[q][1], zc[q]) for q in (1, 2, 3, 4)]
+    d0 = (0.0, tE[1] * math.cos(gam), math.sin(gam))
+    return {"C": C, "d0": d0, "E": E, "tE": tE, "r": 0.5 * D, "R": R, "gamma": gam}
+
+
 def kiln_flame(g):
     """The flame zone's CFD fluid volume (user decision, 23 Nov 2026): the
     hood's inside, the kiln's bore from its end back over the burning zone
@@ -2083,15 +2122,89 @@ def kiln_flame(g):
         foot = at(0.5 * depth, -below, s_ * 0.5 * cw)
         c = tuple(foot[i] + 0.5 * L_w * t[i] + 0.5 * T_w * n[i] for i in range(3))
         fbox(nm, c, Hd, t, n, depth + 2.0, L_w, T_w)
+        # the void's highest point over the kiln axis (its corners' u): the tertiary side bay keeps above it
+        u_hop = max(sum((c[i] + a1 * 0.5 * L_w * t[i] + a2 * 0.5 * T_w * n[i] - K[i]) * U[i] for i in range(3))
+                    for a1 in (-1, 1) for a2 in (-1, 1))
+        u_hop_max = u_hop if s_ == 1.0 else max(u_hop_max, u_hop)
     # the tertiary air duct's mouth on the roof, over segment 2
     r_ta = 0.5 * calciner_inlets(g)["tertiary_air"]["D"]
     h_ta = co["hood_L"] - 0.5 * seg
     if h_ta + r_ta > depth or h_ta - r_ta < 0.0:
         raise ValueError("kiln_flame: the tertiary air mouth does not fit on the hood's roof")
-    # its first run straight up, L_ta long (model: the outlet clear of the hood's recirculation)
+    # the tertiary air duct is ONE smooth swept solid (user, 30 Nov 2026: no separate bends or pipes; the reference photo: an
+    # inclined duct on lattice towers). Its axis
+    # leaves the hood's back wall (h = 0) on the side of the inlet, against the side wall, tertiary_mouth_raise over the
+    # roof-flush height, and runs along _ta_line()'s straight (the raise keeps it clear of the kiln's tyres); the hood
+    # has an upper section (kind fbox "hood_riser") over the mouth's inner end where the mouth is over the roof. The mouth's
+    # run (L_ta) goes on outside the hood and carries the outlet face.
     L_ta = v(g["kiln_hood"]["tertiary_outlet_L_over_D"]) * 2.0 * r_ta
-    cyl("tertiary_air_mouth", at(h_ta, above - 0.001), U, r_ta, L_ta + 0.001)
-    faces.append(("tertiary_air_out", at(h_ta, above + L_ta), U, math.pi * r_ta * r_ta, (0.6, 0.2, 0.8)))
+    tai = calciner_inlets(g)["tertiary_air"]
+    s_ta = 1.0 if tai["centre"][0] >= 0.0 else -1.0
+    c_ta = v(g["kiln_hood"]["tertiary_mouth_roof_clearance"])
+    x_extra = v(g["kiln_hood"]["tertiary_side_extra"])                       # user, 30 Nov 2026: the hood reaches this much further out on the duct's side
+    q_out = 0.5 * W + x_extra                                                # the side bay's outer wall (+ outward, on the duct's side)
+    x_ta = s_ta * (q_out - r_ta - c_ta)
+    kp = next(q for q in tower_placement(g)["parts"] if q["name"] == "kiln_outlet")
+    fk_ = round(math.cos(math.radians(v(g["layout"]["kiln_turn_deg"]))))
+    Ew = (fk_ * tai["centre"][0], fk_ * tai["centre"][1], layout(g)["z_calciner_throat"] + tai["centre"][2])
+
+    def to_w(pk):
+        return tuple(kp["o"][j] + sum(pk[i] * kp["R"][i][j] for i in range(3)) for j in range(3))
+
+    u_ta = above - r_ta - c_ta + v(g["kiln_hood"]["tertiary_mouth_raise"])   # the axis' height over the kiln axis at the back wall
+    Bk = at(0.0, u_ta, x_ta)                                                 # where the axis crosses the back wall
+    Bw = to_w(Bk)
+    dw = _ta_line(g, Bw)["d0"]
+    dk = tuple(sum(dw[j] * kp["R"][i][j] for j in range(3)) for i in range(3))   # the axis in the kiln frame
+    dh = sum(dk[i] * Hd[i] for i in range(3))
+    if dh > -0.2:
+        raise ValueError("kiln_flame: the tertiary duct's line does not leave the hood's back wall")
+    # the mouth starts just inside the side bay's back wall (its tilted start disc wholly inside the bay) and runs L_ta out of it
+    tilt = math.acos(max(-1.0, min(1.0, -dh)))                               # the axis against the back wall's normal
+    e_in = r_ta * math.tan(tilt) + c_ta
+    base = tuple(Bk[i] - e_in * dk[i] for i in range(3))
+    # the side bay ("hood_riser", fbox; user, 30 Nov 2026: "increase the hood's escape to the left", "the rib wide"): out of the
+    # hood's side wall to x_extra beyond it, from the back wall over the tertiary segment (to h_ta + r + 3c), from its floor's
+    # foot up over the mouth. Its floor is a ramp (tertiary_bay_floor_deg, so clinker dust slides back into the hood) from the
+    # hood's side wall at the foot out and up to the bay's outer wall, clear under the mouth: the box less a turned void
+    # ("void_bay_ramp") under the ramp, wholly outside the hood (it touches it only along the foot's line)
+    phi = math.radians(v(g["kiln_hood"]["tertiary_bay_floor_deg"]))
+    q_ta = q_out - r_ta - c_ta
+    u_mb = u_ta + e_in * abs(sum(dk[i] * U[i] for i in range(3))) + 0.1      # the margin for the axis' rise across the bay
+    u_lo = min(u_ta - c_ta - 0.1 - math.sqrt(max(0.0, 2.0 * r_ta * sv - sv * sv)) - (q_ta + r_ta - sv - 0.5 * W) * math.tan(phi)
+               for sv in [2.0 * r_ta * k / 200 for k in range(201)])
+    u_top = u_ta + r_ta + 3.0 * c_ta + (u_mb - u_ta)
+    if u_lo < u_hop_max + 0.05:
+        raise ValueError(f"kiln_flame: the tertiary side bay's floor foot (u {u_lo:.2f} m) is not over the hopper's cut "
+                         f"(u {u_hop_max:.2f} m): raise kiln_hood.tertiary_mouth_raise")
+    dr = depth                                                               # the bay over the hood's whole depth (a closed hood)
+    q_in = 0.5 * W - 0.05
+    fbox("hood_riser", at(0.5 * dr, 0.5 * (u_lo + u_top), s_ta * 0.5 * (q_in + q_out)), Hd, U, X, dr, u_top - u_lo, q_out - q_in)
+    # the closed hood's roof (user, 30 Nov 2026: no step between the bay and the hood): a slope from the bay's top at its inner side
+    # down across the hood to the far side wall's top, over the whole depth: the hood's box up to the bay's top less a turned void above the slope
+    # ("void_hood_roof"; the slope rises towards the bay, so the bay and the hood under the roof stay below it)
+    q_far = -0.5 * W
+    psi = math.atan2(u_top - above, q_in - q_far)
+    # the hood's box itself reaches up to the bay's top (no separate roof piece: no seam at the old roof's height on the walls)
+    i_h = next(i for i, b in enumerate(bodies) if b["name"] == "hood")
+    bodies.pop(i_h)
+    fbox("hood", at(0.5 * depth, 0.5 * (u_top - below)), Hd, U, X, depth, u_top + below, W)
+    bodies.insert(i_h, bodies.pop())
+    tr_ = tuple(s_ta * math.cos(psi) * X[i] + math.sin(psi) * U[i] for i in range(3))     # up the slope, towards the bay
+    nr_ = tuple(-s_ta * math.sin(psi) * X[i] + math.cos(psi) * U[i] for i in range(3))    # out of the fluid, over it
+    L_s = (q_in - q_far) / math.cos(psi)
+    mid = at(0.5 * depth, 0.5 * (above + u_top), s_ta * 0.5 * (q_far + q_in))
+    T_s = 6.0
+    fbox("void_hood_roof", tuple(mid[i] + 0.5 * T_s * nr_[i] for i in range(3)), Hd, tr_, nr_, depth + 2.0, L_s + 4.0, T_s)
+    tq = tuple(s_ta * math.cos(phi) * X[i] + math.sin(phi) * U[i] for i in range(3))     # up the ramp, outward
+    nq = tuple(s_ta * math.sin(phi) * X[i] - math.cos(phi) * U[i] for i in range(3))     # out of the fluid, under it
+    foot = at(0.5 * dr, u_lo, s_ta * 0.5 * W)
+    L_r = (q_out - 0.5 * W) / math.cos(phi) + 1.0
+    T_r = 6.0
+    fbox("void_bay_ramp", tuple(foot[i] + 0.5 * L_r * tq[i] + 0.5 * T_r * nq[i] for i in range(3)), Hd, tq, nq, dr + 2.0, L_r, T_r)
+    cyl("tertiary_air_mouth", base, dk, r_ta, e_in + L_ta)
+    out_c = tuple(Bk[i] + L_ta * dk[i] for i in range(3))
+    faces.append(("tertiary_air_out", out_c, dk, math.pi * r_ta * r_ta, (0.6, 0.2, 0.8)))
     # the clinker bed: no material in the volume (user decision, 23 Nov 2026:
     # the bore whole, as CEMCAP/SINTEF's kiln CFD). The strip of the bore's
     # wall under the bed (its chord, kiln_bed()) is a region the CFD gives
@@ -2137,7 +2250,7 @@ def kiln_flame(g):
     return {
         "L_flame_est": L_est, "L_tip_to_cut": L_tip,
         "bodies": bodies, "faces": faces, "box": box, "z_cut": z_cut, "L_flame": kl["burning_L"],
-        "alpha": alpha, "Hd": Hd, "U": U, "tip": tip, "h_ta": h_ta, "r_ta": r_ta, "L_ta": L_ta, "bed": bd,
+        "alpha": alpha, "Hd": Hd, "U": U, "tip": tip, "h_ta": h_ta, "r_ta": r_ta, "L_ta": L_ta, "u_ta": u_ta, "s_ta": s_ta, "ta_dir": dk, "ta_out": out_c, "bed": bd,
         "bed_strip": bed_strip, "floor_split": floor_split,
         "groups": {"flame": {"box": box, "V": None, "n": len(bodies)}},
     }
@@ -2687,54 +2800,34 @@ def meal_routes(g):
 
 
 def tertiary_air_duct(g):
-    """The tertiary air duct as the plant has it (user, 24 Nov 2026: "TA
-    bağlayalım"; route: rise, then one straight run along the kiln), in
-    the plant frame: from the hood's tertiary mouth face (kiln_flame's
-    tertiary_air_out, on top of its vertical run, carried by the
-    kiln_outlet part's placement) through a bend of bend_R_over_D x D in
-    the vertical plane towards the calciner, then straight to the
-    calciner's tertiary inlet face (its stub's end, calciner_inlets()),
-    r on into the stub. The bend's arc drawn as bend_pieces chords. The
-    run's slope is whatever the two ends leave (+ rising to the
-    calciner); its plan angle off the kiln's axis the inlet's x offset."""
+    """The tertiary air duct as the plant has it (user, 30 Nov 2026: ONE smooth swept solid, no separate bends or pipes), in
+    the plant frame: from the hood mouth's outlet face (kiln_flame's tertiary_air_out, carried by the kiln_outlet part's
+    placement) along the mouth's axis and _ta_line()'s corners (each turned by a tangent arc), level into the stub, r past the
+    inlet's face. "path": the dense centreline. Also the clearance of the path to the kiln's tyres."""
     tp = tower_placement(g)
     k = next(q for q in tp["parts"] if q["name"] == "kiln_outlet")
-    face = next(f for f in kiln_flame(g)["faces"] if f[0] == "tertiary_air_out")
+    f = kiln_flame(g)
+    face = next(q for q in f["faces"] if q[0] == "tertiary_air_out")
     P0 = tuple(k["o"][j] + sum(face[1][i] * k["R"][i][j] for i in range(3)) for j in range(3))
-    n0 = tuple(sum(face[2][i] * k["R"][i][j] for i in range(3)) for j in range(3))
-    if abs(n0[2] - 1.0) > 1e-9:
-        raise ValueError("tertiary_air_duct: the hood's mouth is not vertical")
-    ta = calciner_inlets(g)["tertiary_air"]
-    z0 = layout(g)["z_calciner_throat"]
-    fk = round(math.cos(math.radians(v(g["layout"]["kiln_turn_deg"]))))
-    E = (fk * ta["centre"][0], fk * ta["centre"][1], z0 + ta["centre"][2])
-    D = ta["D"]
-    r = 0.5 * D
-    Rb = v(g["tertiary_air_duct"]["bend_R_over_D"]) * D
-    n = int(v(g["tertiary_air_duct"]["bend_pieces"]))
-    hx, hy = E[0] - P0[0], E[1] - P0[1]
-    hn = math.hypot(hx, hy)
-    h = (hx / hn, hy / hn, 0.0)
-    beta = 0.0
-    for _ in range(50):          # the run's slope, from where the bend ends
-        phi = 0.5 * math.pi - beta
-        S = tuple(P0[i] + Rb * (h[i] * (1.0 - math.cos(phi)) + (math.sin(phi) if i == 2 else 0.0)) for i in range(3))
-        beta = math.atan2(E[2] - S[2], math.hypot(E[0] - S[0], E[1] - S[1]))
-    pts = [P0]
-    for j in range(1, n + 1):
-        ps = phi * j / n
-        pts.append(tuple(P0[i] + Rb * (h[i] * (1.0 - math.cos(ps)) + (math.sin(ps) if i == 2 else 0.0)) for i in range(3)))
-    d = tuple(E[i] - S[i] for i in range(3))
-    L = math.sqrt(sum(x * x for x in d))
-    pts.append(tuple(E[i] + r * d[i] / L for i in range(3)))
-    # the run against the calciner's stub axis (+y): the angle it comes in at
-    inc = math.degrees(math.acos(d[1] / L))
-    length = Rb * phi + L
-    return {"D": D, "pts": pts, "start": P0, "end": E, "S": S, "h": h, "phi": phi, "Rb": Rb,
-            "d": tuple(x / L for x in d), "run_slope_deg": math.degrees(beta),
-            "run_slope_pct": 100.0 * math.tan(beta), "run_L": L, "bend_deg": math.degrees(phi),
-            "plan_deg": math.degrees(math.atan2(-hx, hy)), "inlet_angle_deg": inc,
-            "length": length, "volume": math.pi * r * r * length}
+    d0 = tuple(sum(face[2][i] * k["R"][i][j] for i in range(3)) for j in range(3))
+    Bw = tuple(P0[j] - f["L_ta"] * d0[j] for j in range(3))
+    ln = _ta_line(g, Bw)
+    if max(abs(ln["d0"][j] - d0[j]) for j in range(3)) > 1e-9:
+        raise ValueError("tertiary_air_duct: the mouth's axis is not the duct's line")
+    r, E, tE = ln["r"], ln["E"], ln["tE"]
+    Eend = tuple(E[j] + r * tE[j] for j in range(3))
+    corners = [P0] + list(ln["C"]) + [Eend]
+    pts, ts = _fillet_path(corners, ln["R"], step=0.05)
+    length = float(np.linalg.norm(np.diff(pts, axis=0), axis=1).sum())
+    kr = kiln_rotax(g)
+    clear = []
+    for zt in (kr["z_tyre_inlet"], kr["z_tyre_outlet"]):
+        Q = np.array([k["o"][j] + zt * k["R"][2][j] for j in range(3)])
+        clear.append(float(np.linalg.norm(pts - Q, axis=1).min()) - r - kr["r_tyre"])
+    run_L = math.dist(P0, ln["C"][0]) - ts[1]                             # the mouth's straight, to the first arc
+    return {"D": 2.0 * r, "start": P0, "end": E, "d": d0, "C": ln["C"], "ts": ts, "tE": tE, "path": pts, "length": length,
+            "run_L": run_L, "tyre_clearance": tuple(clear), "run_slope_deg": math.degrees(math.asin(d0[2])),
+            "x_max": float(np.abs(pts[:, 0]).max()), "volume": math.pi * r * r * length}
 
 
 def _polyline_bodies(prefix, pts, r, rgb):
@@ -2767,35 +2860,130 @@ def _polyline_bodies(prefix, pts, r, rgb):
 
 
 def tertiary_air_duct_bodies(g):
-    """ta_duct.bas's bodies (user, 30 Nov 2026: the bend drawn in chords showed their seams): the bend one
-    true torus segment (kind "bend": start P0, the plane's horizontal direction h, the bend radius, the
-    turn, the bore's radius; it starts going up and turns towards h), then the straight run, one cylinder
-    from the bend's end S, r on into the calciner's stub."""
+    """ta_duct.bas's bodies: the duct, ONE swept solid (kind "tsweep": a circle swept along a smooth curve through the path's
+    points, in the frame whose z is the mouth's axis), the expansion bands along the path and the lattice trestles under it."""
     t = tertiary_air_duct(g)
-    r, Rb, phi, h = 0.5 * t["D"], t["Rb"], t["phi"], t["h"]
-    P0, S, d = t["start"], t["S"], t["d"]
-    # the bend's exact extent: along each axis the centreline's coordinate +- r sqrt(1 - T_e^2), T the unit tangent,
-    # extremised over the turn (the two end discs included); the centreline c(psi) = P0 + Rb (h (1 - cos psi) + z sin psi)
-    n = 20000
-    lo, hi = [1e30] * 3, [-1e30] * 3
-    for j in range(n + 1):
-        ps = phi * j / n
-        tan = tuple(h[i] * math.sin(ps) + (math.cos(ps) if i == 2 else 0.0) for i in range(3))
-        for i in range(3):
-            c = P0[i] + Rb * (h[i] * (1.0 - math.cos(ps)) + (math.sin(ps) if i == 2 else 0.0))
-            w = r * math.sqrt(max(0.0, 1.0 - tan[i] ** 2))
-            lo[i], hi[i] = min(lo[i], c - w), max(hi[i], c + w)
-    rgb = (0.6, 0.2, 0.8)
-    bend = {"name": "ta_duct_1", "kind": "bend", "p": tuple(P0) + tuple(h) + (Rb, phi, r),
-            "V": math.pi * r * r * Rb * phi, "box": tuple(lo) + tuple(hi), "rgb": rgb}
-    L = math.dist(S, tuple(pts_end for pts_end in t["pts"][-1]))
-    end = t["pts"][-1]
-    half = tuple(r * math.sqrt(max(0.0, 1.0 - x * x)) for x in d)
-    rlo = tuple(min(a, b) - w for a, b, w in zip(S, end, half))
-    rhi = tuple(max(a, b) + w for a, b, w in zip(S, end, half))
-    run = {"name": "ta_duct_2", "kind": "cyl", "p": tuple(S) + tuple(d) + (r, L),
-           "V": math.pi * r * r * L, "box": rlo + rhi, "rgb": rgb}
-    return [bend, run]
+    r, P0, s_, pts = 0.5 * t["D"], np.array(t["start"]), np.array(t["d"]), t["path"]
+    zhat = np.array([0.0, 0.0, 1.0])
+    m_ = np.cross(zhat, s_)
+    m_ /= np.linalg.norm(m_)
+    a_ = np.cross(s_, m_)
+    seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+    cum = np.concatenate([[0.0], np.cumsum(seg)])
+    # the sweep's N_SWEEP points, even along the path's length (closer to SolidWorks' spline than a curvature weighting), the ends kept
+    tg = np.gradient(pts, axis=0)
+    tg /= np.linalg.norm(tg, axis=1)[:, None]
+    kap = np.zeros(len(pts))
+    kap[1:-1] = np.linalg.norm(tg[2:] - tg[:-2], axis=1) / (cum[2:] - cum[:-2])
+    wgt = np.concatenate([[0.0], np.cumsum(0.5 * (kap[1:] + kap[:-1]) * 0.0 * seg + seg)])
+    nodes = np.interp(np.linspace(0.0, wgt[-1], N_SWEEP), wgt, cum)
+    cps = np.stack([np.interp(nodes, cum, pts[:, c]) for c in range(3)], axis=1) - P0
+    canon = np.stack([cps @ m_, cps @ a_, cps @ s_], axis=1)
+    flat = [float(x) for q in canon for x in q]
+    duct = {"name": "ta_duct_1", "kind": "tsweep", "p": tuple(P0) + tuple(s_) + tuple(m_) + tuple(flat) + (r,),
+            "V": math.pi * r * r * t["length"], "box": _tube_box(pts, r), "rgb": (0.66, 0.68, 0.71)}   # metallic grey (user, 30 Nov 2026)
+    return [duct] + _ta_bands(g, pts, cum, r) + _ta_towers(g, pts, r)
+
+
+def _cyl_rec(name, a, b, rr, rgb):
+    dv = np.array(b, float) - np.array(a, float)
+    Ln = float(np.linalg.norm(dv))
+    u = dv / Ln
+    half = rr * np.sqrt(np.maximum(0.0, 1.0 - u * u))
+    lo = np.minimum(a, b) - half
+    hi = np.maximum(a, b) + half
+    return {"name": name, "kind": "cyl", "p": tuple(float(x) for x in a) + tuple(float(x) for x in u) + (rr, Ln),
+            "V": math.pi * rr * rr * Ln, "box": tuple(float(x) for x in lo) + tuple(float(x) for x in hi), "rgb": rgb}
+
+
+def _ta_bands(g, pts, cum, r):
+    """The duct's expansion-joint bands (kind "tring": base, axis, inner r, outer r, width; hollow rings round the duct, outside
+    the bore wall; user, 30 Nov 2026: as the reference image), band_first on at band_spacing along the path, the ring's axis the
+    path's tangent there; none within 2 m of the path's end."""
+    c = g["tertiary_air_duct"]
+    w, tb = v(c["band_width"]), v(c["band_thickness"])
+    ro = r + tb
+    out = []
+    k, sc = 0, v(c["band_first"])
+    tg = np.gradient(pts, axis=0)
+    tg /= np.linalg.norm(tg, axis=1)[:, None]
+    while sc + 0.5 * w <= cum[-1] - 2.0:
+        k += 1
+        i = int(np.searchsorted(cum, sc))
+        d = tg[i]
+        base = pts[i] - 0.5 * w * d
+        end = base + w * d
+        half = ro * np.sqrt(np.maximum(0.0, 1.0 - d * d))
+        out.append({"name": f"ta_band_{k}", "kind": "tring",
+                    "p": tuple(float(x) for x in base) + tuple(float(x) for x in d) + (r, ro, w),
+                    "V": math.pi * (ro * ro - r * r) * w,
+                    "box": tuple(float(x) for x in np.minimum(base, end) - half) + tuple(float(x) for x in np.maximum(base, end) + half),
+                    "rgb": (0.48, 0.50, 0.53)})                          # darker grey than the duct
+        sc += v(c["band_spacing"])
+    return out
+
+
+def _ta_towers(g, pts, r):
+    """The duct's trestles (user, 30 Nov 2026: four vertical square profiles, square frames round them between; envelope bodies,
+    no structural analysis), where the path is at least tower_min_x from the kiln's axis (x), at least tower_spacing apart along
+    y; of those sites tower_count at most, the two end ones kept: four legs (square tower_member, on the corners of a tower_w
+    square under the duct) from the ground to the top plate, a square frame of four beams between them every tower_ring_spacing
+    up from the ground (the top one under the plate), X braces in every panel of each face, the top plate and the duct's
+    saddle block."""
+    c = g["tertiary_air_duct"]
+    zg = v(c["ground_z"])
+    tw, mb, tp_, rs = v(c["tower_w"]), v(c["tower_member"]), v(c["tower_plate_t"]), v(c["tower_ring_spacing"])
+    br = v(c["tower_brace_r"])
+    sw, sl, sh = v(c["portal_saddle_w"]), v(c["portal_saddle_l"]), v(c["portal_saddle_h"])
+    xmin, sp, nmax = v(c["tower_min_x"]), v(c["tower_spacing"]), int(v(c["tower_count"]))
+    grey = (0.66, 0.68, 0.71)                               # metallic grey, as the duct (user, 30 Nov 2026)
+    ys, xs, zs = pts[::-1, 1], pts[::-1, 0], pts[::-1, 2]            # y falls along the path
+    placed = []
+    for y in np.arange(ys[-1] - 2.0, ys[0] + 2.0, -0.25):
+        if not ys[0] < y < ys[-1] or any(abs(y - q) < sp for q in placed):
+            continue
+        if abs(float(np.interp(y, ys, xs))) < xmin:
+            continue
+        placed.append(float(y))
+    if len(placed) > nmax:                               # more sites than trestles: keep the end ones, the rest evenly between
+        placed = [placed[int(round(q))] for q in np.linspace(0, len(placed) - 1, nmax)]
+    out = []
+
+    def bx(name, x0, x1, y0, y1, z0, z1):
+        out.append({"name": name, "kind": "box", "p": (x0, x1, y0, y1, z0, z1), "V": (x1 - x0) * (y1 - y0) * (z1 - z0),
+                    "box": (x0, y0, z0, x1, y1, z1), "rgb": grey})
+
+    for n, y in enumerate(placed, start=1):
+        xa, za = float(np.interp(y, ys, xs)), float(np.interp(y, ys, zs))
+        top = za - r - 0.08                                  # the saddle's top, just under the bore (the path may slope under it)
+        sb = top - sh
+        pb = sb - tp_                                        # the plate's bottom = the legs' top
+        if pb <= zg + rs:
+            raise ValueError(f"tertiary_air_duct: trestle {n} at y = {y:.1f} m: no height under the duct")
+        h = 0.5 * tw                                         # the legs' centres at +-h
+        bx(f"ta_tower_{n}_saddle", xa - 0.5 * sw, xa + 0.5 * sw, y - 0.5 * sl, y + 0.5 * sl, sb, top)
+        hp = h + 0.5 * mb
+        bx(f"ta_tower_{n}_plate", xa - hp, xa + hp, y - hp, y + hp, pb, sb)
+        for q, (i, j) in enumerate(((1, 1), (1, -1), (-1, -1), (-1, 1)), start=1):
+            bx(f"ta_tower_{n}_leg_{q}", xa + i * h - 0.5 * mb, xa + i * h + 0.5 * mb, y + j * h - 0.5 * mb, y + j * h + 0.5 * mb, zg, pb)
+        levels = list(np.arange(zg + rs, pb - 0.5 * rs, rs)) + [pb - mb]       # the frames' bottoms; the top one under the plate
+        # X braces (user, 30 Nov 2026): in every panel of each face (ground to the first frame, frame to frame), two round
+        # diagonals corner to corner in the face's plane through the legs' centre lines
+        cs = ((1, 1), (1, -1), (-1, -1), (-1, 1))
+        zp = [zg] + [z0 + mb for z0 in levels]                                 # a panel from zp[k] up to the next frame's bottom
+        for k in range(len(levels)):
+            za_, zb_ = zp[k], levels[k]
+            for q in range(4):
+                (i0, j0), (i1, j1) = cs[q], cs[(q + 1) % 4]
+                pa0, pa1 = (xa + i0 * h, y + j0 * h), (xa + i1 * h, y + j1 * h)
+                out.append(dict(_cyl_rec(f"ta_tower_{n}_x{k + 1}_{q + 1}a", (pa0[0], pa0[1], za_), (pa1[0], pa1[1], zb_), br, grey)))
+                out.append(dict(_cyl_rec(f"ta_tower_{n}_x{k + 1}_{q + 1}b", (pa1[0], pa1[1], za_), (pa0[0], pa0[1], zb_), br, grey)))
+        for k, z0 in enumerate(levels, start=1):
+            z1 = z0 + mb
+            for sgn, tag in ((1, "p"), (-1, "m")):           # between the legs' inner faces: two along x, two along y
+                bx(f"ta_tower_{n}_f{k}_x{tag}", xa - h + 0.5 * mb, xa + h - 0.5 * mb, y + sgn * h - 0.5 * mb, y + sgn * h + 0.5 * mb, z0, z1)
+                bx(f"ta_tower_{n}_f{k}_y{tag}", xa + sgn * h - 0.5 * mb, xa + sgn * h + 0.5 * mb, y - h + 0.5 * mb, y + h - 0.5 * mb, z0, z1)
+    return out
 
 
 def meal_dispersion_boxes(g):

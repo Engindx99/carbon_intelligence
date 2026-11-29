@@ -7,6 +7,7 @@ from the source (step 4), the macros are held to it here.
 """
 
 import math
+import numpy as np
 import re
 import unittest
 import yaml
@@ -1517,7 +1518,10 @@ class TheFlameVolumeIsHoodBoreAndPlacedChannelsTest(unittest.TestCase):
     def test_the_volume_spans_the_bore_and_the_hood(self):
         x0, y0, z0, x1, y1, z1 = self.f["box"]
         self.assertAlmostEqual(z0, self.f["z_cut"])
-        self.assertAlmostEqual(x1 - x0, self.hd["W"])
+        # the hood's width and the side bay on the duct's side (user, 30 Nov 2026: tertiary_side_extra), the tertiary mouth's
+        # outside run reaching further across (it leaves along the duct's line): at least both
+        ex = pg.v(self.g["kiln_hood"]["tertiary_side_extra"]) if hasattr(self, "g") else pg.v(pg.load()["kiln_hood"]["tertiary_side_extra"])
+        self.assertGreaterEqual(x1 - x0, self.hd["W"] + ex - 1e-9)
         self.assertGreater(z1, self.k["L"] + self.hd["depth"] * math.cos(self.f["alpha"]) - 1e-6)
 
 
@@ -1612,17 +1616,25 @@ class TheTertiaryOutletIsClearOfTheHoodTest(unittest.TestCase):
     diameters up the duct, clear of the hood's recirculation (user,
     23 Nov 2026: 3 D)."""
 
-    def test_the_outlet_is_3_D_off_the_roof(self):
+    def test_the_outlet_is_3_D_off_the_back_wall_on_the_ducts_line(self):
+        # user, 30 Nov 2026: ONE smooth swept duct; its mouth runs out of the hood's back wall along the line to the calciner inlet's axis
         g = pg.load()
         f, hd = pg.kiln_flame(g), pg.kiln_hood(g)
         n = pg.v(g["kiln_hood"]["tertiary_outlet_L_over_D"])
         self.assertAlmostEqual(f["L_ta"], n * 2.0 * f["r_ta"])
         self.assertGreaterEqual(n, 3.0)
         _, p, nrm, a, _ = next(x for x in f["faces"] if x[0] == "tertiary_air_out")
-        # the face's height over the kiln axis, along the plant's up
-        up = sum((p[i] - (0.0, 0.0, pg.kiln(g)["L"])[i]) * f["U"][i] for i in range(3))
-        self.assertAlmostEqual(up, hd["above"] + f["L_ta"])
-        self.assertAlmostEqual(f["box"][4], p[1] + f["r_ta"] * abs(f["U"][2]), places=6)
+        self.assertAlmostEqual(math.dist(p, f["ta_out"]), 0.0)
+        self.assertAlmostEqual(a, math.pi * f["r_ta"] ** 2)
+        self.assertLess(sum(nrm[i] * f["Hd"][i] for i in range(3)), -0.9)          # back along the kiln
+        self.assertEqual(f["s_ta"] * pg.calciner_inlets(g)["tertiary_air"]["centre"][0] > 0.0, True)
+        # the duct's mouth straight starts at the face on that axis, its path ends in the inlet's face, and it is clear of the tyres
+        t = pg.tertiary_air_duct(g)
+        self.assertAlmostEqual(math.dist(t["path"][0], t["start"]), 0.0, places=6)
+        self.assertAlmostEqual(float(np.linalg.norm(t["path"][-1] - np.array([t["end"][j] + 0.5 * t["D"] * t["tE"][j] for j in range(3)]))), 0.0, places=6)
+        self.assertGreater(min(t["tyre_clearance"]), 0.3)
+        # the lateral track is beside the kiln: its piers reach |x| 4.5 (kiln_rotax), the trestles stand clear of them
+        self.assertGreater(t["x_max"], 4.5 + 0.5 * pg.v(g["tertiary_air_duct"]["tower_w"]))
 
 
 class TheFlameVolumeHoldsTheFlameTest(unittest.TestCase):
