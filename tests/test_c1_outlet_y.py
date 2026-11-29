@@ -202,7 +202,7 @@ class C1LevelYTest(unittest.TestCase):
     def test_arms_end_inside_the_neck_symmetric_about_its_axis(self):
         import numpy as np
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
-        n = 2 * self.y["arm_bend_chords"] + 3
+        n = 6
         for s in (1, 2):
             ends = [np.array(bodies[f"c1y_{s}_P{n}_{t}"]["axis"][1]) for t in "ab"]
             neck = bodies[f"c1y_{s}_NECK"]
@@ -216,7 +216,7 @@ class C1LevelYTest(unittest.TestCase):
     def test_arms_keep_their_axis_continuous_through_the_bends(self):
         import numpy as np
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
-        n = 2 * self.y["arm_bend_chords"] + 3
+        n = 6
         for t in "ab":
             for k in range(1, n):
                 a1 = np.array(bodies[f"c1y_1_P{k}_{t}"]["axis"][1])
@@ -226,7 +226,7 @@ class C1LevelYTest(unittest.TestCase):
     def test_no_falling_piece_and_one_flat_mouth(self):
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
         self.assertEqual(len(pg.c1_outlet_y_twin(self.g)["ends"]), 1)
-        self.assertEqual(sum(1 for b in bodies if b.startswith("c1y_1_")), 2 * (2 * self.y["arm_bend_chords"] + 3) + 1)
+        self.assertEqual(sum(1 for b in bodies if b.startswith("c1y_1_")), 2 * 6 + 1)
 
     def test_volume_between_the_union_and_the_sum(self):
         y = self.y

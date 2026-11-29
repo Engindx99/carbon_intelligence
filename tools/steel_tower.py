@@ -133,6 +133,11 @@ def c1_outlet_y_axes(g):
         if b["kind"] == "mcyl":                              # a mitred piece: its axis between the two mitre planes
             a0, a1 = (np.array(q) for q in b["axis"])
             out.append(Flat((a0, a1, b["p"][6])))
+        elif b["kind"] == "tbend":                           # a swept bend as two chords, with the arc's bulge as padding
+            s_, m_, Rb, phi, r = np.array(b["p"][3:6]), np.array(b["p"][6:9]), b["p"][9], b["p"][10], b["p"][11]
+            pts = [p + Rb * (s_ * math.sin(a) + m_ * (1.0 - math.cos(a))) for a in (0.0, 0.5 * phi, phi)]
+            pad = Rb * (1.0 - math.cos(0.25 * phi))
+            out += [Flat((pts[0], pts[1], r + pad)), Flat((pts[1], pts[2], r + pad))]
         elif b["kind"] == "cyl":
             d, r, length = np.array(b["p"][3:6]), b["p"][6], b["p"][7]
             out.append(Flat((p, p + d * length, r)))

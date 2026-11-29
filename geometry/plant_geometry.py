@@ -3707,7 +3707,18 @@ def _y_union(r_a, r_n, x_b, z_b, z_j, z_n0, z_n1, gamma, l_arm, nn=300):
 
 def _rec_cyl(p0, d, r, L):
     """A flat-ended cylinder record (axis from p0 along d, length L)."""
-    return {"kind": "cyl", "p": tuple(p0) + tuple(d) + (r, L), "V": math.pi * r * r * L, "box": _cyl_box(p0, d, r, L)}
+    return {"kind": "cyl", "p": tuple(p0) + tuple(d) + (r, L), "V": math.pi * r * r * L, "box": _cyl_box(p0, d, r, L),
+            "axis": (tuple(p0), tuple(p0[i] + d[i] * L for i in range(3)))}
+
+
+def _rec_tbend(P0, s, m, Rb, phi, r):
+    """A swept bend (kind "tbend"): a torus segment of centreline radius Rb and bore radius r from P0, leaving along the unit
+    vector s and turning through phi towards the unit vector m (square to s). The macro builds it in its own frame (start at
+    the origin along z, turning towards x: the record carries that frame's exact box) and moves it."""
+    cb = _bend_box((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), Rb, phi, r)
+    end = tuple(P0[i] + Rb * (s[i] * math.sin(phi) + m[i] * (1.0 - math.cos(phi))) for i in range(3))
+    return {"kind": "tbend", "p": tuple(P0) + tuple(s) + tuple(m) + (Rb, phi, r) + cb, "V": math.pi * r * r * Rb * phi,
+            "box": _bend_box(P0, m, s, Rb, phi, r), "axis": (tuple(P0), end)}
 
 
 def _rec_mcyl(a, d, r, L, plane_a, plane_b):
@@ -3728,6 +3739,17 @@ def _rec_mcyl(a, d, r, L, plane_a, plane_b):
 def _in_rec(x, y, z, b):
     """Membership of the points in a cylinder record (flat ends, or cut by its mitre planes)."""
     p = b["p"]
+    if b["kind"] == "tbend":
+        s_, m_ = np.array(p[3:6]), np.array(p[6:9])
+        a_ = np.cross(s_, m_)
+        cc = np.array(p[:3]) + p[9] * m_
+        qx, qy, qz = x - cc[0], y - cc[1], z - cc[2]
+        za = qx * a_[0] + qy * a_[1] + qz * a_[2]
+        um = -(qx * m_[0] + qy * m_[1] + qz * m_[2])                 # along the start radius (from the centre back to P0)
+        us = qx * s_[0] + qy * s_[1] + qz * s_[2]
+        rho = np.sqrt(um * um + us * us)
+        th = np.arctan2(us, um)
+        return (th >= 0.0) & (th <= p[10]) & ((rho - p[9]) ** 2 + za * za <= p[11] ** 2)
     ax = (x - p[0]) * p[3] + (y - p[1]) * p[4] + (z - p[2]) * p[5]
     dx, dy, dz = x - p[0], y - p[1], z - p[2]
     m = (dx * dx + dy * dy + dz * dz - ax * ax <= p[6] * p[6])
@@ -3776,26 +3798,39 @@ def _y2_plan(r_a, r_n, hs, v0, L1, sl, L0, gam, dip, Rb, nc, l_n):
         out += [tuple(d[i] * math.cos(j * ph2 / nc) + m2[i] * math.sin(j * ph2 / nc) for i in range(3)) for j in range(1, nc)]
         out += [hn]
         return out
-    return ts, lens, hn, {"t1": t1, "t2": t2, "tau1": tau1, "tau2": tau2, "s_ab": s_ab, "e": e, "ph1": ph1, "ph2": ph2}
+    return ts, lens, hn, {"t1": t1, "t2": t2, "tau1": tau1, "tau2": tau2, "s_ab": s_ab, "e": e, "ph1": ph1, "ph2": ph2, "Rb": Rb, "nc": nc,
+                          "v0": v0, "L1": L1, "L0": L0}
 
 
-def _y2_recs(ts_of, lens, hn, starts, r_a, r_n, l_n):
-    """The cylinder records of the level Y from the plan: {sg: [rec per segment]} (mitre planes at the joints) and the neck's."""
+def _y2_recs(ts_of, lens, hn, starts, r_a, r_n, l_n, info):
+    """The level Y's records from the plan: {sg: [P1, P2, P3 (mitred cylinders), the first swept bend, a straight, the second swept
+    bend]} and the neck's. The corners (sharp polyline) are on the plan's axes; the swept bends take the tangent lengths."""
     arms = {}
-    end = None
+    ends = []
+    h = (0.0, -1.0, 0.0)
+    t1, t2, Rb, e = info["t1"], info["t2"], info["Rb"], info["e"]
     for sg, p0 in starts.items():
         ts = ts_of(sg)
-        nodes = [tuple(p0)]
-        for k in range(len(ts)):
-            nodes.append(tuple(nodes[-1][i] + ts[k][i] * lens[k] for i in range(3)))
-        planes = [None]
-        for k in range(1, len(ts)):
-            nn = tuple(ts[k - 1][i] + ts[k][i] for i in range(3))
-            nl = math.sqrt(sum(x * x for x in nn))
-            planes.append((nodes[k], tuple(x / nl for x in nn)))
-        planes.append(None)
-        arms[sg] = [_rec_mcyl(nodes[k], ts[k], r_a, lens[k], planes[k], planes[k + 1]) for k in range(len(ts))]
-        end = tuple(0.5 * (end[i] + nodes[-1][i]) for i in range(3)) if end else nodes[-1]
+        d = ts[3 + info["nc"] - 1]                      # the arm's direction between the two bends
+        up, sl_ = ts[0], ts[1]
+        n1 = tuple(p0[i] + up[i] * info["v0"] for i in range(3))
+        n2 = tuple(n1[i] + sl_[i] * info["L1"] for i in range(3))
+        A = tuple(n2[i] + h[i] * info["L0"] for i in range(3))
+        pl1 = (n1, tuple(x / math.hypot(*(up[k] + sl_[k] for k in range(3))) for x in (up[k] + sl_[k] for k in range(3))))
+        pl2 = (n2, tuple(x / math.hypot(*(sl_[k] + h[k] for k in range(3))) for x in (sl_[k] + h[k] for k in range(3))))
+        T1 = tuple(A[i] - h[i] * t1 for i in range(3))
+        T2 = tuple(A[i] + d[i] * t1 for i in range(3))
+        B = tuple(A[i] + d[i] * info["s_ab"] for i in range(3))
+        T1B = tuple(B[i] - d[i] * t2 for i in range(3))
+        m1 = tuple((d[i] - h[i] * math.cos(info["ph1"])) / math.sin(info["ph1"]) for i in range(3))
+        m2 = tuple((hn[i] - d[i] * math.cos(info["ph2"])) / math.sin(info["ph2"]) for i in range(3))
+        recs = [_rec_mcyl(p0, up, r_a, info["v0"], None, pl1), _rec_mcyl(n1, sl_, r_a, info["L1"], pl1, pl2),
+                _rec_mcyl(n2, h, r_a, info["L0"] - t1, pl2, None),
+                _rec_tbend(T1, h, m1, Rb, info["ph1"], r_a), _rec_cyl(T2, d, r_a, info["s_ab"] - t1 - t2),
+                _rec_tbend(T1B, d, m2, Rb, info["ph2"], r_a)]
+        arms[sg] = recs
+        ends.append(recs[-1]["axis"][1])
+    end = tuple(0.5 * (ends[0][i] + ends[1][i]) for i in range(3))
     neck = _rec_cyl(end, hn, r_n, l_n)
     neck["end_face"] = tuple(end[i] + hn[i] * l_n for i in range(3))
     return arms, neck
@@ -3804,8 +3839,8 @@ def _y2_recs(ts_of, lens, hn, starts, r_a, r_n, l_n):
 def _y2_volume(arms, neck, k_group, nn=300):
     """The level Y's volume: the pieces before index k_group are exact (axis lengths x area, mitres add exactly); the
     rest (the second bends, the arms' ends and the neck, where the pieces overlap) as a grid union."""
-    exact = sum(b["V"] for recs in arms.values() for b in recs[:k_group])
-    grp = [b for recs in arms.values() for b in recs[k_group:]] + [neck]
+    exact = sum(b["V"] for recs in arms.values() for b in recs[:k_group]) + neck["V"]
+    grp = [b for recs in arms.values() for b in recs[k_group:]]
     lo = [min(b["box"][i] for b in grp) for i in range(3)]
     hi = [max(b["box"][i + 3] for b in grp) for i in range(3)]
     n = [max(8, int(nn * (hi[i] - lo[i]) / max(hi[j] - lo[j] for j in range(3)))) for i in range(3)]
@@ -3859,8 +3894,8 @@ def c1_outlet_y(g):
             ts_of, lens, hn, ck = _y2_plan(r_a, r_n, hs, v0, L1, sl, L0, gam, dip, Rb, nc, l_n)
             key = tuple(round(q, 9) for q in (r_a, r_n, hs, v0, L1, sl, L0, gam, dip, Rb, nc, l_n))
             if key not in _Y2_CACHE:                                  # the grid union is slow: once per set of numbers
-                arms, neck = _y2_recs(ts_of, lens, hn, {-1.0: (-hs, 0.0, 0.0), 1.0: (hs, 0.0, 0.0)}, r_a, r_n, l_n)
-                _Y2_CACHE[key] = (_y2_volume(arms, neck, 2 * nc + 1),   # from the second bend's first chord on, a grid union
+                arms, neck = _y2_recs(ts_of, lens, hn, {-1.0: (-hs, 0.0, 0.0), 1.0: (hs, 0.0, 0.0)}, r_a, r_n, l_n, ck)
+                _Y2_CACHE[key] = (_y2_volume(arms, neck, 5),   # the two second bends overlap near their ends: a grid union
                                   sum(2.0 * math.pi * r_a * (b["V"] / (math.pi * r_a * r_a)) for recs in arms.values() for b in recs)
                                   + 2.0 * math.pi * r_n * l_n)
             vol, wall = _Y2_CACHE[key]
@@ -4045,7 +4080,7 @@ def c1_outlet_y_bodies(g):
         r_n2 = 0.5 * y["D_neck"]
         ts_of, lens, hn, ck = _y2_plan(r_a, r_n2, hs, y["vertical"], y["slope"], sl, y["level"], math.radians(y["arm_angle"]),
                                        math.radians(y["dip_deg"]), y["arm_bend_R"], y["arm_bend_chords"], y["neck_length"])
-        arms, neck = _y2_recs(ts_of, lens, hn, {-1.0: pl((-hs, 0.0, z_disc)), 1.0: pl((hs, 0.0, z_disc))}, r_a, r_n2, y["neck_length"])
+        arms, neck = _y2_recs(ts_of, lens, hn, {-1.0: pl((-hs, 0.0, z_disc)), 1.0: pl((hs, 0.0, z_disc))}, r_a, r_n2, y["neck_length"], ck)
         for tag, sg in (("a", -1.0), ("b", 1.0)):
             for k, rec in enumerate(arms[sg]):
                 one.append(dict(rec, name=f"c1y_P{k + 1}_{tag}", rgb=rgb))
@@ -4107,7 +4142,7 @@ def _mirrored_bodies(one):
     them: a revolve merges with what it touches)."""
     def mirror(b):                                   # string 2: x -> -x
         p = list(b["p"])
-        for k in ((0, 3, 8, 11, 14, 17) if b["kind"] == "mcyl" else (0, 3)):
+        for k in ((0, 3, 8, 11, 14, 17) if b["kind"] == "mcyl" else (0, 3, 6) if b["kind"] == "tbend" else (0, 3)):
             p[k] = -p[k]
         bx = b["box"]
         out = dict(b, p=tuple(p), box=(-bx[3], bx[1], bx[2], -bx[0], bx[4], bx[5]))
@@ -4120,7 +4155,7 @@ def _mirrored_bodies(one):
 
     bodies = [dict(b, name=b["name"].replace("c1y_", "c1y_1_")) for b in one]
     bodies += [dict(mirror(b), name=b["name"].replace("c1y_", "c1y_2_")) for b in one]
-    bodies.sort(key=lambda b: b["kind"] != "bend")
+    bodies.sort(key=lambda b: b["kind"] not in ("bend", "tbend"))
     return bodies
 
 
@@ -4152,6 +4187,8 @@ def c1_outlet_y_twin(g):
             pa = None if not any(p[11:14]) else (pt(p[8:11]), dr(p[11:14]))
             pb = None if not any(p[17:20]) else (pt(p[14:17]), dr(p[17:20]))
             box = _mcyl_box(pt(p[:3]), dr(p[3:6]), p[6], p[7], pa, pb)
+        elif b["kind"] == "tbend":
+            box = _bend_box(pt(p[:3]), dr(p[6:9]), dr(p[3:6]), p[9], p[10], p[11])
         else:
             box = _bend_box(pt(p[:3]), dr(p[3:6]), dr((0.0, 0.0, 1.0)), p[6], p[7], p[8])
         out.append({"name": b["name"][len("c1y_1_"):], "box": box})
