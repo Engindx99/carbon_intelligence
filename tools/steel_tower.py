@@ -7,6 +7,7 @@ cyclone); nothing is copied. SI units. Masses are Estimated (ESTIMATED_SPECIFIC)
 """
 import os
 
+import math
 import numpy as np
 
 from geometry import plant_geometry as pg
@@ -88,7 +89,32 @@ def equipment_axes(g, loads):
         pts = [np.array(p) for p in r["pts"]]
         for a, b in zip(pts, pts[1:]):
             segs.append((a, b, 0.5 * r["D"]))
+    segs += calciner_axes(g)
     return segs
+
+
+def calciner_axes(g):
+    """(a, b, r) segments of the calciner vessel (throat, cone, cylinders, roof cone), its neck and the
+    +x arm of the gooseneck (arm, level piece, falling piece, leg, elbow to the mouth), plant frame
+    (z up; the arch stands over the vessel's axis, y = 0, the elbow leans back, -y; user 29-30 Nov 2026).
+    The -x arm is the mirror (string 2 is string 1's mirror)."""
+    cal, gn = pg.calciner(g), pg.gooseneck(g)
+    z0 = pg.layout(g)["z_calciner_throat"]
+    R, rt, r_n, r_l = cal["R"], cal["r_throat"], 0.5 * gn["D_neck"], 0.5 * gn["D_leg"]
+    P = lambda x, y, z: np.array([x, y, z0 + z])
+    out = [(P(0, 0, 0.0), P(0, 0, cal["z_throat_top"]), rt),
+           (P(0, 0, cal["z_throat_top"]), P(0, 0, cal["z_cone_top"]), 0.5 * (rt + R)),
+           (P(0, 0, cal["z_cone_top"]), P(0, 0, cal["z_roof"]), R),
+           (P(0, 0, cal["z_roof"]), P(0, 0, cal["z_neck_base"]), 0.5 * (R + r_n)),
+           (P(0, 0, cal["z_neck_base"]), P(0, 0, gn["z_split"]), r_n)]
+    g_, d_ = math.radians(gn["arm_angle"]), math.radians(gn["descent_angle"])
+    z_n = gn["z_split"]
+    x_a, z_a = (gn["arm_piece"] - gn["setback"]) * math.sin(g_), z_n + (gn["arm_piece"] - gn["setback"]) * math.cos(g_)
+    path = [P(-gn["setback"] * math.sin(g_), 0, z_n - gn["setback"] * math.cos(g_)), P(x_a, 0, z_a),
+            P(gn["x_level_end"], 0, z_a), P(gn["x_leg"], 0, gn["z_leg_top"]),
+            P(gn["x_leg"], 0, gn["z_elbow_top"]), P(gn["x_leg"], gn["y_mouth"], gn["z_end"])]
+    out += [(a, b, r_l) for a, b in zip(path, path[1:]) if np.linalg.norm(b - a) > 1e-9]   # (no elbow: the last piece has no length)
+    return out
 
 
 def _gap(a, b, r_m, segs, step=0.25):
@@ -162,6 +188,44 @@ def _levels(z_floors):
     return out
 
 
+def _perimeter_clashes(x_lo, x_hi, y_lo, y_hi, levels, segs):
+    """How many perimeter elements (posts, and beams at every level) clash with the equipment."""
+    r_c, r_b = SECTIONS[SECTION_OF["column"]]["r"], SECTIONS[SECTION_OF["beam"]]["r"]
+    px, py = _posts(x_lo, x_hi), _posts(y_lo, y_hi)
+    top = levels[-1]
+    n = 0
+    for x, y in {(x, y) for x in px for y in (y_lo, y_hi)} | {(x, y) for y in py for x in (x_lo, x_hi)}:
+        n += _gap((x, y, 0.0), (x, y, top), r_c, segs) < 0.0
+    for z in levels:
+        for ya in (y_lo, y_hi):
+            n += _gap((x_lo, ya, z), (x_hi, ya, z), r_b, segs) < 0.0
+        for xa in (x_lo, x_hi):
+            n += _gap((xa, y_lo, z), (xa, y_hi, z), r_b, segs) < 0.0
+    return n
+
+
+def _clear_perimeter(x_lo, x_hi, y_lo, y_hi, levels, segs, step=0.5, limit=8.0):
+    """The perimeter pushed outward (x_lo down, x_hi up, y_lo down, y_hi up) by the least total distance
+    that leaves no post or perimeter beam clashing with the equipment: the gooseneck's legs and arms
+    stand at the tower's edge, and a perimeter member through a pipe is not a tower (user, 30 Nov
+    2026: a beam through the calciner's arm). Unchanged when it already clears; raises when no push
+    within `limit` per side does it."""
+    if not segs or _perimeter_clashes(x_lo, x_hi, y_lo, y_hi, levels, segs) == 0:
+        return x_lo, x_hi, y_lo, y_hi
+    n_max = int(limit / step)
+    for total in range(1, 4 * n_max + 1):
+        for a in range(min(total, n_max) + 1):
+            for b in range(min(total - a, n_max) + 1):
+                for c in range(min(total - a - b, n_max) + 1):
+                    d = total - a - b - c
+                    if d > n_max:
+                        continue
+                    t = (x_lo - a * step, x_hi + b * step, y_lo - c * step, y_hi + d * step)
+                    if _perimeter_clashes(*t, levels, segs) == 0:
+                        return t
+    raise ValueError(f"the tower's perimeter cannot clear the equipment within {limit} m per side")
+
+
 def _string_frame(loads, tag, segs=()):
     """One string's frame: nodes {id: [x,y,z]}, members [...]. Floors have a
     square support ring round each load (clear of the barrel wall, none through
@@ -171,11 +235,12 @@ def _string_frame(loads, tag, segs=()):
     x_hi = max(l["xyz"][0] + 0.5 * l["D"] for l in loads) + MARGIN
     y_lo = min(l["xyz"][1] - 0.5 * l["D"] for l in loads) - MARGIN
     y_hi = max(l["xyz"][1] + 0.5 * l["D"] for l in loads) + MARGIN
-    px, py = _posts(x_lo, x_hi), _posts(y_lo, y_hi)
     floors = {}
     for l in loads:
         floors.setdefault(round(l["xyz"][2], 6), []).append(l)
     levels = _levels(list(floors))
+    x_lo, x_hi, y_lo, y_hi = _clear_perimeter(x_lo, x_hi, y_lo, y_hi, levels, segs)
+    px, py = _posts(x_lo, x_hi), _posts(y_lo, y_hi)
     # an intermediate level (no support floor) moves up until its perimeter beams
     # clear the pipes that cross the tower's faces (a pipe cannot pass through a beam)
     r_b = SECTIONS[SECTION_OF["beam"]]["r"]
