@@ -164,13 +164,13 @@ def check(frame, loads, g=None):
         for m, sec, L, T, k, d in elems:
             f = k @ (T @ u[d])
             N = 0.5 * (abs(f[0]) + abs(f[6]))
-            Nc = max(-f[0], f[6], 0.0)
+            Nc = max(f[0], -f[6], 0.0)       # compression: f[0] > 0, f[6] < 0 (f = k u, node 2 moving towards node 1)
             My = max(abs(f[4]), abs(f[10]))
             Mz = max(abs(f[5]), abs(f[11]))
             Wz = 2.0 * sec["Iz"] / sec["b"]
             lam = math.sqrt(sec["A"] * sec["fy"] / (math.pi ** 2 * sec["E"] * sec["Iz"] / L ** 2)) if sec["Iz"] > 0 else 0.0
             chi = _chi(lam) if Nc > 0 else 1.0
-            u_ = (max(f[6], -f[0]) if Nc > 0 else N) / (chi * sec["A"] * sec["fy"] / GM1) \
+            u_ = (max(f[0], -f[6]) if Nc > 0 else N) / (chi * sec["A"] * sec["fy"] / GM1) \
                 + My / (sec["Wel_y"] * sec["fy"] / GM0) + Mz / (Wz * sec["fy"] / GM0)
             util[m["id"]] = max(util.get(m["id"], 0.0), float(u_))
     return {"utilisation": util, "reactions_sum": float(reac) * 1.0,
