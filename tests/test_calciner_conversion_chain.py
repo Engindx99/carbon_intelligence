@@ -363,7 +363,10 @@ class Link2TheContactAreaIsWrongAndItDoesNotMatterTest(unittest.TestCase):
             / self.PARTICLE_DIAMETER
         )
 
-        self.assertAlmostEqual(self.SOLIDS_VOLUME_FRACTION, 8.32e-5, delta=0.01e-5)
+        # phi = m_s / (rho_p (L / transit) A) scales as 1 / L: 8.32e-5 at the 30 m vessel, 7.34e-5 at the
+        # 34 m one (29 Nov 2026, both cylinders 2 m longer); the transit is still the 28 Nov snapshot's
+        self.assertAlmostEqual(self.SOLIDS_VOLUME_FRACTION, 7.34e-5, delta=0.01e-5)
+        self.assertAlmostEqual(self.SOLIDS_VOLUME_FRACTION, 8.32e-5 * 30.0 / self.calciner.L, delta=0.02e-5)
         self.assertGreater(suspension / _bore_a_gs(self.calciner), 30.0)
 
     def test_both_areas_drive_the_solid_onto_the_gas(self):
@@ -498,10 +501,12 @@ class Link3TheChemistryIsAppliedExactlyAsStatedTest(unittest.TestCase):
         should not exist at all; it is what the riser change
         removes."""
 
-        self.assertAlmostEqual(self.cfg["motion"]["rpm_default"], 3.5)
+        # the record is the old 3.5 rpm kiln; the twin's kiln has run at 3.0 rpm since the 60 m
+        # kiln (23 Nov 2026), so the speed is pinned here, not read from the config
+        self.cfg["motion"]["rpm_default"] = 3.5
 
         self.assertAlmostEqual(
-            self.transit, ROTARY["transit_s"], places=3
+            self._rotary_transit(), ROTARY["transit_s"], places=3
         )
 
         # And it really does track the kiln: a different kiln speed
