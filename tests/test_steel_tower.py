@@ -37,10 +37,6 @@ class EquipmentLoadsTest(unittest.TestCase):
         self.assertLess(self.by[(1, "C4")]["xyz"][2], self.by[(1, "C2")]["xyz"][2])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class FrameTest(unittest.TestCase):
 
     @classmethod
@@ -126,3 +122,7 @@ class MembersFileTest(unittest.TestCase):
             R = np.array([float(x) for x in r[4:13]]).reshape(3, 3)
             self.assertTrue(np.allclose(R @ R.T, np.eye(3), atol=1e-5))
             self.assertAlmostEqual(float(np.linalg.det(R)), 1.0, places=5)
+
+
+if __name__ == "__main__":
+    unittest.main()

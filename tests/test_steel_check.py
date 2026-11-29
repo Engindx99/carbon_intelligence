@@ -52,10 +52,6 @@ class SteelCheckTest(unittest.TestCase):
         self.assertEqual(self.r["clashes"][:10], [])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class FrameElementTest(unittest.TestCase):
 
     def test_cantilever_tip_deflection_is_PL3_over_3EI(self):
@@ -70,3 +66,7 @@ class FrameElementTest(unittest.TestCase):
             F[6 + dof] = P
             u = np.linalg.solve(k[np.ix_(free, free)], F[free])
             self.assertAlmostEqual(u[dof] / (P * L ** 3 / (3 * E * I)), 1.0, places=9)
+
+
+if __name__ == "__main__":
+    unittest.main()

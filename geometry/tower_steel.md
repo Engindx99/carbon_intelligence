@@ -20,7 +20,16 @@ and back faces carry none (`OPEN_Y_FACES`, user 29 Nov): they are portal frames,
 take the sway in y (columns grow to box sections), a ladder up one face.
 466 members, 8 storeys, top 98.7 m.
 
-## Loads and check (Estimated unless a source is named)
+## Scope: geometry, not statics (user, 29 Nov 2026)
+
+Structural analysis is not this project's subject. The tower is a geometry model: where the columns, floors,
+braces and openings go so that it fits the equipment and its pipes. The sizing below only gave plausible
+member sizes; it is indicative, not a structural design, and is not to be developed further (no P-delta,
+seismic, code checks). The code review (29 Nov) found the compression buckling reduction in
+`tools/steel_check.py` has the wrong sign (`Nc`, line ~167) and ladder nodes take a share of the wind;
+both left as they are for this reason, so the utilisations below are not reliable.
+
+## Loads and sizing (indicative; Estimated unless a source is named)
 
 - Equipment: shell + lining + meal hold-up on each cyclone's wetted area and volume
   (`ESTIMATED_SPECIFIC`: shell 20 mm steel, lining 200 mm at 2400 kg/m3, meal 2 % at 1100 kg/m3);
@@ -28,7 +37,7 @@ take the sway in y (columns grow to box sections), a ladder up one face.
 - Self-weight; wind EN 1991-1-4 principle, v_b 30 m/s, q = 1/2 rho v^2 (z/10)^0.4, c_f 1.3, along x and y.
 - ULS: 1.35 G, 1.35 G + 1.5 W_x, 1.35 G + 1.5 W_y. S355, EN 1993-1-1 principle (linear interaction,
   chi from 6.3.1 curve b about the weak axis, system length), partial factors 1.0.
-- Result: max utilisation 0.889 (limit 0.9 in sizing), 0 clashes with the cyclones' barrels, cones, outlet
+- Result: sizing limit 0.9 (indicative, see above), 0 clashes with the cyclones' barrels, cones, outlet
   pipes and the meal routes; reactions equal the weights (relative 1e-10); cantilever test of the
   frame element passes (PL^3/3EI, both axes).
 

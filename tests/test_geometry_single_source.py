@@ -46,10 +46,6 @@ class TheGeneratedBlocksAreCurrentTest(unittest.TestCase):
                         self.assertEqual(float(text.rstrip("#")), float(const.value))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class SteelTowerBlockTest(unittest.TestCase):
 
     def test_member_count_in_the_macro_is_the_member_lists(self):
@@ -59,3 +55,7 @@ class SteelTowerBlockTest(unittest.TestCase):
         self.assertEqual(n, len(stt.load_frame()["members"]))
         lines = (REPO_ROOT / "geometry" / "tower_members.txt").read_bytes().decode("ascii").split("\r\n")
         self.assertEqual(len([l for l in lines if l]), n)
+
+
+if __name__ == "__main__":
+    unittest.main()
