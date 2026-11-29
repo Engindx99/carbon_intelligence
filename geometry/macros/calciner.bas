@@ -46,11 +46,11 @@ Const LINE_KEY As String = "2500"
 ' From geometry/plant_geometry.yaml through geometry/plant_geometry.py;
 ' change the source and run: python3 tools/gen_geometry.py
 Const D_VESSEL                     As Double  = 6.7404       ' effective inner D [derived_from_reference, calciner/calciner.md]
-Const H_VESSEL                     As Double  = 30#          ' cone + cylinder [published, calciner/calciner.md]
+Const H_VESSEL                     As Double  = 34#          ' cone + cylinder [model, calciner/calciner.md]
 Const CONE_DEG                     As Double  = 65#          ' [literature, calciner/calciner.md]
 Const RING_D_OVER_D                As Double  = 0.85         ' constriction ring bore, x D_VESSEL [model, calciner/calciner.md]
 Const RING_WALL_DEG                As Double  = 45#          ' the ring's two cone walls, to the horizontal [model, calciner/calciner.md]
-Const RING_AT                      As Double  = 0.46         ' the ring's narrowest, as a fraction of the cylinder span (cone top .. roof) [model, calciner/calciner.md]
+Const RING_AT                      As Double  = 0.46543      ' the ring's narrowest, as a fraction of the cylinder span (cone top .. roof) [model, calciner/calciner.md]
 Const M_KILN_GAS                   As Double  = 61.44444444  ' kg/s [literature, calciner/calciner.md]
 Const T_KILN_GAS                   As Double  = 1323.15      ' K [literature, calciner/calciner.md]
 Const X_N2                         As Double  = 0.744        ' [literature, calciner/calciner.md]
@@ -60,7 +60,7 @@ Const X_CO2                        As Double  = 0.13         ' [literature, calc
 Const U_THROAT                     As Double  = 29#          ' m/s [literature, calciner/calciner.md]
 Const THROAT_LEN_OVER_D            As Double  = 1#           ' [model, calciner/calciner.md]
 Const D_GOOSENECK_SRC              As Double  = 3.5          ' each leg [published, preheater/gooseneck.md]
-Const GN_OUTLET_AT_VESSEL_H        As Double  = 0.946407572287 ' the arms' level runs' axis, x H_VESSEL (C5's inlet axis, plant_geometry.py) [derived]
+Const GN_OUTLET_AT_VESSEL_H        As Double  = 0.835065504959 ' the arms' level runs' axis, x H_VESSEL (C5's inlet axis, plant_geometry.py) [derived]
 Const GN_ROOF_DEG                  As Double  = 50#          ' the roof cone's wall, to the horizontal [model, preheater/gooseneck.md]
 Const GN_NECK_OVER_D               As Double  = 0.5          ' the neck's length, x neck D [model, preheater/gooseneck.md]
 Const GN_ARM_DEG                   As Double  = 35#          ' each arm's angle to the vertical [model, preheater/gooseneck.md]

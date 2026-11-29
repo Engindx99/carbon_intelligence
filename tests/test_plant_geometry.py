@@ -65,7 +65,7 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
         c = pg.calciner(self.g)
         self.near(c["D_throat"], 3.130, 0.001)
         self.near(c["h_cone"], 3.871, 0.001)
-        self.near(c["vessel_volume"], 1009.711, 0.001)
+        self.near(c["vessel_volume"], 1152.443, 0.001)
         self.near(c["v_throat"], 24.085, 0.001)
 
     def test_calciner_boundaries(self):

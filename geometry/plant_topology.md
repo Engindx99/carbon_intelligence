@@ -64,7 +64,7 @@ Görünüm gerçek bir tesisin DCS ekranından alınmıştır: kalsinatör ortad
 | C5 | D 6.50, gövde 6.50 (CFD C4 × 1.0317) | cyclone_C5.md |
 | R1 (hat başına) | Ø3.150 | C2'nin dik çıkış borusu, D_x = D/2 (riser_R1.md) |
 | R2 / R3 / R4 (hat başına) | Ø3.150 / Ø3.150 / Ø3.250 | C3 / C4 / C5'in dik çıkış borusu, 45° ile üst siklona (riser_R2–R4.md) |
-| Kalsinatör | Ø6.7404, 30.0 m (koni dahil), boğaz Ø3.130, koni 65° | calciner.md (PF5000) |
+| Kalsinatör | Ø6.7404, 34.0 m (koni dahil), boğaz Ø3.130, koni 65° | calciner.md (PF5000) |
 | Kaz boynu | üç düz parçalı boyun (45°/0°/45°), Ø4.950, aşağıda 2 kol × Ø3.50, her kol C5 girişine iner | gooseneck.md |
 | Tersiyer hava kanalı | Ø2.4393 | calciner.md |
 | Fırın | Ø4.8 × 60 m, %3 eğim | kiln.md (PF5000) |
@@ -191,7 +191,7 @@ Değerler (çizimin bütün sayısal Const'ları; çizim kendi Const'larını ke
 | `C1_VF_S` | 3.45 | plant_geometry.yaml |
 | `R1_D` | 3.15 | plant_geometry.yaml |
 | `CALC_D` | 6.7404 | plant_geometry.yaml |
-| `CALC_H` | 30 | plant_geometry.yaml |
+| `CALC_H` | 34 | plant_geometry.yaml |
 | `CALC_THROAT_D` | 3.130077 | plant_geometry.yaml |
 | `CALC_CONE_DEG` | 65 | plant_geometry.yaml |
 | `GN_D_SRC` | 3.5 | plant_geometry.yaml |
@@ -202,7 +202,7 @@ Değerler (çizimin bütün sayısal Const'ları; çizim kendi Const'larını ke
 | `GN_ARM_DEG` | 35 | plant_geometry.yaml |
 | `GN_ARM_RUN_OVER_D` | 0 | plant_geometry.yaml |
 | `GN_ROOT_FWD` | 0 | plant_geometry.yaml |
-| `GN_OUT_AT_H` | 0.946407572287 | plant_geometry.yaml |
+| `GN_OUT_AT_H` | 0.835065504959 | plant_geometry.yaml |
 | `CALC_TA_Z` | 8.270908 | plant_geometry.yaml |
 | `CALC_FEED_Z` | 11.409087 | plant_geometry.yaml |
 | `TA_D` | 2.4393 | plant_geometry.yaml |
@@ -304,7 +304,7 @@ Konumlar ve kotlar (z zeminden, x kalsinatör ekseninden, sağ hat):
 | Ne | Konum [m] |
 |---|---|
 | Fırın giriş odası | x = −3.400 .. 3.400, z 6.600 .. 12.550; taban rampası 50.0° |
-| Kalsinatör | z 12.550 .. 45.016; kaz boynu tepesi z 56.041, kol inişi x = ±10.030, C5 giriş kotu z 44.072 |
+| Kalsinatör | z 12.550 .. 49.016; kaz boynu tepesi z 60.041, kol inişi x = ±10.030, C5 giriş kotu z 44.072 |
 | Tersiyer hava kanalı | eksen z 20.821 |
 | İç kolon (C5, C3) | x = ±14.832 |
 | Dış kolon (C4, C2) | x = ±21.635 |
