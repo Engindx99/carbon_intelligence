@@ -2441,6 +2441,12 @@ def tower_placement(g):
     # the tertiary air duct (ta_duct.SLDPRT, the plant frame; tertiary_air_duct())
     parts.append({"name": "ta_duct", "file": "ta_duct.SLDPRT",
                   "R": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), "o": (0.0, 0.0, 0.0)})
+    # the preheater's steel support frame (steel_tower.SLDPRT, user request 29 Nov 2026; one envelope box per
+    # member, both strings in the one part; tools/steel_tower.py). Unlike meal_pipes / ta_duct it is built in
+    # SolidWorks' frame (y up; plant (x, y, z) -> (x, z, -y)) already, so its plant-frame R is that map's
+    # inverse (part y -> plant z, part z -> plant -y) and the assembly's transform comes out the identity.
+    parts.append({"name": "steel_tower", "file": "steel_tower.SLDPRT",
+                  "R": ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0)), "o": (0.0, 0.0, 0.0)})
     # the chamber's stub end (kiln_gas_inlet) is kiln.SLDPRT's back face (kiln_back, z_cfd0)
     se = sec["stub_end"]
     p_ch = (0.0, -fk * se[0], lay["z_chamber_floor"] + se[1])

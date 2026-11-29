@@ -34,9 +34,9 @@ Const LINE_KEY As String = "2500"
 ' BEGIN GENERATED (tools/gen_geometry.py) -- do not edit by hand.
 ' From geometry/plant_geometry.yaml through geometry/plant_geometry.py;
 ' change the source and run: python3 tools/gen_geometry.py
-Const N_PARTS                      As Double  = 15           ' the tower's components [derived]
+Const N_PARTS                      As Double  = 16           ' the tower's components [derived]
 Const TWR_1                        As String  = "kiln_inlet_chamber|kiln_inlet_chamber.SLDPRT|0|0|-1|-1|0|0|0|1|0|0|6.6|0;calciner|calciner.SLDPRT|-1|0|0|0|0|1|0|1|0|0|12.550030915|0;C5_1|C5_plant_m.SLDPRT|0|0|-1|-1|0|0|0|1|0|14.832422222|30.040589231|5.464728758;C4_1|C4_r4.SLDPRT|0.055646362|0|0.998450541|0.998450541|0|-0.055646362|0|1|0|10.459635763|44.572335263|10.676012731;C3_1|C4_s3.SLDPRT|0.59916405|0|-0.800626281|-0.800626281|0|-0.59916405|0|1|0|17.159133299|58.672335263|9.494710558;C2_1|C4_s2.SLDPRT|0.055646362|0|0.998450541|0.998450541|0|-0.055646362|0|1|0|12.78634684|72.772335263|14.705994531;C1_twin_1|C1_twin.SLDPRT|0.766044443|0|0.64278761|0.64278761|0|-0.766044443|0|1|0|17.110627438|94.089721624|9.552517593;C5_2|C5_plant.SLDPRT|0|0|1|1|0|0|0|1|0|-14.832422222|30.040589231|5.464728758;C4_2|C4_r4_m.SLDPRT|0.055646362|0|-0.998450541|-0.998450541|0|-0.055646362|0|1|0|-10.459635763|44.572335263|10.676012731;" ' plant_geometry.tower_placement() parts
-Const TWR_2                        As String  = "C3_2|C4_s3_m.SLDPRT|0.59916405|0|0.800626281|0.800626281|0|-0.59916405|0|1|0|-17.159133299|58.672335263|9.494710558;C2_2|C4_s2_m.SLDPRT|0.055646362|0|-0.998450541|-0.998450541|0|-0.055646362|0|1|0|-12.78634684|72.772335263|14.705994531;C1_twin_2|C1_twin_m.SLDPRT|0.766044443|0|-0.64278761|-0.64278761|0|-0.766044443|0|1|0|-17.110627438|94.089721624|9.552517593;kiln_outlet|kiln_outlet_assembly.SLDASM|-1|0|0|0|0.999550304|-0.029986509|0|-0.029986509|-0.999550304|0|10|-3.4;meal_pipes|meal_pipes.SLDPRT|1|0|0|0|0|-1|0|1|0|0|0|0;ta_duct|ta_duct.SLDPRT|1|0|0|0|0|-1|0|1|0|0|0|0;" ' plant_geometry.tower_placement() parts
+Const TWR_2                        As String  = "C3_2|C4_s3_m.SLDPRT|0.59916405|0|0.800626281|0.800626281|0|-0.59916405|0|1|0|-17.159133299|58.672335263|9.494710558;C2_2|C4_s2_m.SLDPRT|0.055646362|0|-0.998450541|-0.998450541|0|-0.055646362|0|1|0|-12.78634684|72.772335263|14.705994531;C1_twin_2|C1_twin_m.SLDPRT|0.766044443|0|-0.64278761|-0.64278761|0|-0.766044443|0|1|0|-17.110627438|94.089721624|9.552517593;kiln_outlet|kiln_outlet_assembly.SLDASM|-1|0|0|0|0.999550304|-0.029986509|0|-0.029986509|-0.999550304|0|10|-3.4;meal_pipes|meal_pipes.SLDPRT|1|0|0|0|0|-1|0|1|0|0|0|0;ta_duct|ta_duct.SLDPRT|1|0|0|0|0|-1|0|1|0|0|0|0;steel_tower|steel_tower.SLDPRT|1|0|0|0|1|0|0|0|1|0|0|0;" ' plant_geometry.tower_placement() parts
 Const TWR_3                        As String  = ""           ' plant_geometry.tower_placement() parts
 Const TWR_4                        As String  = ""           ' plant_geometry.tower_placement() parts
 ' END GENERATED
@@ -270,5 +270,73 @@ Sub closeup()
         doc.Extension.SaveAs outDir & "plant_assembly_closeup_" & vn(k) & ".jpg", swSaveAsCurrentVersion, swSaveAsOptions_Silent, Nothing, e, w
         k = k + 1
     Next vw
+    swApp.CloseDoc doc.GetTitle
+End Sub
+
+
+' SolidWorks interference detection of the saved assembly, the steel tower against every other part
+' (user plan 29 Nov 2026: tower vs cyclone, meal pipe, gooseneck, calciner): python3 tools/sw_run.py
+' plant_assembly.clash. The tower's own members overlap at the joints (envelope boxes), so multibody
+' interferences are left out. Writes plant_assembly_clash.log: one line per interfering pair with its
+' volume, then the total. The cyclones' own overlaps (design joints) are not listed.
+Sub clash()
+    Dim swApp As SldWorks.SldWorks, doc As SldWorks.ModelDoc2, asm As SldWorks.AssemblyDoc
+    Dim mgr As SldWorks.InterferenceDetectionMgr, ints As Variant, it As Object, cs As Variant
+    Dim e As Long, w As Long, i As Long, n As Long, k As Long, fn As Integer
+    Dim outDir As String, a As String, b As String, tot As Double, txt As String
+    Set swApp = Application.SldWorks
+    outDir = OUT_ROOT & LINE_KEY & "\"
+    Set doc = swApp.OpenDoc6(outDir & "plant_assembly.SLDASM", swDocASSEMBLY, swOpenDocOptions_Silent, "", e, w)
+    If doc Is Nothing Then Exit Sub
+    Set asm = doc
+    Set mgr = asm.InterferenceDetectionManager
+    mgr.TreatCoincidenceAsInterference = False
+    mgr.TreatSubAssembliesAsComponents = True
+    mgr.IncludeMultibodyPartInterferences = False
+    mgr.MakeInterferingPartsTransparent = False
+    mgr.CreateFastenersFolder = False
+    mgr.IgnoreHiddenBodies = True
+    mgr.ShowIgnoredInterferences = False
+    mgr.UseTransform = True
+    ints = mgr.GetInterferences
+    If Not IsEmpty(ints) Then
+        For i = 0 To UBound(ints)
+            Set it = ints(i)
+            cs = it.Components
+            a = cs(0).Name2: b = cs(1).Name2
+            If InStr(a, "steel_tower") > 0 Or InStr(b, "steel_tower") > 0 Then
+                txt = txt & a & " x " & b & ": " & Format(it.Volume, "0.####") & " m3" & vbLf
+                tot = tot + it.Volume
+                n = n + 1
+            End If
+        Next i
+    End If
+    mgr.Done
+    Dim comps As Variant, bb As Variant
+    comps = asm.GetComponents(True)
+    For i = 0 To UBound(comps)
+        If InStr(comps(i).Name2, "steel_tower") > 0 Or InStr(comps(i).Name2, "cooler") > 0 Then
+            bb = comps(i).GetBox(False, False)
+            txt = txt & "box " & comps(i).Name2 & ": x " & Format(bb(0), "0.0") & " .. " & Format(bb(3), "0.0") & ", y " & Format(bb(1), "0.0") & " .. " & Format(bb(4), "0.0") & ", z " & Format(bb(2), "0.0") & " .. " & Format(bb(5), "0.0") & vbLf
+        End If
+    Next i
+    Dim pdoc As SldWorks.ModelDoc2, pbx As Variant, tr As Variant
+    Set pdoc = swApp.OpenDoc6(outDir & "steel_tower.SLDPRT", swDocPART, swOpenDocOptions_Silent, "", e, w)
+    If Not pdoc Is Nothing Then
+        pbx = pdoc.GetPartBox(True)
+        txt = txt & "part box: " & Format(pbx(0), "0.0") & " " & Format(pbx(1), "0.0") & " " & Format(pbx(2), "0.0") & " .. " & Format(pbx(3), "0.0") & " " & Format(pbx(4), "0.0") & " " & Format(pbx(5), "0.0") & vbLf
+    End If
+    For i = 0 To UBound(comps)
+        If InStr(comps(i).Name2, "steel_tower") > 0 Then
+            tr = comps(i).Transform2.ArrayData
+            txt = txt & "transform: "
+            For k = 0 To 12: txt = txt & Format(tr(k), "0.00") & " ": Next k
+            txt = txt & vbLf
+        End If
+    Next i
+    fn = FreeFile
+    Open outDir & "plant_assembly_clash.log" For Output As #fn
+    Print #fn, "steel_tower clashes: " & n & " pair(s), " & Format(tot, "0.####") & " m3" & vbLf & txt;
+    Close #fn
     swApp.CloseDoc doc.GetTitle
 End Sub
