@@ -104,16 +104,17 @@ def c1_axes(g, loads):
     r1 = np.array(c2["xyz"][:2])
     z_d1 = L["z_dust"][1]
     z_split = L["z_r1_split"]
+    # the Y's arms and the inlet bends are curved, the capsules straight: 0.35 m of allowance
     r_r1 = 0.5 * pg.cyclone(g, "C2")["D_vortex"]
-    r_b = 0.5 * br["D"]
+    r_b = 0.5 * br["D"] + 0.35
     out = [(np.array([*r1, L["z_top"][2]]), np.array([*r1, z_split]), r_r1)]
     c1, du, vol = pg.cyclone(g, "C1"), pg.cyclone_duct_inlet(g, "C1"), pg.cyclone_volute_extent(g, "C1")
-    r_v = 0.5 * (du["y_outer"] - vol["y_min"])
+    r_v = 0.5 * (du["y_outer"] - vol["y_min"]) + 0.35
     for l in (l for l in loads if l["name"].startswith("C1") and l["string"] == 1):
         c = np.array(l["xyz"][:2])
         u = (r1 - c) / np.linalg.norm(r1 - c)
         b = c + br["x"] * u
-        out += [(np.array([*r1, z_split]), np.array([*b, z_d1 + br["z_floor"]]), r_r1),
+        out += [(np.array([*r1, z_split]), np.array([*b, z_d1 + br["z_floor"]]), r_r1 + 0.35),
                 (np.array([*b, z_d1 + br["z_floor"]]), np.array([*b, z_d1 + br["z_bend"]]), r_b),
                 (np.array([*b, L["z_roof"][1] - 0.5 * c1["H_inlet"]]), np.array([*c, L["z_roof"][1] - 0.5 * c1["H_inlet"]]), r_b),   # the branch's inlet bend
                 (np.array([*c, L["z_roof"][1] - c1["H_inlet"]]), np.array([*c, L["z_roof"][1]]), r_v)]
@@ -180,6 +181,29 @@ def _gap(a, b, r_m, segs, step=0.25):
     n = max(2, int(np.linalg.norm(b - a) / step) + 1)
     P = a + np.linspace(0, 1, n)[:, None] * (b - a)
     return min(float(_pt_seg(P, np.asarray(sa), np.asarray(sb)).min()) - r - r_m for sa, sb, r in segs)
+
+
+def _free_pieces(a, b, r_m, segs, margin=0.4, step=0.1, shortest=0.6):
+    """The parts of the member axis a-b (envelope radius r_m) clear of the equipment by `margin`, as
+    (t0, t1) fractions of its length, none shorter than `shortest` [m]."""
+    L = float(np.linalg.norm(b - a))
+    n = max(2, int(L / step) + 1)
+    t = np.linspace(0.0, 1.0, n)
+    P = a + t[:, None] * (b - a)
+    d = np.min([_pt_seg(P, np.asarray(sa), np.asarray(sb)) - r - r_m for sa, sb, r in segs], axis=0)
+    free = d >= margin
+    out, i = [], 0
+    while i < n:
+        if not free[i]:
+            i += 1
+            continue
+        j = i
+        while j + 1 < n and free[j + 1]:
+            j += 1
+        if (t[j] - t[i]) * L >= shortest:
+            out.append((0.0 if i == 0 else float(t[i]), 1.0 if j == n - 1 else float(t[j])))
+        i = j + 1
+    return out
 
 
 def clashes(frame, segs, step=0.25):
@@ -322,10 +346,43 @@ def _string_frame(loads, tag, segs=()):
         return k
 
     def add(a, b, role):
-        # a brace or a floor spoke that a pipe crosses is left out (a bay opening)
+        # a brace that a pipe crosses is left out (a bay opening); a beam or ring side is cut at the pipe:
+        # the two pieces run up to it (clear by a margin) and the span across is open (user, 30 Nov 2026)
         if a != b and role in ("brace", "beam", "platform") and segs and \
                 _gap(nodes[a], nodes[b], SECTIONS[SECTION_OF[role]]["r"], segs) < 0.0 and \
                 not (role == "beam" and _perimeter(nodes[a], nodes[b])):
+            if role == "brace":
+                return
+            pa, pb = np.array(nodes[a]), np.array(nodes[b])
+            r_s = SECTIONS[SECTION_OF[role]]["r"]
+            ends = []
+            for t0, t1 in _free_pieces(pa, pb, r_s, segs):
+                na = a if t0 == 0.0 else nid(*(pa + t0 * (pb - pa)))
+                nb = b if t1 == 1.0 else nid(*(pa + t1 * (pb - pa)))
+                members.append({"id": f"{tag}_m{len(members):04d}", "n1": na, "n2": nb,
+                                "section": SECTION_OF[role], "role": role})
+                ends.append((na, nb))
+            # the opening is framed: the two cut ends are joined by a beam that goes round the pipe
+            # (out and back, as far as it needs, on the side that is clear and inside the tower)
+            for (_, e0), (s1, _) in zip(ends, ends[1:]):
+                P, Q = np.array(nodes[e0]), np.array(nodes[s1])
+                u = (Q - P) / np.linalg.norm(Q - P)
+                for d in np.arange(0.5, 3.01, 0.25):
+                    done = False
+                    for sgn in (1.0, -1.0):
+                        nrm = sgn * np.array([-u[1], u[0], 0.0])
+                        pts = [P, P + d * nrm, Q + d * nrm, Q]
+                        if not all(x_lo - 1e-6 <= q[0] <= x_hi + 1e-6 and y_lo - 1e-6 <= q[1] <= y_hi + 1e-6 for q in pts):
+                            continue
+                        if all(_gap(c0, c1, r_s, segs) >= 0.35 for c0, c1 in zip(pts, pts[1:])):
+                            keys = [e0, nid(*pts[1]), nid(*pts[2]), s1]
+                            for k0, k1 in zip(keys, keys[1:]):
+                                members.append({"id": f"{tag}_m{len(members):04d}", "n1": k0, "n2": k1,
+                                                "section": SECTION_OF[role], "role": role})
+                            done = True
+                            break
+                    if done:
+                        break
             return
         if a != b:
             members.append({"id": f"{tag}_m{len(members):04d}", "n1": a, "n2": b,
@@ -381,6 +438,31 @@ def _string_frame(loads, tag, segs=()):
             for ya, yb in zip(line, line[1:]):
                 if not inside(x, 0.5 * (ya + yb)):
                     add(nid(x, ya, z), nid(x, yb, z), "platform" if on_ring(x, 0.5 * (ya + yb)) else "beam")
+    # a beam cut at a pipe can leave a free end (the pipe sits where the rest of the span was): that end is
+    # tied to the nearest connected node of its level that it can reach clear of the equipment
+    if segs:
+        r_s = SECTIONS[SECTION_OF["beam"]]["r"]
+        for _ in range(3):
+            deg = {}
+            for m in members:
+                deg[m["n1"]] = deg.get(m["n1"], 0) + 1
+                deg[m["n2"]] = deg.get(m["n2"], 0) + 1
+            linked = {frozenset((m["n1"], m["n2"])) for m in members}
+            tied = 0
+            for k, d in sorted(deg.items()):
+                z = nodes[k][2]
+                if d != 1 or z < 0.5 or any(m["role"] == "column" and k in (m["n1"], m["n2"]) for m in members):
+                    continue
+                cand = sorted((np.hypot(nodes[j][0] - nodes[k][0], nodes[j][1] - nodes[k][1]), j) for j, dj in deg.items()
+                              if j != k and dj >= 2 and abs(nodes[j][2] - z) < 1e-6 and frozenset((k, j)) not in linked)
+                for dist, j in cand:
+                    if dist <= 12.0 and _gap(nodes[k], nodes[j], r_s, segs) >= 0.3:
+                        members.append({"id": f"{tag}_m{len(members):04d}", "n1": k, "n2": j,
+                                        "section": SECTION_OF["beam"], "role": "beam"})
+                        tied += 1
+                        break
+            if not tied:
+                break
     return nodes, members, levels
 
 

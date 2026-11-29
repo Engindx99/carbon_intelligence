@@ -340,3 +340,25 @@ Sub clash()
     Close #fn
     swApp.CloseDoc doc.GetTitle
 End Sub
+
+
+' Close-up of the top of the tower round the twin C1 (SW frame x +-26, y 88..114, z -22..2 m): python3
+' tools/sw_run.py plant_assembly.closeup_c1. Writes plant_assembly_closeup_c1_<view>.jpg next to the assembly.
+Sub closeup_c1()
+    Dim swApp As SldWorks.SldWorks, doc As SldWorks.ModelDoc2, e As Long, w As Long
+    Dim outDir As String, vn As Variant, vw As Variant, k As Long
+    Set swApp = Application.SldWorks
+    outDir = OUT_ROOT & LINE_KEY & "\"
+    Set doc = swApp.OpenDoc6(outDir & "plant_assembly.SLDASM", swDocASSEMBLY, swOpenDocOptions_Silent, "", e, w)
+    If doc Is Nothing Then Exit Sub
+    vn = Array("top", "isometric", "front")
+    k = 0
+    For Each vw In Array(swTopView, swIsometricView, swFrontView)
+        doc.ShowNamedView2 "", CLng(vw)
+        doc.ViewZoomTo2 -26#, 88#, -22#, 26#, 114#, 2#
+        doc.GraphicsRedraw2
+        doc.Extension.SaveAs outDir & "plant_assembly_closeup_c1_" & vn(k) & ".jpg", swSaveAsCurrentVersion, swSaveAsOptions_Silent, Nothing, e, w
+        k = k + 1
+    Next vw
+    swApp.CloseDoc doc.GetTitle
+End Sub
