@@ -254,6 +254,7 @@ def drawing_bas(g):
     br = pg.c1_branch(g)
     tw = pg.c1_twin(g)
     L = pg.layout(g)
+    cal_d, gnd = pg.calciner(g), pg.gooseneck(g)
 
     out = []
     for tag, c in (("C1", cy["C1"]), ("C4", cy["C4"])):
@@ -286,16 +287,25 @@ def drawing_bas(g):
         der("CALC_THROAT_D", 2.0 * pg.throat_radius(g), "throat D"),
         src("CALC_CONE_DEG", cal["cone_angle"]),
         src("GN_D_SRC", gn["D_leg"], "a gooseneck leg"),
-        # STALE SHIM (user 28 Nov 2026, the ILC arch): plant_topology_2d.bas still draws the old neck + 60 deg Y;
-        # these keep it compiling until it is redrawn for the arch (step 2c)
-        der("GN_SLOPE_DEG", 45.0, "STALE: old neck's pieces (shim)"),
-        der("GN_PIECE_OVER_D", pg.v(gn["neck_over_D_neck"]), "STALE: old neck's inclined pieces (shim: the new neck)"),
-        der("GN_LEVEL_OVER_D", 0.0, "STALE (shim)"),
-        der("GN_CHANNEL_OVER_D", 0.0, "STALE (shim)"),
+        # the ILC arch (user, 28-30 Nov 2026), seen in the x-z plane; every z from the throat's foot
+        der("CALC_Z_THROAT_TOP", cal_d["z_throat_top"], "throat's top = the cone's foot"),
+        der("CALC_Z_CONE_TOP", cal_d["z_cone_top"], "cone's top"),
+        der("CALC_Z_RING", cal_d["z_ring"], "constriction ring's narrowest"),
+        der("CALC_R_RING", cal_d["r_constriction"], "constriction ring's radius"),
+        der("CALC_H_RING", cal_d["h_ring"], "each of the ring's two cones, height"),
+        der("CALC_Z_ROOF", cal_d["z_roof"], "cylinder's top = the roof cone's foot"),
+        der("GN_Z_NECK_BASE", cal_d["z_neck_base"], "roof cone's top = the neck's foot"),
+        der("GN_D_NECK", gnd["D_neck"], "neck D"),
+        der("GN_NECK_L", gnd["neck"], "neck length"),
+        der("GN_SETBACK", gnd["setback"], "an arm starts this far behind the neck's top centre, along its axis"),
         src("GN_ARM_DEG", gn["arm_angle"], "each arm's angle to the vertical"),
-        der("GN_ARM_RUN_OVER_D", 0.0, "STALE (shim)"),
-        der("GN_ROOT_FWD", 0.0, "STALE (shim)"),
-        der("GN_OUT_AT_H", pg.gooseneck(g)["end_over_H"], "CFD arms' level runs' axis, x CALC_H", digits=12),
+        src("GN_ARM_AXIS", gn["arm_axis_length"], "an arm's axis, past the setback, to node A"),
+        src("GN_LEVEL_L", gn["level_length"], "level piece"),
+        src("GN_DESCENT_DEG", gn["descent_angle"], "falling piece below the horizontal"),
+        der("GN_X_LEG", gnd["x_leg"], "legs' axes, x (tower_x_leg)"),
+        der("GN_Z_END", gnd["z_end"], "leg's bottom face, over C5's roof"),
+        der("GN_Z_END_OVER_ROOF", pg.c5_leg_end_over_roof(g), "leg's bottom face over C5's roof (the riser elbow's stub top)"),
+        der("C5_X", L["x_inner"], "C5's axis, x (tower_x5; the leg's elbow leans back, -y)"),
         der("CALC_TA_Z", pg.calciner_inlets(g)["tertiary_air"]["z"], "tertiary air axis over the throat's foot"),
         der("CALC_FEED_Z", pg.calciner_inlets(g)["meal"]["z_wall"], "meal pipes' axes at the wall, over the throat's foot"),
         src("TA_D", cal["D_tertiary_air"], "tertiary air duct"),

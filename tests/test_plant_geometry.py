@@ -306,12 +306,12 @@ class TheLayoutIsTheDrawingsTest(unittest.TestCase):
         kx0, kz0, kx1, kz1 = nums(r"kiln: \(#, #\) -> \(#, #\)")
         cx0, cx1, cz0, cz1 = nums(r"cooler x # \.\. #, z # \.\. #")
         gn = pg.gooseneck(self.g)
-        zs, xb, xl, zi = nums(r"channel down to z #, arms turn level at x \+-#, outlet faces at x \+-#, C5 inlet at z #")
+        zs, xa, xb, xl, zi = nums(r"neck top z #, arms turn level at x \+-#, level to x \+-#, legs at x \+-#, leg ends at z #")
         checks += [
             (L["z_calciner_throat"] + gn["z_split"], zs, "the Y's node z"),
-            (gn["x_bend"], xb, "arms turn level, x"),
+            (gn["x_level_end"], xb, "level piece's end, x"),
             (L["x_gooseneck_leg"], xl, "arms' outlet faces, x"),
-            (L["z_c5_inlet"], zi, "C5 inlet z"),
+            (L["z_gooseneck_cfd_end"], zi, "leg's bottom face, z"),
             (L["z_tower"], nums(r"tower top #")[0], "tower top"),
             (L["x_inner"], inner, "inner column"),
             (L["x_outer"], outer, "outer column"),

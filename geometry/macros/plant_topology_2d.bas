@@ -75,14 +75,24 @@ Const CALC_H                       As Double  = 34#          ' cone + cylinder [
 Const CALC_THROAT_D                As Double  = 3.130077     ' throat D [derived]
 Const CALC_CONE_DEG                As Double  = 65#          ' [literature, calciner/calciner.md]
 Const GN_D_SRC                     As Double  = 3.5          ' a gooseneck leg [published, preheater/gooseneck.md]
-Const GN_SLOPE_DEG                 As Double  = 45#          ' STALE: old neck's pieces (shim) [derived]
-Const GN_PIECE_OVER_D              As Double  = 0.5          ' STALE: old neck's inclined pieces (shim: the new neck) [derived]
-Const GN_LEVEL_OVER_D              As Double  = 0#           ' STALE (shim) [derived]
-Const GN_CHANNEL_OVER_D            As Double  = 0#           ' STALE (shim) [derived]
+Const CALC_Z_THROAT_TOP            As Double  = 3.130077     ' throat's top = the cone's foot [derived]
+Const CALC_Z_CONE_TOP              As Double  = 7.001258     ' cone's top [derived]
+Const CALC_Z_RING                  As Double  = 20.714802    ' constriction ring's narrowest [derived]
+Const CALC_R_RING                  As Double  = 2.86467      ' constriction ring's radius [derived]
+Const CALC_H_RING                  As Double  = 0.50553      ' each of the ring's two cones, height [derived]
+Const CALC_Z_ROOF                  As Double  = 36.465505    ' cylinder's top = the roof cone's foot [derived]
+Const GN_Z_NECK_BASE               As Double  = 37.532513    ' roof cone's top = the neck's foot [derived]
+Const GN_D_NECK                    As Double  = 4.949747     ' neck D [derived]
+Const GN_NECK_L                    As Double  = 2.474874     ' neck length [derived]
+Const GN_SETBACK                   As Double  = 0.525        ' an arm starts this far behind the neck's top centre, along its axis [derived]
 Const GN_ARM_DEG                   As Double  = 35#          ' each arm's angle to the vertical [model, preheater/gooseneck.md]
-Const GN_ARM_RUN_OVER_D            As Double  = 0#           ' STALE (shim) [derived]
-Const GN_ROOT_FWD                  As Double  = 0#           ' STALE (shim) [derived]
-Const GN_OUT_AT_H                  As Double  = 0.985881802994 ' CFD arms' level runs' axis, x CALC_H [derived]
+Const GN_ARM_AXIS                  As Double  = 7#           ' an arm's axis, past the setback, to node A [model, preheater/gooseneck.md]
+Const GN_LEVEL_L                   As Double  = 2#           ' level piece [model, preheater/gooseneck.md]
+Const GN_DESCENT_DEG               As Double  = 55#          ' falling piece below the horizontal [model, preheater/gooseneck.md]
+Const GN_X_LEG                     As Double  = 10.0302      ' legs' axes, x (tower_x_leg) [derived]
+Const GN_Z_END                     As Double  = 36.650058    ' leg's bottom face, over C5's roof [derived]
+Const GN_Z_END_OVER_ROOF           As Double  = 5.127754     ' leg's bottom face over C5's roof (the riser elbow's stub top) [derived]
+Const C5_X                         As Double  = 14.832422    ' C5's axis, x (tower_x5; the leg's elbow leans back, -y) [derived]
 Const CALC_TA_Z                    As Double  = 8.270908     ' tertiary air axis over the throat's foot [derived]
 Const CALC_FEED_Z                  As Double  = 11.409087    ' meal pipes' axes at the wall, over the throat's foot [derived]
 Const TA_D                         As Double  = 2.4393       ' tertiary air duct [derived_from_reference, calciner/calciner.md]
@@ -177,13 +187,14 @@ Const HOOD_TA_X                    As Double  = 4.485        ' kiln hood: the te
 ' -> R1_D: in the generated block above
 
 ' Calciner [m] -- calciner.bas / calciner.md, the 5000 t/d plant's (PF5000)
-' -> CALC_D, CALC_H, CALC_THROAT_D, CALC_CONE_DEG, GN_D_SRC, GN_SLOPE_DEG, GN_PIECE_OVER_D, GN_LEVEL_OVER_D,
-'    GN_CHANNEL_OVER_D, GN_ARM_DEG, GN_ARM_RUN_OVER_D, GN_OUT_AT_H, TA_D: in the generated block above;
+' -> CALC_D, CALC_H, CALC_THROAT_D, CALC_CONE_DEG, CALC_Z_*, CALC_R_RING, CALC_H_RING, GN_D_SRC, GN_D_NECK,
+'    GN_NECK_L, GN_SETBACK, GN_ARM_DEG, GN_ARM_AXIS, GN_LEVEL_L, GN_DESCENT_DEG, GN_X_LEG, GN_Z_END, GN_Z_NECK_BASE,
+'    C5_X, TA_D: in the generated block above;
 '    CALC_TA_Z, CALC_FEED_Z: the tertiary air duct and the meal pipes where calciner.bas builds them
-'    CALC_H: cone + cylinder
-'    GN_D_SRC: a gooseneck arm, one 2500 t/d string's published neck; the neck and its channel have both arms' area
-'    GN_SLOPE_DEG .. GN_ROOT_FWD: the neck's three pieces, its vertical channel and the Y's arms, as calciner.bas builds them
-'    GN_OUT_AT_H: the arms' level runs' axis, as a fraction of CALC_H (C5's inlet axis)
+'    CALC_Z_*: the vessel's levels from the throat's foot (throat top, cone top, ring, cylinder top); the ring a V in the wall
+'    GN_D_SRC: a gooseneck arm / leg, one 2500 t/d string's published neck; the neck has both arms' area (GN_D_NECK)
+'    GN_NECK_L .. GN_Z_END: the ILC arch as calciner.bas builds it: neck, arms at GN_ARM_DEG, level piece, falling piece, leg
+'    C5_X: C5's axis; the leg's elbow leans back (-y), so the leg's mouth is seen end on in this view
 '    TA_D: tertiary air duct, derived in calciner.md
 Const TA_BEND_R_OVER_D As Double = 1.5     ' its turn from the hood over to the calciner: a long-radius bend, centreline R
                                            ' this many D, as the gooseneck's (schematic; it has no CFD)
@@ -311,11 +322,13 @@ Dim zToe As Double                        ' the toe's height: the foot falls at 
 Dim zRampTop As Double                    ' the ramp's top, on the throat's left wall
 Dim rCalc As Double, rThroat As Double, hCone As Double
 Dim zThroat As Double, zConeTop As Double, zCalcRoof As Double
-Dim rGn As Double, rNeck As Double, gnBeta As Double, gnPiece As Double, gnLevel As Double, gnChan As Double
-Dim xLeg As Double, zGnTop As Double, zLeg As Double      ' the arms' outlet faces, x; the neck's crown, z; the arms' level runs' axis, z
-Dim gnYoff As Double                      ' the neck's and channel's plane, in front of the vessel (y = -this)
-Dim zSplit As Double, xBend As Double, armAng As Double  ' the channel's lower end, z; where an arm turns level, x; arm angle to the vertical
-Dim zWall As Double                       ' where an arm's upper edge leaves the channel's wall, z (the channel's walls end here)
+Dim rGn As Double, rNeck As Double, armAng As Double, descAng As Double   ' arm / leg and neck radii; arm angle to the vertical; falling piece below the horizontal
+Dim zNeck0 As Double, zNeck1 As Double, zGnTop As Double  ' the neck's foot and top (the arms' axes cross), the arch's crown, z
+Dim xLeg As Double, zEnd As Double                        ' the legs' axes, x; the legs' bottom face, z
+Dim gnS As Double                         ' an arm starts this far behind the neck's top centre
+Dim xA As Double, zA As Double, xB As Double, zC As Double   ' nodes: arm / level piece (x, z), level / falling (x), falling / leg (z)
+Dim zWall As Double, zCrotch As Double    ' where an arm's outer edge leaves the neck's wall, z; where the arms' inner edges cross on the axis, z
+Dim zRingA As Double, zRingB As Double      ' the constriction ring's two feet, z
 Dim zFeed As Double                       ' C4 meal reaches the calciner wall here
 Dim kAlpha As Double
 Dim kAx As Double, kAz As Double, kBx As Double, kBz As Double
@@ -408,30 +421,36 @@ Private Sub Derive()
     rThroat = 0.5 * CALC_THROAT_D
     hCone = (rCalc - rThroat) * Tan(CALC_CONE_DEG * PI / 180#)
     zThroat = zCh0 + KIC_TOP                  ' the calciner sits on the chamber's roof (22 Nov 2026)
-    zConeTop = zThroat + CALC_THROAT_D + hCone
-    zCalcRoof = zThroat + CALC_THROAT_D + CALC_H
+    zConeTop = zThroat + CALC_Z_CONE_TOP
+    zCalcRoof = zThroat + CALC_Z_ROOF         ' the cylinder's top, the roof cone's foot
 
-    ' Its gooseneck as calciner.bas builds it (seen in the x-z plane): a
-    ' neck of both arms' area, three straight pieces (up, level, down)
-    ' bending forward (-y), so in this view it is one upright band on the
-    ' axis; then a vertical channel of the same width, hanging in front of
-    ' the vessel; at its lower end each arm leaves at armAng to the
-    ' vertical, down to the level run's axis (C5's inlet axis), then
-    ' level across into the C5.
+    ' Its gooseneck as calciner.bas builds it (ILC reference images, seen
+    ' in the x-z plane): over the roof cone a straight neck of both
+    ' arms' area; from its top two arms rise outward at armAng from the
+    ' vertical (each starting gnS behind the neck's top centre), turn
+    ' level, fall at descAng below the horizontal and turn down into the
+    ' vertical legs, which end at C5's riser elbow turned upside down.
+    ' The elbows lean back (-y), so the legs' mouths are seen end on.
     rGn = 0.5 * GN_D_SRC
-    rNeck = rGn * Sqr(2#)
-    gnBeta = GN_SLOPE_DEG * PI / 180#
-    gnPiece = GN_PIECE_OVER_D * 2# * rNeck
-    gnLevel = GN_LEVEL_OVER_D * 2# * rNeck
-    gnChan = GN_CHANNEL_OVER_D * 2# * rNeck
+    rNeck = 0.5 * GN_D_NECK
     armAng = GN_ARM_DEG * PI / 180#
-    zGnTop = zCalcRoof + gnPiece * Sin(gnBeta) + rNeck          ' the level piece's top
-    zSplit = zCalcRoof - gnChan                                 ' the third piece ends at the roof's height
-    zLeg = zThroat + CALC_THROAT_D + GN_OUT_AT_H * CALC_H
-    gnYoff = GN_ROOT_FWD + 2# * gnPiece * Cos(gnBeta) + gnLevel
-    xBend = (zSplit - zLeg) * Tan(armAng)
-    zWall = zSplit + rGn * Sin(armAng) - ((rNeck - rGn * Cos(armAng)) / Sin(armAng)) * Cos(armAng)
-    xLeg = xBend + GN_ARM_RUN_OVER_D * 2# * rGn
+    descAng = GN_DESCENT_DEG * PI / 180#
+    gnS = GN_SETBACK
+    zNeck0 = zThroat + GN_Z_NECK_BASE
+    zNeck1 = zNeck0 + GN_NECK_L
+    xLeg = GN_X_LEG
+    zEnd = zThroat + GN_Z_END
+    xA = GN_ARM_AXIS * Sin(armAng)
+    zA = zNeck1 + GN_ARM_AXIS * Cos(armAng)
+    xB = xA + GN_LEVEL_L
+    zC = zA - (xLeg - xB) * Tan(descAng)
+    ' the mitre at the level piece: the arch's crown is its outer corner
+    zGnTop = zA + rGn
+    ' an arm's outer edge meets the neck's wall at zWall, the inner edges cross on the axis at zCrotch
+    zWall = (zNeck1 - gnS * Cos(armAng) - rGn * Sin(armAng)) _
+          + (rNeck - (-gnS * Sin(armAng) + rGn * Cos(armAng))) / Sin(armAng) * Cos(armAng)
+    zCrotch = (zNeck1 - gnS * Cos(armAng) + rGn * Sin(armAng)) _
+            + (gnS * Sin(armAng) + rGn * Cos(armAng)) / Sin(armAng) * Cos(armAng)
     ' The C4 meal reaches the calciner where calciner.bas's meal pipes
     ' meet its wall, just over the tertiary air duct
     zFeed = zThroat + CALC_FEED_Z
@@ -446,7 +465,7 @@ Private Sub Derive()
     ' tertiary air duct, and the arms' level runs are at its inlet axis
     ' (the roof less a leg radius), as plant_geometry.layout.
     CycDims 5, d, hb, hc, vd, dd
-    xInner = xLeg + rGn + GN_TO_C5_GAP + 0.5 * d
+    xInner = C5_X
     zDust(5) = zTA + rTA + C5_OVER_TA
 
     ' The kiln runs out of the chamber's +x side, falling KILN_SLOPE
@@ -760,14 +779,13 @@ Private Sub PreChecks()
     ' Each leg's run fits the C5 inlet it enters
     If 2# * rGn > C5_HIN Then Fail "the gooseneck legs (D " & Fmt(2# * rGn) & _
         ") are taller than the C5 inlet (" & Fmt(C5_HIN) & ") they enter."
-    ' the arms' level runs are at C5's inlet axis, and the Y fits above them
-    If Abs(zLeg - zIn(5)) > 0.001 Then
-        Fail "the gooseneck's level runs (z " & Fmt(zLeg) & ") are not at C5's inlet axis (z " & Fmt(zIn(5)) & _
-             "). GN_OUT_AT_H and the layout disagree."
+    ' the legs end where the layout puts C5's inlet (the riser elbow's stub top), and the arch fits above it
+    If Abs(zEnd - (zRoof(5) + GN_Z_END_OVER_ROOF)) > 0.001 Then
+        Fail "the gooseneck legs end at z " & Fmt(zEnd) & ", not on C5's riser elbow (z " & Fmt(zRoof(5) + GN_Z_END_OVER_ROOF) & _
+             "). The layout and the drawing disagree."
     End If
-    If zSplit - zLeg <= rGn * Tan((PI / 2# - armAng) / 2#) Then
-        Fail "the Y's arms fall " & Fmt(zSplit - zLeg) & " m, no more than their mitre needs."
-    End If
+    If xLeg <= xB Then Fail "the gooseneck's arm and level piece reach past the legs' x."
+    If zC <= zEnd Then Fail "the gooseneck's legs have no vertical run."
     ' The C4 meal reaches the calciner's cylinder, over the cone
     If zFeed <= zTA + rTA Then Fail "the C4 meal would reach the calciner in its tertiary air duct."
     ' The tertiary air duct runs under the C5s and over the chamber and kiln
@@ -802,8 +820,8 @@ Private Sub PreChecks()
 
     Note "kiln inlet chamber: x " & Fmt(-rThroat) & " .. " & Fmt(aCh) & " m, z " & Fmt(zLip) & " .. " & Fmt(zCh0 + KIC_TOP) & _
          "; ramp " & Fmt(KIC_RAMP_DEG) & " deg, top z " & Fmt(zRampTop) & ", toe x " & Fmt(xToe)
-    Note "calciner: z " & Fmt(zThroat) & " .. " & Fmt(zCalcRoof) & "; gooseneck neck D " & Fmt(2# * rNeck) & ", crown z " & Fmt(zGnTop) & ", channel down to z " & Fmt(zSplit) & _
-         ", arms turn level at x +-" & Fmt(xBend) & ", outlet faces at x +-" & Fmt(xLeg) & ", C5 inlet at z " & Fmt(zIn(5))
+    Note "calciner: z " & Fmt(zThroat) & " .. " & Fmt(zCalcRoof) & "; gooseneck neck D " & Fmt(2# * rNeck) & ", crown z " & Fmt(zGnTop) & ", neck top z " & Fmt(zNeck1) & _
+         ", arms turn level at x +-" & Fmt(xA) & ", level to x +-" & Fmt(xB) & ", legs at x +-" & Fmt(xLeg) & ", leg ends at z " & Fmt(zEnd)
     Note "strings: inner column x +-" & Fmt(xInner) & " (C5, C3), outer x +-" & Fmt(xInner + ZIG_DX) & _
          " (C4, C2), risers straight up out of C2..C5, twin C1 at x +-" & _
          Fmt(xm + 0.5 * ZIG_DX - dR1 - dC1) & " and +-" & Fmt(xm + 0.5 * ZIG_DX - dR1 + dC1) & ", each with its CFD riser branch; tower top " & Fmt(zTower)
@@ -968,10 +986,14 @@ Private Sub DrawPlant()
     ' wall over the cone (the duct's hair of clearance under it is not
     ' drawn: 0.2 mm on the sheet), the two gooseneck rises in its roof
     PolyM Array(rThroat, zThroat, rThroat, zThroat + CALC_THROAT_D, rCalc, zConeTop)
-    Seg rCalc, zTA + rTA, rCalc, zCalcRoof
-    Seg rCalc, zCalcRoof, rNeck, zCalcRoof
-    Seg -rNeck, zCalcRoof, -rCalc, zCalcRoof
-    PolyM Array(-rCalc, zCalcRoof, -rCalc, zConeTop, -rThroat, zThroat + CALC_THROAT_D, -rThroat, zThroat)
+    ' (two straight cylinders with the constriction ring, a V in the wall, between them; the roof a cone up to the neck)
+    zRingA = zThroat + CALC_Z_RING - CALC_H_RING: zRingB = zThroat + CALC_Z_RING + CALC_H_RING
+    Seg rCalc, zTA + rTA, rCalc, zRingA
+    PolyM Array(rCalc, zRingA, CALC_R_RING, zThroat + CALC_Z_RING, rCalc, zRingB)
+    PolyM Array(rCalc, zRingB, rCalc, zCalcRoof, rNeck, zNeck0)
+    PolyM Array(-rNeck, zNeck0, -rCalc, zCalcRoof, -rCalc, zRingB)
+    PolyM Array(-rCalc, zRingB, -CALC_R_RING, zThroat + CALC_Z_RING, -rCalc, zRingA)
+    PolyM Array(-rCalc, zRingA, -rCalc, zConeTop, -rThroat, zThroat + CALC_THROAT_D, -rThroat, zThroat)
     ' kiln: its shell only, both ends open
     LineM kAx, kAz + kSh, kBx, kBz + kSh
     LineM kAx, kAz - kSh, kBx, kBz - kSh
@@ -993,7 +1015,7 @@ Private Sub DrawPlant()
         col(5) = xi: col(4) = xo: col(3) = xi: col(2) = xo
         ' each open on the side its inlet comes from: C5 the gooseneck's
         ' (towards the calciner), the others their riser's
-        Cyclone 5, col(5), -sd, rGn
+        Cyclone 5, col(5), 0#, 0#                ' no inlet in this view: the legs' elbows come in from the back (-y)
         Volute 5, col(5), sd
         For s = 4 To 2 Step -1
             Cyclone s, col(s), Sgn(xm - col(s)), 0.5 * C4_IN_H
@@ -1053,9 +1075,10 @@ Private Sub DrawPlant()
         '    bends toward the viewer, the channel hangs in front of the
         '    vessel), then each arm: down to the C5 inlet axis, level in --
         If k = 0 Then
-            Duct "gas: calciner -> gooseneck neck", Array(0#, zCalcRoof, 0#, zGnTop), 2# * rNeck, False
-            LineM -rNeck, zGnTop, rNeck, zGnTop
-            Duct "gas: gooseneck neck -> channel", Array(0#, zCalcRoof, 0#, zWall), 2# * rNeck, False
+            ' the neck: its wall up to where each arm's outer edge leaves it
+            DuctEdge -rNeck, zNeck0, -rNeck, zWall
+            DuctEdge rNeck, zNeck0, rNeck, zWall
+            Note "-- gas: calciner -> gooseneck neck (D " & Fmt(2# * rNeck) & ", " & Fmt(GN_NECK_L) & " m)"
         End If
         YArm sd, side
 
@@ -1147,8 +1170,8 @@ Private Sub DrawPlant()
     DrawRuler
     LabelM -aCh, zCh0 - 1#, "KIC kiln inlet chamber", 0#
     LabelM -0.3 * TEXT_H * 3 * SHEET_SCALE, zGnTop + 3#, "ILC", 0#   ' centred on the calciner axis, as CycLabel
-    LabelM -xBend - 0.5, zLeg + rGn + 2#, "GN", 0#
-    LabelM xBend - 0.5, zLeg + rGn + 2#, "GN", 0#
+    LabelM -xA - 0.5, zGnTop + 2#, "GN", 0#
+    LabelM xA - 0.5, zGnTop + 2#, "GN", 0#
     LabelM 20#, kAz + 3.5, "KILN rotary kiln D" & Num(KILN_D, 3) & " x " & Num(KILN_L, 0) & " m", 0#
     LabelM kBx + 0.3 * coolL, zCool0 + 0.75 * COOLER_H, "COOL grate cooler", 0#
     LabelM kBx + coolL - VENT_IN - 0.3 * TEXT_H * 14 * SHEET_SCALE, zCool0 + COOLER_H + VENT_UP + 1.1, _
@@ -1902,28 +1925,51 @@ Private Sub Duct(ByVal what As String, pts As Variant, ByVal w As Double, ByVal 
 End Sub
 
 
-' One arm of the Y on side sd, at its true width (rGn either side of its
-' axis, which runs from the channel's lower end at armAng to the
-' vertical, down to the level run's axis, then level into the C5): the
-' upper edge leaves the channel's wall, the lower edge starts at the
-' Y's crotch on the axis where the two arms' lower edges cross; the
-' corner is a mitre. The channel's own lines stop at zWall.
+' One arm of the arch on side sd, at its true width (rGn either side of
+' its axis): the arm rising at armAng, the level piece, the falling
+' piece and the leg down to its bottom face, the corners mitred. The
+' outer edge leaves the neck's wall at zWall, the inner edge starts at
+' the crotch on the axis where the two arms' inner edges cross.
 Private Sub YArm(ByVal sd As Double, ByVal side As String)
-    Dim h As Double, sg As Double, cg As Double, f As Double
-    Dim zCrotch As Double, xe As Double
-    Dim xu As Double, xl As Double
-    h = rGn: sg = Sin(armAng): cg = Cos(armAng)
-    f = 1# / (1# + sg)                     ' the mitre's factor, normals' dot product sg
-    zCrotch = zSplit - h * sg - (h * cg / sg) * cg
-    xe = sd * (xInner - CycR(5))
-    xu = sd * (xBend + h * cg * f)         ' the upper edge's corner
-    xl = sd * (xBend - h * cg * f)         ' the lower edge's corner
-    DuctEdge sd * rNeck, zWall, xu, zLeg + h
-    DuctEdge xu, zLeg + h, xe, zLeg + h
-    DuctEdge 0#, zCrotch, xl, zLeg - h
-    DuctEdge xl, zLeg - h, xe, zLeg - h
-    ArrowOnLongest Array(0#, zSplit, sd * xBend, zLeg, xe, zIn(5))
-    Note "-- gas: gooseneck arm " & side & " -> C5 inlet (D " & Fmt(2# * rGn) & ")"
+    Dim px(0 To 4) As Double, pz(0 To 4) As Double
+    Dim nx(0 To 3) As Double, nz(0 To 3) As Double
+    Dim ex(0 To 4) As Double, ez(0 To 4) As Double
+    Dim i As Long, j As Long, k As Long, ax As Double, az As Double, ln As Double, f As Double
+    ' the axis: the arm's start (behind the neck's top centre), nodes A, B, C, the leg's bottom face
+    px(0) = -gnS * Sin(armAng): pz(0) = zNeck1 - gnS * Cos(armAng)
+    px(1) = xA: pz(1) = zA
+    px(2) = xB: pz(2) = zA
+    px(3) = xLeg: pz(3) = zC
+    px(4) = xLeg: pz(4) = zEnd
+    For i = 0 To 3
+        ax = px(i + 1) - px(i): az = pz(i + 1) - pz(i)
+        ln = Sqr(ax * ax + az * az)
+        nx(i) = -az / ln: nz(i) = ax / ln
+    Next i
+    For k = 0 To 1                         ' 0: the left (upper, inner) side of the axis, 1: the right (outer)
+        For j = 0 To 4
+            If j = 0 Then
+                ax = nx(0): az = nz(0): f = 1#
+            ElseIf j = 4 Then
+                ax = nx(3): az = nz(3): f = 1#
+            Else
+                ax = nx(j - 1) + nx(j): az = nz(j - 1) + nz(j)
+                f = 1# / (1# + nx(j - 1) * nx(j) + nz(j - 1) * nz(j))
+            End If
+            ex(j) = px(j) + (1 - 2 * k) * rGn * ax * f
+            ez(j) = pz(j) + (1 - 2 * k) * rGn * az * f
+        Next j
+        If k = 0 Then
+            ex(0) = 0#: ez(0) = zCrotch
+        Else
+            ex(0) = rNeck: ez(0) = zWall
+        End If
+        For j = 0 To 3
+            DuctEdge sd * ex(j), ez(j), sd * ex(j + 1), ez(j + 1)
+        Next j
+    Next k
+    ArrowOnLongest Array(sd * xA, zA, sd * xB, zA, sd * xLeg, zC)
+    Note "-- gas: gooseneck arm " & side & " -> leg onto C5's riser elbow (D " & Fmt(2# * rGn) & ")"
 End Sub
 
 
@@ -2055,8 +2101,8 @@ Private Sub DrawLegend()
     LabelP x, y - 0.024, "3. Schematic: kiln inlet chamber size has no source; C4 / C5 meal"
     LabelP x, y - 0.030, "   pipes are steeper in 3D than drawn here."
     LabelP x, y - 0.036, "4. Not a CFD input; one string is solved, the other is its copy."
-    LabelP x, y - 0.042, "5. Gooseneck: the neck bends toward the viewer; neck, channel and arms"
-    LabelP x, y - 0.048, "   lie in front of the calciner, y = -" & Num(gnYoff, 2) & " m (arms in that plane)."
+    LabelP x, y - 0.042, "5. Gooseneck: neck and arms in the x-z plane over the calciner; the legs"
+    LabelP x, y - 0.048, "   end on C5's riser elbows, which lean back (-y): seen end on here."
 
     ' 10 m scale bar
     y = y - 0.063
