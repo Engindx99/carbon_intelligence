@@ -248,7 +248,7 @@ class C1OutletYTowerTest(unittest.TestCase):
         g = pg.load()
         loads = st.equipment_loads(g)
         ys = st.c1_outlet_y_axes(g)
-        self.assertEqual(len(ys), 8 if not pg.c1_outlet_y(g)["enabled"] else 13)    # the outlets one by one: 4 mitred pieces each; the Y: bends in two chords each
+        self.assertEqual(len(ys), {0: 8, 1: 13, 2: 9}[int(pg.v(g["c1_outlet_y"]["enabled"]))])    # the outlets one by one: 4 mitred pieces each; the Y: bends in two chords each
         self.assertTrue(all(isinstance(s, st.Flat) for s in ys))
         segs = st.equipment_axes(g, loads)
         self.assertGreaterEqual(len(segs), len(ys))

@@ -118,11 +118,11 @@ Const C1_FEED_W                    As Double  = 0.6          ' C1 feed chute sid
 Const C1_OUT_RISE                  As Double  = 0#           ' C1 outlet pipe rise [derived]
 Const C1_OUT_R                     As Double  = 0#           ' C1 outlet 180 deg bend centreline R (0: straight disc, 30 Nov 2026) [derived]
 Const C1_Y_JOIN                    As Double  = 0#           ' C1 outlet Y: the arms' joint over the outlet discs [derived]
-Const C1_Y_NECK                    As Double  = 0#           ' C1 outlet Y: the neck, joint to bend [derived]
+Const C1_Y_NECK                    As Double  = 6.936731     ' C1 outlet Y: the neck, joint to bend [derived]
 Const C1_Y_R                       As Double  = 0#           ' C1 outlet Y: the bend's centreline R [derived]
-Const C1_Y_ON                      As Double  = 0#           ' 1: the C1 outlets join in a Y; 0: each its own bend (c1_outlet_y.enabled) [derived]
+Const C1_Y_ON                      As Double  = 2#           ' 1: the C1 outlets join in a vertical Y; 2: in a level Y behind the tower; 0: each its own bend (c1_outlet_y.enabled) [derived]
 Const C1_Y_BEND_R                  As Double  = 5.214701     ' C1 outlets one by one: the level piece's axis over the outlet disc (the 2D drawing's apex, over which the pipe turns away) [derived]
-Const C1_Y_DN                      As Double  = 2.16         ' C1 outlet Y: the neck's bore, D_x x sqrt 2 [derived]
+Const C1_Y_DN                      As Double  = 3.054701     ' C1 outlet Y: the neck's bore, D_x x sqrt 2 [derived]
 Const STAGE_GAP                    As Double  = 1#           ' [schematic, plant_topology.md]
 Const ZIG_DX                       As Double  = 6.802848     ' outer column outboard of the inner: the widest riser's offset [derived]
 Const DUST_OVER_ROOF               As Double  = 0.5          ' C4..C2's dust outlet over the roof below [schematic, plant_topology.md]
@@ -529,7 +529,7 @@ Private Sub Derive()
     ' tower's top over their outlet bends (turned in depth)
     dC1 = 0.5 * C1_TWIN_S
     dR1 = 0#                                   ' R1 on C2's axis (17 Nov 2026; it stood over C2's outlet leg)
-    zTower = zTop(1) + IIf(C1_Y_ON < 0.5, C1_Y_BEND_R, C1_Y_JOIN + C1_Y_NECK + C1_Y_R) + 0.5 * C1_Y_DN
+    zTower = zTop(1) + IIf(C1_Y_ON <> 1#, C1_Y_BEND_R, C1_Y_JOIN + C1_Y_NECK + C1_Y_R) + 0.5 * C1_Y_DN
 
     ' Cooler under the kiln's discharge, running on in +x; the hood on
     ' it round the kiln's end (a box sized from the outlet seal, HOOD_L
@@ -1569,6 +1569,26 @@ Private Sub C1OutletY(ByVal side As String, ByVal xm As Double, ByVal k As Long)
     Dim mill As String, xc As Double, s As Variant
     z0 = zTop(1)
     hs = 0.5 * C1_TWIN_S
+    If C1_Y_ON > 1.5 Then
+        ' the level Y (30 Nov 2026), seen from the front: each outlet's walls up to the level piece, which is seen end-on
+        ' (a circle), and the neck behind them on the centre line (a bigger circle, the flow away)
+        a = 0.5 * C1_VD
+        UseLayer L_GAS
+        For Each s In Array(-1#, 1#)
+            xc = xm + s * hs
+            LineM xc - a, z0, xc - a, z0 + C1_Y_BEND_R
+            LineM xc + a, z0, xc + a, z0 + C1_Y_BEND_R
+            ArcM xc, z0 + C1_Y_BEND_R, a, 0#, PI
+            ArcM xc, z0 + C1_Y_BEND_R, a, PI, 2# * PI
+        Next s
+        ArcM xm, z0 + C1_Y_BEND_R, 0.5 * C1_Y_DN, 0#, PI
+        ArcM xm, z0 + C1_Y_BEND_R, 0.5 * C1_Y_DN, PI, 2# * PI
+        AwayMark xm, z0 + C1_Y_BEND_R, 0.35 * a
+        If k = 0 Then mill = "to Petrokok VRM (behind)" Else mill = "to Hammadde VRM (behind)"
+        LabelM xm + 0.5 * C1_Y_DN + 0.6, z0 + C1_Y_BEND_R + 0.6, mill, 0#
+        Note "-- gas: C1 " & side & " outlets join in a level Y behind the tower -> " & mill
+        Exit Sub
+    End If
     If C1_Y_ON < 0.5 Then
         ' the outlets one by one (30 Nov 2026): each leaves the roof upwards and turns away from the viewer in a bend
         ' (behind the tower), ending in a short level mouth: its walls up, a half circle, the flow away

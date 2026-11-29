@@ -133,8 +133,8 @@ class C1OutletsOneByOneTest(unittest.TestCase):
     def setUpClass(cls):
         cls.g = pg.load()
         cls.y = pg.c1_outlet_y(cls.g)
-        if cls.y["enabled"]:
-            raise unittest.SkipTest("the Y is on (c1_outlet_y.enabled 1)")
+        if cls.y.get("mode", 1) != 0:
+            raise unittest.SkipTest("not the outlets one by one with a falling piece (c1_outlet_y.enabled 0)")
 
     def test_diameter_is_the_vortex_finders(self):
         self.assertEqual(self.y["D_arm"], pg.cyclone(self.g, "C1")["D_vortex"])
@@ -186,6 +186,40 @@ class C1OutletsOneByOneTest(unittest.TestCase):
     def test_the_mouths_are_the_outlets_faces(self):
         t = pg.c1_outlet_y_twin(self.g)
         self.assertEqual(len(t["ends"]), 2)
+
+
+class C1LevelYTest(unittest.TestCase):
+    """c1_outlet_y.enabled 2 (user, 30 Nov 2026): the outlets one by one up to the level piece, no falling piece, then the
+    two level pieces turn in at arm_angle and join in a level neck that ends flat, behind the tower."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.g = pg.load()
+        cls.y = pg.c1_outlet_y(cls.g)
+        if cls.y.get("mode") != 2:
+            raise unittest.SkipTest("c1_outlet_y.enabled is not 2")
+
+    def test_arms_meet_on_the_mirror_plane_at_the_neck(self):
+        import numpy as np
+        bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
+        for s in (1, 2):
+            joints = [np.array(bodies[f"c1y_{s}_P4_{t}"]["axis"][1]) for t in "ab"]
+            np.testing.assert_allclose(joints[0], joints[1], atol=1e-6)
+            neck = bodies[f"c1y_{s}_NECK"]
+            self.assertAlmostEqual(neck["p"][0], joints[0][0], places=6)      # the neck is on the pair's centre line
+            self.assertAlmostEqual(neck["p"][3 + 1], -1.0, places=9)           # level, plant -y
+
+    def test_no_falling_piece_and_the_neck_ends_flat_level(self):
+        bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
+        neck = bodies["c1y_1_NECK"]
+        self.assertAlmostEqual(neck["p"][5], 0.0, places=9)
+        self.assertEqual(len(pg.c1_outlet_y_twin(self.g)["ends"]), 1)
+        self.assertEqual(sum(1 for b in bodies if b.startswith("c1y_1_")), 9)
+
+    def test_volume_is_pieces_plus_union(self):
+        y = self.y
+        r = 0.5 * y["D_arm"]
+        self.assertAlmostEqual(y["volume"], 2.0 * math.pi * r * r * (y["vertical"] + y["slope"] + y["level"]) + y["volume_union"], places=6)
 
 
 if __name__ == "__main__":

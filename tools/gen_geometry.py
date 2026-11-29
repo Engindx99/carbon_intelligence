@@ -333,7 +333,7 @@ def drawing_bas(g):
         der("C1_Y_JOIN", pg.c1_outlet_y(g).get("z_join", 0.0), "C1 outlet Y: the arms' joint over the outlet discs"),
         der("C1_Y_NECK", pg.c1_outlet_y(g).get("neck_length", 0.0), "C1 outlet Y: the neck, joint to bend"),
         der("C1_Y_R", pg.c1_outlet_y(g).get("elbow_R", 0.0), "C1 outlet Y: the bend's centreline R"),
-        der("C1_Y_ON", 1.0 if pg.c1_outlet_y(g)["enabled"] else 0.0, "1: the C1 outlets join in a Y; 0: each its own bend (c1_outlet_y.enabled)"),
+        der("C1_Y_ON", 1.0 if pg.c1_outlet_y(g)["enabled"] else (2.0 if pg.c1_outlet_y(g).get("mode") == 2 else 0.0), "1: the C1 outlets join in a vertical Y; 2: in a level Y behind the tower; 0: each its own bend (c1_outlet_y.enabled)"),
         der("C1_Y_BEND_R", pg.c1_outlet_y(g)["z_run"], "C1 outlets one by one: the level piece's axis over the outlet disc (the 2D drawing's apex, over which the pipe turns away)"),
         der("C1_Y_DN", pg.c1_outlet_y(g)["D_neck"], "C1 outlet Y: the neck's bore, D_x x sqrt 2"),
         src("STAGE_GAP", lay["stage_gap"]),

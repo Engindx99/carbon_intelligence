@@ -245,8 +245,10 @@ dispersion_box:
 # and the route to them are not modelled). Not a CFD input.
 # ---------------------------------------------------------------------
 c1_outlet_y:
-  # 1: the two outlets of a string join in a Y and fall behind the tower; 0: first the outlets one by one (see below)
-  enabled:             {value: 0,    unit: "-", source: model, doc: preheater/c1_outlet_y.md}
+  # 2 (user, 30 Nov 2026): the outlets one by one up to the level piece, then the two join in a level Y (arm_angle from the
+  # level, neck of D_arm x sqrt 2, y_neck_over_D_neck long, flat mouth), no falling piece; 1: the old vertical Y with a down pipe;
+  # 0: the outlets one by one with a falling piece (see below)
+  enabled:             {value: 2,    unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   # the outlets one by one (user, 30 Nov 2026): from the roof's disc a vertical piece, a piece at a constant 45 deg
   # slope, a level piece and a piece falling at 45 deg, behind the tower (plant -y); mitre joints; lengths x D_arm
   single_vertical_over_D_arm: {value: 1.0, unit: "-", source: model, doc: preheater/c1_outlet_y.md}
@@ -254,6 +256,7 @@ c1_outlet_y:
   single_slope_over_D_arm: {value: 2.0, unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   single_level_over_D_arm: {value: 1.5, unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   arm_angle:           {value: 50.0, unit: deg, source: model, doc: preheater/c1_outlet_y.md}
+  y_neck_over_D_neck:  {value: 2.0,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   neck_over_D_neck:    {value: 0.5,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   # smooth bends, as the user's reference image (30 Nov 2026): the arms leave the outlet discs in a bend of this R (x D_arm)
   arm_bend_R_over_D_arm: {value: 3.0, unit: "-", source: model, doc: preheater/c1_outlet_y.md}

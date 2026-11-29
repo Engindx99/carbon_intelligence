@@ -2449,7 +2449,7 @@ def tower_placement(g):
                   "R": ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0)), "o": (0.0, 0.0, 0.0)})
     # the C1 outlet Y's down pipes of both strings (c1_outlet_y_drop.SLDPRT, user 30 Nov 2026; the plant frame; the Y itself
     # is part of the twin C1's CFD solid, which takes it as a section with a short tail)
-    if int(v(g["c1_outlet_y"]["enabled"])):
+    if int(v(g["c1_outlet_y"]["enabled"])) == 1:
         parts.append({"name": "c1_outlet_y_drop", "file": "c1_outlet_y_drop.SLDPRT",
                       "R": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), "o": (0.0, 0.0, 0.0)})
     # the chamber's stub end (kiln_gas_inlet) is kiln.SLDPRT's back face (kiln_back, z_cfd0)
@@ -3718,16 +3718,34 @@ def c1_outlet_y(g):
     c = cyclone(g, "C1")
     spacing = c1_twin(g)["spacing"]
     r_a = 0.5 * c["D_vortex"]
-    if int(v(y["enabled"])) == 0:
-        # the outlets one by one: vertical, a piece at the slope, a level piece, a piece falling at the slope
+    mode = int(v(y["enabled"]))
+    if mode in (0, 2):
+        # the outlets one by one: vertical, a piece at the slope, a level piece (mode 0: and a piece falling at the slope);
+        # mode 2 (user, 30 Nov 2026): no falling piece, the two level pieces turn in at arm_angle from the level and join
+        # in a level neck of D_arm x sqrt 2 that ends flat, behind the tower
         sl = math.radians(v(y["single_slope_deg"]))
         D = 2.0 * r_a
         v0, L1, L0 = (v(y[k]) * D for k in ("single_vertical_over_D_arm", "single_slope_over_D_arm", "single_level_over_D_arm"))
-        # the pieces' axes (mitre joints: the axes' lengths add exactly)
-        return {"enabled": False, "D_arm": D, "D_neck": D, "vertical": v0, "slope": L1, "level": L0, "slope_deg": math.degrees(sl),
-                "spacing": spacing, "z_disc": 0.0, "z_run": v0 + L1 * math.cos(sl), "reach": 2.0 * L1 * math.sin(sl) + L0,
-                "volume": 2.0 * math.pi * r_a * r_a * (v0 + 2.0 * L1 + L0),
-                "wall_area": 2.0 * math.pi * D * (v0 + 2.0 * L1 + L0)}
+        out = {"enabled": False, "mode": mode, "D_arm": D, "D_neck": D, "vertical": v0, "slope": L1, "level": L0, "slope_deg": math.degrees(sl),
+               "spacing": spacing, "z_disc": 0.0, "z_run": v0 + L1 * math.cos(sl), "reach": 2.0 * L1 * math.sin(sl) + L0,
+               "volume": 2.0 * math.pi * r_a * r_a * (v0 + 2.0 * L1 + L0),
+               "wall_area": 2.0 * math.pi * D * (v0 + 2.0 * L1 + L0)}
+        if mode == 2:
+            r_n = r_a * math.sqrt(2.0)
+            gam = math.radians(v(y["arm_angle"]))
+            hs = 0.5 * spacing
+            l_arm = hs / math.sin(gam)
+            l_n = v(y["y_neck_over_D_neck"]) * 2.0 * r_n
+            n_len = r_a * math.sin(gam) + l_n
+            # the arms and the neck as a union (the vertical Y rotated to the level: x_b = hs, z_b = 0, the neck along the run)
+            union = _y_union(round(r_a, 12), round(r_n, 12), round(hs, 12), 0.0, round(l_arm * math.cos(gam), 12),
+                             round(l_arm * math.cos(gam) - r_a * math.sin(gam), 12), round(l_arm * math.cos(gam) + l_n, 12), gam,
+                             round(l_arm, 12))
+            out.update({"D_neck": 2.0 * r_n, "arm_angle": math.degrees(gam), "arm_length": l_arm, "neck_length": n_len,
+                        "y_join": hs / math.tan(gam), "y_mouth": hs / math.tan(gam) + l_n, "volume_union": union,
+                        "volume": 2.0 * math.pi * r_a * r_a * (v0 + L1 + L0) + union,
+                        "wall_area": 2.0 * math.pi * 2.0 * r_a * (v0 + L1 + L0) + 2.0 * math.pi * r_a * 2.0 * l_arm + 2.0 * math.pi * r_n * n_len})
+        return out
     r_n = r_a * math.sqrt(2.0)
     D_n = 2.0 * r_n
     gamma = math.radians(v(y["arm_angle"]))
@@ -3900,6 +3918,7 @@ def c1_outlet_y_bodies(g):
 
     one = []
     if not y["enabled"]:
+        mode2 = y["mode"] == 2
         hs = 0.5 * y["spacing"]
         sl = math.radians(y["slope_deg"])
         h = (0.0, -1.0, 0.0)                          # behind the tower: plant -y
@@ -3909,7 +3928,12 @@ def c1_outlet_y_bodies(g):
               h,
               tuple(math.sin(sl) * h[i] - math.cos(sl) * up[i] for i in range(3))]
         lens = [y["vertical"], y["slope"], y["level"], y["slope"]]
+        if mode2:
+            gam = math.radians(y["arm_angle"])
         for tag, sg in (("a", -1.0), ("b", 1.0)):
+            if mode2:
+                ts[3] = (-sg * math.sin(gam), -math.cos(gam), 0.0)      # the arm turns in from the level piece (plant -y)
+                lens[3] = y["arm_length"]
             nodes = [pl((sg * hs, 0.0, z_disc))]
             for k in range(4):
                 nodes.append(tuple(nodes[-1][i] + ts[k][i] * lens[k] for i in range(3)))
@@ -3921,7 +3945,17 @@ def c1_outlet_y_bodies(g):
             planes.append(None)
             for k in range(4):
                 one.append(mcyl(f"c1y_P{k + 1}_{tag}", nodes[k], ts[k], r_a, lens[k], planes[k], planes[k + 1]))
-            one[-1]["end_face"] = nodes[4]
+            if mode2:
+                # the arm ends flat inside the neck; the neck (plant -y, level, on the pair's mirror plane) starts just upstream
+                # of the arms' end discs and ends flat
+                J = nodes[4]
+                n0 = (J[0], J[1] + r_a * math.sin(gam), J[2])
+                if tag == "a":
+                    nk = cyl("c1y_NECK", n0, h, r_n, y["neck_length"])
+                    nk["end_face"] = (n0[0], n0[1] - y["neck_length"], n0[2])
+                    one.append(nk)
+            else:
+                one[-1]["end_face"] = nodes[4]
         return _mirrored_bodies(one)
     for tag, sg in (("a", -1.0), ("b", 1.0)):
         # the arm leaves its disc going up and turns in (towards the mirror plane) by gamma, then runs straight
