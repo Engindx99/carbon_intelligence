@@ -142,8 +142,9 @@ def check(frame, loads, g=None):
     for l in loads:
         x, y, z = l["xyz"]
         h = 0.5 * l["D"] + st.RING_CLEAR
-        keys = [next(k for k, p in nodes.items() if abs(p[0] - (x + sx * h)) < 5e-4 and
-                     abs(p[1] - (y + sy * h)) < 5e-4 and abs(p[2] - z) < 5e-4)
+        # (ring edges within 0.1 m of another ring's are one line, st.ring_boxes: the corner is the nearest node)
+        keys = [min((k for k, p in nodes.items() if abs(p[2] - z) < 5e-4),
+                    key=lambda k: math.hypot(nodes[k][0] - (x + sx * h), nodes[k][1] - (y + sy * h)))
                 for sx in (-1, 1) for sy in (-1, 1)]
         keys = [k for k in keys if k in used]
         if not keys:

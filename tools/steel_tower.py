@@ -316,6 +316,28 @@ def _clear_perimeter(x_lo, x_hi, y_lo, y_hi, levels, segs, step=0.5, limit=8.0):
     raise ValueError(f"the tower's perimeter cannot clear the equipment within {limit} m per side")
 
 
+def ring_boxes(floor_loads, snap=0.1):
+    """The support rings of the loads on one floor, (x0, x1, y0, y1): a square round each barrel, clear of its
+    wall. Edges of two rings that lie within `snap` of each other (the twin C1's two rings, 5 cm apart in y)
+    are one line, the mean: two beams 5 cm apart are not a design, and a beam from one ring would end
+    beside the other ring's corner instead of on it."""
+    rings = [[l["xyz"][0] - 0.5 * l["D"] - RING_CLEAR, l["xyz"][0] + 0.5 * l["D"] + RING_CLEAR,
+              l["xyz"][1] - 0.5 * l["D"] - RING_CLEAR, l["xyz"][1] + 0.5 * l["D"] + RING_CLEAR] for l in floor_loads]
+    for axis in (0, 2):                       # x edges, then y edges
+        edges = sorted((r[i], k, i) for k, r in enumerate(rings) for i in (axis, axis + 1))
+        group = [edges[0]] if edges else []
+        for e in edges[1:] + [None]:
+            if e is not None and e[0] - group[-1][0] < snap:
+                group.append(e)
+                continue
+            if len(group) > 1:
+                mean = sum(g[0] for g in group) / len(group)
+                for _, k, i in group:
+                    rings[k][i] = mean
+            group = [e] if e is not None else []
+    return [tuple(r) for r in rings]
+
+
 def _string_frame(loads, tag, segs=()):
     """One string's frame: nodes {id: [x,y,z]}, members [...]. Floors have a
     square support ring round each load (clear of the barrel wall, none through
@@ -421,9 +443,7 @@ def _string_frame(loads, tag, segs=()):
 
     for z in levels:
         fl = floors.get(round(z, 6), [])
-        rings = [(l["xyz"][0] - 0.5 * l["D"] - RING_CLEAR, l["xyz"][0] + 0.5 * l["D"] + RING_CLEAR,
-                  l["xyz"][1] - 0.5 * l["D"] - RING_CLEAR, l["xyz"][1] + 0.5 * l["D"] + RING_CLEAR)
-                 for l in fl]
+        rings = ring_boxes(fl)
         # long beams wall to wall along x at each ring's two y lines; the ring's two x sides
         # join them (an H under each cyclone, as the plant's floors); the perimeter
         xs = sorted({x_lo, x_hi, *[r[i] for r in rings for i in (0, 1)]})
