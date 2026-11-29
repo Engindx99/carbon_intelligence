@@ -252,6 +252,9 @@ c1_outlet_y:
   # tower's back (plant -y, away from the calciner), a second bend turns it down and the pipe falls to drop_end_z
   run_over_D_neck:     {value: 2.0,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   drop_end_z:          {value: 0.0,  unit: m,   source: model, doc: preheater/c1_outlet_y.md}
+  # the C1 twin's CFD solid takes the same system as a section (user, 30 Nov 2026: "kisa kuyruk"): the Y, the
+  # level run, the second bend and only this much of the down pipe, ending in a level outlet disc
+  cfd_tail_over_D_neck: {value: 1.0, unit: "-", source: cfd_decision, doc: preheater/c1_outlet_y.md}
 
 gooseneck:
   D_leg:               {value: 3.5,  unit: m,     source: published,    doc: preheater/gooseneck.md}

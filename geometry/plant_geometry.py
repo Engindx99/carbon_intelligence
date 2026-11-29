@@ -2447,8 +2447,9 @@ def tower_placement(g):
     # inverse (part y -> plant z, part z -> plant -y) and the assembly's transform comes out the identity.
     parts.append({"name": "steel_tower", "file": "steel_tower.SLDPRT",
                   "R": ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0)), "o": (0.0, 0.0, 0.0)})
-    # the C1 outlet Y of both strings (c1_outlet_y.SLDPRT, user 30 Nov 2026; the plant frame, c1_outlet_y_bodies())
-    parts.append({"name": "c1_outlet_y", "file": "c1_outlet_y.SLDPRT",
+    # the C1 outlet Y's down pipes of both strings (c1_outlet_y_drop.SLDPRT, user 30 Nov 2026; the plant frame; the Y itself
+    # is part of the twin C1's CFD solid, which takes it as a section with a short tail)
+    parts.append({"name": "c1_outlet_y_drop", "file": "c1_outlet_y_drop.SLDPRT",
                   "R": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), "o": (0.0, 0.0, 0.0)})
     # the chamber's stub end (kiln_gas_inlet) is kiln.SLDPRT's back face (kiln_back, z_cfd0)
     se = sec["stub_end"]
@@ -3680,7 +3681,7 @@ def c1_twin(g):
 
 
 @lru_cache(maxsize=None)
-def _y_union(r_a, r_n, hs, z_j, z_n0, z_n1, gamma, l_arm, nn=300):
+def _y_union(r_a, r_n, hs, z_j, z_n0, z_n1, gamma, l_arm, nn=300):  # stubs: see c1_outlet_y
     """Volume of the Y's arms and neck together (midpoint grid, error about 0.3 %):
     two arm cylinders of radius r_a from (+-hs, 0, 0) to the joint (0, 0, z_j), flat
     ends, and the neck's vertical cylinder of radius r_n from z_n0 to z_n1."""
@@ -3699,6 +3700,9 @@ def _y_union(r_a, r_n, hs, z_j, z_n0, z_n1, gamma, l_arm, nn=300):
         m = (x * x + y * y <= r_n * r_n) & (z >= z_n0) & (z <= z_n1)
         m = m | _cyl(x, y, z, (-hs, 0.0, 0.0), (sg_, 0.0, cg_), l_arm, r_a)
         m = m | _cyl(x, y, z, (hs, 0.0, 0.0), (-sg_, 0.0, cg_), l_arm, r_a)
+        # the arms' vertical stubs over the outlet discs: they close the wedge between a level disc and the arm's tilted base
+        m = m | _cyl(x, y, z, (-hs, 0.0, 0.0), (0.0, 0.0, 1.0), r_a * sg_, r_a)
+        m = m | _cyl(x, y, z, (hs, 0.0, 0.0), (0.0, 0.0, 1.0), r_a * sg_, r_a)
         total += float(np.count_nonzero(m))
     return total * dx * dy * dz
 
@@ -3748,6 +3752,7 @@ def c1_outlet_y(g):
         "z_run": z_n1 + R,
         "y_mouth": R + run,
         "y_mouth_run": R + run,                       # the level run's end behind the neck axis (a bend's R + the run)
+        "stub_h": r_a * math.sin(gamma),
         "volume_union": union,
         "volume": volume,
         "wall_area": wall,
@@ -3768,9 +3773,58 @@ def c1_outlet_y_drop(g):
         raise ValueError("the Y's down pipe ends above its bend")
     a_n = math.pi * 0.25 * y["D_neck"] ** 2
     length = z_foot - z_end
-    return {"z_run": z_run, "z_foot": z_foot, "z_end": z_end, "length": length,
+    return {"tail": v(g["c1_outlet_y"]["cfd_tail_over_D_neck"]) * y["D_neck"], "z_run": z_run, "z_foot": z_foot, "z_end": z_end, "length": length,
             "volume": a_n * (0.5 * math.pi * y["elbow_R"] + length),
             "wall_area": math.pi * y["D_neck"] * (0.5 * math.pi * y["elbow_R"] + length)}
+
+
+def c1_outlet_y_twin(g):
+    """The C1 twin's CFD solid takes the Y system of string 1 as a section (user, 30 Nov 2026): the bodies of
+    c1_outlet_y_bodies() but the down pipe's rest, turned into the twin's frame (x across the pair, y the ducts'
+    direction, z from the dust outlets: p_twin_i = sum_k (p_k - o_k) R[i][k] with the placement's R, o), each with
+    its exact extent there; the box of all, the outlet's level end z and the system's volume (the arms and the
+    neck's union, the bends, the run, the tail)."""
+    tp = next(q for q in tower_placement(g)["parts"] if q["name"] == "C1_twin_1")
+    R, o = tp["R"], tp["o"]
+    y, dp = c1_outlet_y(g), c1_outlet_y_drop(g)
+
+    def pt(p):
+        return tuple(sum((p[k] - o[k]) * R[i][k] for k in range(3)) for i in range(3))
+
+    def dr(d):
+        return tuple(sum(d[k] * R[i][k] for k in range(3)) for i in range(3))
+
+    out = []
+    for b in c1_outlet_y_bodies(g):
+        if not b["name"].startswith("c1y_1_") or b["name"].endswith("_DROP"):
+            continue
+        p = b["p"]
+        if b["kind"] == "cyl":
+            p0, d, r, L = pt(p[:3]), dr(p[3:6]), p[6], p[7]
+            half = tuple(r * math.sqrt(max(0.0, 1.0 - x * x)) for x in d)
+            e = tuple(p0[i] + d[i] * L for i in range(3))
+            lo = tuple(min(p0[i], e[i]) - half[i] for i in range(3))
+            hi = tuple(max(p0[i], e[i]) + half[i] for i in range(3))
+        else:
+            P0, h, Rb, phi, r = pt(p[:3]), dr(p[3:6]), p[6], p[7], p[8]
+            zt = dr((0.0, 0.0, 1.0))
+            n = 4000
+            lo, hi = [1e30] * 3, [-1e30] * 3
+            for jj in range(n + 1):
+                ps = phi * jj / n
+                tan = tuple(h[i] * math.sin(ps) + zt[i] * math.cos(ps) for i in range(3))
+                for i in range(3):
+                    cc = P0[i] + Rb * (h[i] * (1.0 - math.cos(ps)) + zt[i] * math.sin(ps))
+                    w = r * math.sqrt(max(0.0, 1.0 - tan[i] ** 2))
+                    lo[i], hi[i] = min(lo[i], cc - w), max(hi[i], cc + w)
+        out.append({"name": b["name"][len("c1y_1_"):], "box": tuple(lo) + tuple(hi)})
+    box = tuple(min(q["box"][i] for q in out) for i in range(3)) + tuple(max(q["box"][i + 3] for q in out) for i in range(3))
+    r_n = 0.5 * y["D_neck"]
+    tail = min(dp["tail"], dp["length"])
+    vol = (y["volume"] + math.pi * r_n * r_n * (0.5 * math.pi * y["elbow_R"] + tail))
+    vol -= math.pi * r_n * r_n * 0.0
+    return {"bodies": out, "box": box, "R": R, "o": o, "z_end": dp["z_foot"] - tail - o[2], "volume": vol,
+            "overlap": 2.0 * math.pi * (0.5 * y["D_arm"]) ** 3 * math.tan(math.radians(y["arm_angle"]))}
 
 
 def c1_outlet_y_bodies(g):
@@ -3811,6 +3865,8 @@ def c1_outlet_y_bodies(g):
     for tag, sg in (("a", -1.0), ("b", 1.0)):
         d_loc = (-sg * math.sin(a), 0.0, math.cos(a))
         one.append(cyl(f"c1y_ARM_{tag}", pl((sg * hs, 0.0, z_disc)), dirp(d_loc), r_a, y["arm_length"]))
+    for tag, sg in (("a", -1.0), ("b", 1.0)):
+        one.append(cyl(f"c1y_STUB_{tag}", pl((sg * hs, 0.0, z_disc)), dirp((0.0, 0.0, 1.0)), r_a, y["stub_h"]))
     one.append(cyl("c1y_NECK", pl(n_base), dirp((0.0, 0.0, 1.0)), r_n, n_top[2] - n_base[2]))
     P0 = pl(n_top)
     h = (0.0, -1.0, 0.0)                              # the run leaves behind the tower: plant -y (user, 30 Nov 2026)
@@ -3838,7 +3894,10 @@ def c1_outlet_y_bodies(g):
     dp = c1_outlet_y_drop(g)
     foot = (E[0], E[1] + Rb * h[1], E[2] - Rb)      # y: E.y - Rb (further behind)
     one.append(bend_body("c1y_BEND2", foot, (0.0, 1.0, 0.0)))
-    one.append(cyl("c1y_DROP", (foot[0], foot[1], dp["z_end"]), (0.0, 0.0, 1.0), r_n, dp["length"]))
+    # the down pipe in two bodies: the tail (the C1 twin's CFD solid takes up to here) and the rest
+    tail = min(dp["tail"], dp["length"])
+    one.append(cyl("c1y_TAIL", (foot[0], foot[1], foot[2] - tail), (0.0, 0.0, 1.0), r_n, tail))
+    one.append(cyl("c1y_DROP", (foot[0], foot[1], dp["z_end"]), (0.0, 0.0, 1.0), r_n, dp["length"] - tail))
 
     def mirror(b):                                   # string 2: x -> -x
         p = list(b["p"])

@@ -19,16 +19,19 @@ Attribute VB_Name = "c1_outlet_y_solid"
 Option Explicit
 
 Const PART_NAME As String = "c1_outlet_y"
+Const DROP_NAME As String = "c1_outlet_y_drop"
 Const LINE_KEY As String = "2500"
 
 ' BEGIN GENERATED (tools/gen_geometry.py) -- do not edit by hand.
 ' From geometry/plant_geometry.yaml through geometry/plant_geometry.py;
 ' change the source and run: python3 tools/gen_geometry.py
-Const N_BODIES                     As Double  = 14           ' bodies in the part [derived]
+Const N_BODIES                     As Double  = 20           ' bodies in the part [derived]
 Const C1Y_1                        As String  = "c1y_1_BEND|bend|17.110627438|-9.552517593|115.831975708|0|-1|0|4.582051942|1.570796327|1.527350647|52.748153872|15.583276791|-14.134569535|115.831975708|18.637978085|-8.025166945|121.941378297|0.85|0.35|0.1;c1y_1_BEND2|bend|17.110627438|-24.826024066|115.831975708|0|1|0|4.582051942|1.570796327|1.527350647|52.748153872|15.583276791|-26.353374713|115.831975708|18.637978085|-20.243972124|121.941378297|0.85|0.35|0.1;c1y_2_BEND|bend|-17.110627438|-9.552517593|115.831975708|0|-1|0|4.582051942|1.570796327|1.527350647|52.748153872|-18.637978085|-14.134569535|115.831975708|-15.583276791|-8.025166945|121.941378297|0.85|0.35|0.1;c1y_2_BEND2|bend|-17.110627438|-24.826024066|115.831975708|0|1|0|4.582051942|1.570796327|1.527350647|52.748153872|-18.637978085|-26.353374713|115.831975708|-15.583276791|-20.243972124|121.941378297|0.85|0.35|0.1;" ' plant_geometry.c1_outlet_y_bodies() bodies
-Const C1Y_2                        As String  = "c1y_1_ARM_a|cyl|13.852109414|-6.818296321|108.229721624|0.439385042|-0.368687826|0.819152044|1.08|7.416087745|27.175168353|12.88194668|-10.556435127|107.610259072|18.080790173|-5.814378786|114.924087612|0.85|0.35|0.1;c1y_1_ARM_b|cyl|20.369145461|-12.286738864|108.229721624|-0.439385042|0.368687826|0.819152044|1.08|7.416087745|27.175168353|16.140464703|-13.290656399|107.610259072|21.339308196|-8.548600058|114.924087612|0.85|0.35|0.1;c1y_1_NECK|cyl|17.110627438|-9.552517593|113.685162509|0|0|1|1.527350647|2.146813199|15.733365651|15.583276791|-11.07986824|113.685162509|18.637978085|-8.025166945|115.831975708|0.85|0.35|0.1;c1y_1_RUN|cyl|17.110627438|-14.134569535|120.41402765|0|-1|0|1.527350647|6.109402589|44.774023614|15.583276791|-20.243972124|118.886677003|18.637978085|-14.134569535|121.941378297|0.85|0.35|0.1;" ' plant_geometry.c1_outlet_y_bodies() bodies
-Const C1Y_3                        As String  = "c1y_1_DROP|cyl|17.110627438|-24.826024066|0|0|0|1|1.527350647|115.831975708|848.898650843|15.583276791|-26.353374713|0|18.637978085|-23.298673419|115.831975708|0.85|0.35|0.1;c1y_2_ARM_a|cyl|-13.852109414|-6.818296321|108.229721624|-0.439385042|-0.368687826|0.819152044|1.08|7.416087745|27.175168353|-18.080790173|-10.556435127|107.610259072|-12.88194668|-5.814378786|114.924087612|0.85|0.35|0.1;c1y_2_ARM_b|cyl|-20.369145461|-12.286738864|108.229721624|0.439385042|0.368687826|0.819152044|1.08|7.416087745|27.175168353|-21.339308196|-13.290656399|107.610259072|-16.140464703|-8.548600058|114.924087612|0.85|0.35|0.1;c1y_2_NECK|cyl|-17.110627438|-9.552517593|113.685162509|0|0|1|1.527350647|2.146813199|15.733365651|-18.637978085|-11.07986824|113.685162509|-15.583276791|-8.025166945|115.831975708|0.85|0.35|0.1;" ' plant_geometry.c1_outlet_y_bodies() bodies
-Const C1Y_4                        As String  = "c1y_2_RUN|cyl|-17.110627438|-14.134569535|120.41402765|0|-1|0|1.527350647|6.109402589|44.774023614|-18.637978085|-20.243972124|118.886677003|-15.583276791|-14.134569535|121.941378297|0.85|0.35|0.1;c1y_2_DROP|cyl|-17.110627438|-24.826024066|0|0|0|1|1.527350647|115.831975708|848.898650843|-18.637978085|-26.353374713|0|-15.583276791|-23.298673419|115.831975708|0.85|0.35|0.1;" ' plant_geometry.c1_outlet_y_bodies() bodies
+Const C1Y_2                        As String  = "c1y_1_ARM_a|cyl|13.852109414|-6.818296321|108.229721624|0.439385042|-0.368687826|0.819152044|1.08|7.416087745|27.175168353|12.88194668|-10.556435127|107.610259072|18.080790173|-5.814378786|114.924087612|0.85|0.35|0.1;c1y_1_ARM_b|cyl|20.369145461|-12.286738864|108.229721624|-0.439385042|0.368687826|0.819152044|1.08|7.416087745|27.175168353|16.140464703|-13.290656399|107.610259072|21.339308196|-8.548600058|114.924087612|0.85|0.35|0.1;c1y_1_STUB_a|cyl|13.852109414|-6.818296321|108.229721624|0|0|1|1.08|0.619462551|2.269929874|12.772109414|-7.898296321|108.229721624|14.932109414|-5.738296321|108.849184175|0.85|0.35|0.1;c1y_1_STUB_b|cyl|20.369145461|-12.286738864|108.229721624|0|0|1|1.08|0.619462551|2.269929874|19.289145461|-13.366738864|108.229721624|21.449145461|-11.206738864|108.849184175|0.85|0.35|0.1;" ' plant_geometry.c1_outlet_y_bodies() bodies
+Const C1Y_3                        As String  = "c1y_1_NECK|cyl|17.110627438|-9.552517593|113.685162509|0|0|1|1.527350647|2.146813199|15.733365651|15.583276791|-11.07986824|113.685162509|18.637978085|-8.025166945|115.831975708|0.85|0.35|0.1;c1y_1_RUN|cyl|17.110627438|-14.134569535|120.41402765|0|-1|0|1.527350647|6.109402589|44.774023614|15.583276791|-20.243972124|118.886677003|18.637978085|-14.134569535|121.941378297|0.85|0.35|0.1;c1y_1_TAIL|cyl|17.110627438|-24.826024066|112.777274413|0|0|1|1.527350647|3.054701295|22.387011807|15.583276791|-26.353374713|112.777274413|18.637978085|-23.298673419|115.831975708|0.85|0.35|0.1;c1y_1_DROP|cyl|17.110627438|-24.826024066|0|0|0|1|1.527350647|112.777274413|826.511639036|15.583276791|-26.353374713|0|18.637978085|-23.298673419|112.777274413|0.85|0.35|0.1;" ' plant_geometry.c1_outlet_y_bodies() bodies
+Const C1Y_4                        As String  = "c1y_2_ARM_a|cyl|-13.852109414|-6.818296321|108.229721624|-0.439385042|-0.368687826|0.819152044|1.08|7.416087745|27.175168353|-18.080790173|-10.556435127|107.610259072|-12.88194668|-5.814378786|114.924087612|0.85|0.35|0.1;c1y_2_ARM_b|cyl|-20.369145461|-12.286738864|108.229721624|0.439385042|0.368687826|0.819152044|1.08|7.416087745|27.175168353|-21.339308196|-13.290656399|107.610259072|-16.140464703|-8.548600058|114.924087612|0.85|0.35|0.1;c1y_2_STUB_a|cyl|-13.852109414|-6.818296321|108.229721624|0|0|1|1.08|0.619462551|2.269929874|-14.932109414|-7.898296321|108.229721624|-12.772109414|-5.738296321|108.849184175|0.85|0.35|0.1;c1y_2_STUB_b|cyl|-20.369145461|-12.286738864|108.229721624|0|0|1|1.08|0.619462551|2.269929874|-21.449145461|-13.366738864|108.229721624|-19.289145461|-11.206738864|108.849184175|0.85|0.35|0.1;" ' plant_geometry.c1_outlet_y_bodies() bodies
+Const C1Y_5                        As String  = "c1y_2_NECK|cyl|-17.110627438|-9.552517593|113.685162509|0|0|1|1.527350647|2.146813199|15.733365651|-18.637978085|-11.07986824|113.685162509|-15.583276791|-8.025166945|115.831975708|0.85|0.35|0.1;c1y_2_RUN|cyl|-17.110627438|-14.134569535|120.41402765|0|-1|0|1.527350647|6.109402589|44.774023614|-18.637978085|-20.243972124|118.886677003|-15.583276791|-14.134569535|121.941378297|0.85|0.35|0.1;c1y_2_TAIL|cyl|-17.110627438|-24.826024066|112.777274413|0|0|1|1.527350647|3.054701295|22.387011807|-18.637978085|-26.353374713|112.777274413|-15.583276791|-23.298673419|115.831975708|0.85|0.35|0.1;c1y_2_DROP|cyl|-17.110627438|-24.826024066|0|0|0|1|1.527350647|112.777274413|826.511639036|-18.637978085|-26.353374713|0|-15.583276791|-23.298673419|112.777274413|0.85|0.35|0.1;" ' plant_geometry.c1_outlet_y_bodies() bodies
+Const C1Y_6                        As String  = ""           ' plant_geometry.c1_outlet_y_bodies() bodies
 ' END GENERATED
 
 Const OUT_ROOT As String = "C:\Users\engin\carbon_intelligence\geometry\output\"
@@ -54,10 +57,24 @@ Dim bP() As Double, bV() As Double, bBox() As Double, bRGB() As Double
 Dim boxSwap As Boolean, boxBase As Boolean
 
 Dim buildLog As String
+' drop_only: the part the plant assembly places, the down pipes only (the twin C1's CFD solid already holds the rest, as copies of this part's other bodies)
+Dim dropOnly As Boolean
+Dim outName As String
 Dim phase As String
 Dim logName As String             ' the build log's file name (main: c1_outlet_y_build.log)
 Dim exportPrefsTouched As Boolean
 Dim oldStepAP As Long, oldStepAppear As Boolean
+
+
+' The part the plant assembly places: the two down pipes only (c1_outlet_y_drop.SLDPRT); main builds the whole
+' system, the source of the C1 twin's CFD solid (c1_twin.bas copies its bodies).
+Sub drop_only()
+    dropOnly = True
+    outName = DROP_NAME
+    main
+    dropOnly = False
+    outName = ""
+End Sub
 
 
 '==================================================================
@@ -67,7 +84,8 @@ Sub main()
     Dim why As String
 
     buildLog = ""
-    logName = PART_NAME & "_build.log"
+    If outName = "" Then outName = PART_NAME
+    logName = outName & "_build.log"
     phase = "starting up"
     On Error GoTo Failed
 
@@ -84,18 +102,18 @@ Sub main()
     ExportFiles
 
     Restore
-    WriteLog PART_NAME & " built, verified and exported"
+    WriteLog outName & " built, verified and exported"
     If Dir(OUT_ROOT & "quiet.flag") = "" Then
-        MsgBox PART_NAME & " built, verified and exported." & vbLf & vbLf & buildLog, vbInformation, "C1 outlet Y"
+        MsgBox outName & " built, verified and exported." & vbLf & vbLf & buildLog, vbInformation, "C1 outlet Y"
     End If
     Exit Sub
 
 Failed:
     why = Err.Description
     Restore
-    WriteLog PART_NAME & " ABORTED while " & phase & ": " & why
+    WriteLog outName & " ABORTED while " & phase & ": " & why
     If Dir(OUT_ROOT & "quiet.flag") = "" Then
-        MsgBox PART_NAME & " ABORTED -- nothing was exported." & vbLf & vbLf & _
+        MsgBox outName & " ABORTED -- nothing was exported." & vbLf & vbLf & _
                "while " & phase & ":" & vbLf & why & vbLf & vbLf & buildLog, vbCritical, "C1 outlet Y"
     End If
 End Sub
@@ -106,17 +124,25 @@ End Sub
 '==================================================================
 Private Sub ReadBodies()
     Dim all As String, recs As Variant, f As Variant
-    Dim i As Long, j As Long, np As Long, k As Long
+    Dim i As Long, j As Long, np As Long, k As Long, keep As Boolean
 
-    all = C1Y_1 & C1Y_2 & C1Y_3 & C1Y_4
+    all = C1Y_1 & C1Y_2 & C1Y_3 & C1Y_4 & C1Y_5 & C1Y_6
     recs = Split(all, ";")
     nB = CLng(N_BODIES)
+    If dropOnly Then
+        nB = 0
+        For j = 0 To UBound(recs)
+            If Len(recs(j)) > 0 Then If Right(Split(recs(j), "|")(0), 5) = "_DROP" Then nB = nB + 1
+        Next j
+    End If
     ReDim bName(nB - 1): ReDim bKind(nB - 1)
     ReDim bP(nB - 1, 8): ReDim bV(nB - 1): ReDim bBox(nB - 1, 5): ReDim bRGB(nB - 1, 2)
 
     i = 0
     For j = 0 To UBound(recs)
-        If Len(recs(j)) > 0 Then
+        If Len(recs(j)) > 0 Then keep = (Not dropOnly) Else keep = False
+        If Len(recs(j)) > 0 And dropOnly Then keep = (Right(Split(recs(j), "|")(0), 5) = "_DROP")
+        If keep Then
             If i >= nB Then Fail "more body records than N_BODIES (" & nB & ")."
             f = Split(recs(j), "|")
             bName(i) = f(0): bKind(i) = f(1)
@@ -544,8 +570,8 @@ Private Sub ExportFiles()
 
     swModel.ForceRebuild3 False
     swModel.ViewZoomtofit2
-    SaveOne outDir & PART_NAME & ".SLDPRT"
-    SaveOne outDir & PART_NAME & ".step"
+    SaveOne outDir & outName & ".SLDPRT"
+    SaveOne outDir & outName & ".step"
 End Sub
 
 
@@ -592,7 +618,7 @@ End Sub
 
 
 Private Function LogPath() As String
-    If logName = "" Then logName = PART_NAME & "_build.log"
+    If logName = "" Then logName = outName & "_build.log"
     LogPath = OUT_ROOT & LINE_KEY & "\" & logName
 End Function
 

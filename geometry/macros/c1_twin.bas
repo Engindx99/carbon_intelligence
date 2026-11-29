@@ -45,8 +45,19 @@ Const R1_STUB_L                    As Double  = 0.5          ' R1 straight under
 Const C1_R                         As Double  = 2.16         ' barrel radius [derived]
 Const C1_Y_FAR                     As Double  = 2.226723     ' the C1_riser solid's side away from its duct (C1 frame -y): the barrel, or the volute's scroll end [derived]
 Const C1_TOP                       As Double  = 14.14        ' the outlet bend's crown (the disc, straight) [derived]
-Const C1_X_MAX                     As Double  = 1.08         ' the C1_riser solid's far side (C1 frame x): its outlet leg, or (outlet_side -1) the barrel / scroll [derived]
+Const C1_X_MAX                     As Double  = 2.654055     ' the C1_riser solid's far side (C1 frame x): its outlet leg, or (outlet_side -1) the barrel / scroll [derived]
 Const C1_X_MIN                     As Double  = -8.59108     ' the C1_riser solid's near side (C1 frame x): its feed chute, or the outlet leg past it [derived]
+Const Y_BX0                        As Double  = -5.333693    ' the Y system's box (twin frame): x min [derived]
+Const Y_BY0                        As Double  = -13.227535   ' y min [derived]
+Const Y_BZ0                        As Double  = 13.520537    ' z min [derived]
+Const Y_BX1                        As Double  = 11.344971    ' x max [derived]
+Const Y_BY1                        As Double  = 1.527351     ' y max [derived]
+Const Y_BZ1                        As Double  = 27.851657    ' z max [derived]
+Const Y_Z_END                      As Double  = 18.687553    ' the Y system's level outlet (the tail's end) [derived]
+Const Y_VOL                        As Double  = 236.783301   ' the Y system's volume (arms and neck as a union, bends, run, tail) [derived]
+Const Y_OVL                        As Double  = 5.542145     ' most the arms' tilted bases share with the C1 outlet pipes [derived]
+Const Y_MAP                        As String  = "0.766044443|-0.64278761|0|0.64278761|0.766044443|0|0|0|1|17.110627438|-9.552517593|94.089721624" ' plant -> twin: R rows, then o
+Const Y_BODIES                     As String  = "BEND|-1.527350647|-4.4918175|21.742254084|4.115304691|1.527350647|27.851656674;BEND2|5.702316026|-13.227535408|21.742254084|11.344971365|-7.208367261|27.851656674;ARM_a|-5.138377388|-1.08|13.520537449|0.884684208|1.08|20.834365988;ARM_b|-0.884684208|-1.08|13.520537449|5.138377388|1.08|20.834365988;STUB_a|-5.33369318|-1.08|14.14|-3.17369318|1.08|14.759462551;STUB_b|3.17369318|-1.08|14.14|5.33369318|1.08|14.759462551;NECK|-1.527350647|-1.527350647|19.595440886|1.527350647|1.527350647|21.742254084;RUN|1.775267739|-9.171891405|24.796955379|8.042352979|-2.528293357|27.851656674;TAIL|8.29027007|-13.227535408|18.687552789|11.344971365|-10.172834114|21.742254084;" ' the Y system's bodies (c1_outlet_y.SLDPRT c1y_1_<name>) and their boxes in the twin frame
 Const OUT_Z_END                    As Double  = 14.14        ' the outlet legs' end faces [derived]
 Const OUT_Y                        As Double  = 0#           ' the outlet legs' axes, twin y (C1 frame x; outlet_side) [derived]
 ' END GENERATED
@@ -97,6 +108,8 @@ Sub main()
     PlaceTwin
     phase = "adding R1 and its Y"
     AddR1
+    phase = "adding the outlets' Y"
+    AddY
     phase = "joining the bodies"
     JoinAll
     phase = "checking the solid"
@@ -454,6 +467,77 @@ Private Sub LoftLeg(f0 As SldWorks.Face2, f1 As SldWorks.Face2, ByVal leg As Str
 End Sub
 
 
+
+'==================================================================
+' The outlets' Y (user, 30 Nov 2026): the same system as the plant's
+' c1_outlet_y.SLDPRT (string 1), taken as a section: arms from the two
+' outlet discs, the neck, the bend, the level run, the second bend and
+' only a short tail of the down pipe, ending in a level outlet disc.
+' Its bodies are copies of c1y_1_<name> of that part, turned into the
+' twin's frame (Y_MAP: the placement's R rows, then o), checked against
+' the extents plant_geometry.c1_outlet_y_twin() gives.
+'==================================================================
+Private Sub AddY()
+    Dim path As String, errs As Long, warns As Long, doc As SldWorks.ModelDoc2, pd As SldWorks.PartDoc
+    Dim bodies As Variant, recs As Variant, f As Variant, m As Variant
+    Dim i As Long, k As Long, j As Long, nm As String
+    Dim src As SldWorks.Body2, b As SldWorks.Body2, ok As Boolean, landed As Boolean
+    Dim want(5) As Double, t(15) As Double, tr As Long, bx As Variant
+
+    path = OUT_ROOT & LINE_KEY & "\c1_outlet_y.SLDPRT"
+    If Dir(path) = "" Then Fail path & " does not exist: build it with c1_outlet_y.bas first."
+    Set doc = swApp.OpenDoc6(path, swDocPART, swOpenDocOptions_Silent Or swOpenDocOptions_ReadOnly, "", errs, warns)
+    If doc Is Nothing Then Fail "could not open " & path & " (error " & errs & ")."
+    Set pd = doc
+    bodies = pd.GetBodies2(swSolidBody, True)
+    If IsEmpty(bodies) Then Fail "c1_outlet_y has no solid body."
+    m = Split(Y_MAP, "|")
+    recs = Split(Y_BODIES, ";")
+    For i = 0 To UBound(recs)
+        If Len(recs(i)) > 0 Then
+            f = Split(recs(i), "|")
+            nm = "c1y_1_" & f(0)
+            Set src = Nothing
+            For k = 0 To UBound(bodies)
+                If bodies(k).Name = nm Then Set src = bodies(k)
+            Next k
+            If src Is Nothing Then Fail "c1_outlet_y.SLDPRT has no body " & nm & ": rebuild it (c1_outlet_y_solid.main)."
+            For k = 0 To 5: want(k) = Val(f(1 + k)): Next k
+            landed = False
+            ' p_twin_i = sum_k (p_k - o_k) R[i][k]: the rows of R, then the shift -R o; the transform's row
+            ' convention is not trusted: both readings, the extent decides
+            For tr = 0 To 1
+                For j = 0 To 15: t(j) = 0#: Next j
+                For j = 0 To 2
+                    For k = 0 To 2
+                        If tr = 0 Then t(3 * j + k) = Val(m(3 * k + j)) Else t(3 * j + k) = Val(m(3 * j + k))
+                    Next k
+                Next j
+                For j = 0 To 2
+                    t(9 + j) = 0#
+                    For k = 0 To 2
+                        t(9 + j) = t(9 + j) - Val(m(3 * j + k)) * Val(m(9 + k))
+                    Next k
+                Next j
+                t(12) = 1#
+                Set b = src.Copy
+                ok = b.ApplyTransform(swMath.CreateTransform(t))
+                bx = ExactBox(b)
+                landed = True
+                For k = 0 To 5
+                    If Abs(bx(k) - want(k)) > BOX_TOL Then landed = False
+                Next k
+                If landed Then Exit For
+                Note "Y " & f(0) & ": transform reading " & (tr + 1) & " landed " & BoxText(b)
+            Next tr
+            If Not landed Then Fail "the Y's " & f(0) & " did not land at its extent in the twin's frame."
+            MakeFeature b, "Y " & f(0)
+        End If
+    Next i
+    swApp.CloseDoc doc.GetTitle
+    Note "Y system: " & (UBound(recs)) & " bodies from c1_outlet_y.SLDPRT, outlet z " & Fmt(Y_Z_END)
+End Sub
+
 '==================================================================
 ' One body
 '==================================================================
@@ -462,7 +546,7 @@ Private Sub JoinAll()
     Dim i As Long
     Dim f As SldWorks.Feature
     bodies = swPart.GetBodies2(swSolidBody, True)
-    If UBound(bodies) <> 4 Then Fail (UBound(bodies) + 1) & " bodies before the join, not 5 (two C1, R1, two legs)."
+    If UBound(bodies) <> 13 Then Fail (UBound(bodies) + 1) & " bodies before the join, not 14 (two C1, R1, two legs, the Y system's nine)."
     ReDim tools(UBound(bodies))
     For i = 0 To UBound(bodies)
         Set tools(i) = bodies(i)
@@ -474,9 +558,9 @@ Private Sub JoinAll()
             Set tools(i - 1) = bodies(i)
         Next i
         Set f = swFeat.InsertCombineFeature(SWBODYADD, bodies(0), tools)
-        If f Is Nothing Then Fail "the five bodies could not be combined."
+        If f Is Nothing Then Fail "the bodies could not be combined."
     End If
-    If BodyCount() <> 1 Then Fail "the join left " & BodyCount() & " bodies: the Y does not reach a C1."
+    If BodyCount() <> 1 Then Fail "the join left " & BodyCount() & " bodies: the Y does not reach a C1 or the outlets' Y no C1."
 End Sub
 
 
@@ -489,18 +573,21 @@ Private Sub Verify()
     Note "twin box: " & BoxText(b)
     ' symmetric about x = 0, the barrels its outer sides (with a volute,
     ' the scroll's end, 67 mm past the barrel on C1), the outlet legs its back, the feed chutes its front, R1's stub its floor
-    CheckNear "x max (C1 A's far side)", g(3), 0.5 * TWIN_S + C1_Y_FAR
-    CheckNear "x min (C1 B's far side)", g(0), -(0.5 * TWIN_S + C1_Y_FAR)
-    CheckNear "y max", g(4), C1_X_MAX
-    CheckNear "y min", g(1), C1_X_MIN
+    ' (the outlets' Y system, Y_B*, reaches past the barrels along its run: each side is the farther of the two)
+    CheckNear "x max (C1 A's far side, or the Y)", g(3), Max2(0.5 * TWIN_S + C1_Y_FAR, Y_BX1)
+    CheckNear "x min (C1 B's far side, or the Y)", g(0), Min2(-(0.5 * TWIN_S + C1_Y_FAR), Y_BX0)
+    CheckNear "y max", g(4), Max2(C1_X_MAX, Y_BY1)
+    CheckNear "y min", g(1), Min2(C1_X_MIN, Y_BY0)
     CheckNear "z min (R1's stub)", g(2), Z_SPLIT - R1_STUB_L
-    CheckNear "z max (the outlet bends)", g(5), C1_TOP
+    CheckNear "z max (the Y's bends)", g(5), Max2(C1_TOP, Y_BZ1)
     r1 = 0.5 * R1_D: r2 = 0.5 * BRANCH_D: h = Z_BRANCH - Z_SPLIT
     vLeg = PI * h / 3# * (r1 * r1 + r1 * r2 + r2 * r2)
     vStub = PI * r1 * r1 * R1_STUB_L
     ' the legs overlap each other over R1's top: the whole lies between
     ' the two C1, the stub and one leg, and all of them
-    lo = 2# * vSrc + vStub + (1# - LEG_TOL) * vLeg: hi = 2# * vSrc + vStub + 2# * (1# + LEG_TOL) * vLeg
+    ' + the outlets' Y system (its arms' tilted bases share a little with the C1 outlet pipes: up to Y_OVL)
+    lo = 2# * vSrc + vStub + (1# - LEG_TOL) * vLeg + Y_VOL - Y_OVL
+    hi = 2# * vSrc + vStub + 2# * (1# + LEG_TOL) * vLeg + Y_VOL
     got = Volume(b)
     If got < lo * (1# - VOL_TOL) Or got > hi * (1# + VOL_TOL) Then
         Fail "the twin is " & Fmt(got) & " m3; it must lie between " & Fmt(lo) & " and " & Fmt(hi) & "."
@@ -518,12 +605,11 @@ Private Sub TagFaces()
     Paint DiscAt(0#, BRANCH_Y, Z_SPLIT - R1_STUB_L, 0.5 * R1_D, "R1's floor"), 0#, 0.8, 0#
     Note "inlet_gas: R1's floor, z " & Fmt(Z_SPLIT - R1_STUB_L)
     Paint OutletEnd(1#), 0.9, 0#, 0#
-    Paint OutletEnd(-1#), 0.9, 0#, 0#
-    Note "outlets: the two C1 outlet legs' ends, z " & Fmt(OUT_Z_END)
+    Note "outlet: the Y's tail end, z " & Fmt(Y_Z_END)
 End Sub
 
 
-' The level face at OUT_Z_END on the +sg side.
+' The level face at Y_Z_END: the tail's end, the twin's one gas outlet.
 Private Function OutletEnd(ByVal sg As Double) As SldWorks.Face2
     Dim faces As Variant, bx As Variant, j As Long
     Dim fc As SldWorks.Face2, sf As SldWorks.Surface
@@ -533,14 +619,13 @@ Private Function OutletEnd(ByVal sg As Double) As SldWorks.Face2
         Set sf = fc.GetSurface
         If sf.IsPlane Then
             bx = fc.GetBox
-            If Abs(bx(2) - OUT_Z_END) < FACE_TOL And Abs(bx(5) - OUT_Z_END) < FACE_TOL And _
-               sg * (bx(0) + bx(3)) > 0# And Abs(0.5 * (bx(1) + bx(4)) - OUT_Y) < 0.05 Then
+            If Abs(bx(2) - Y_Z_END) < FACE_TOL And Abs(bx(5) - Y_Z_END) < FACE_TOL Then
                 Set OutletEnd = fc
                 Exit Function
             End If
         End If
     Next j
-    Fail "found no outlet end face on the " & IIf(sg > 0#, "+x", "-x") & " side at z " & Fmt(OUT_Z_END) & "."
+    Fail "found no outlet end face at z " & Fmt(Y_Z_END) & "."
 End Function
 
 

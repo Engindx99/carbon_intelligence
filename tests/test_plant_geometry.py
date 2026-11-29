@@ -1776,7 +1776,7 @@ class TheTowerStandsOnOneGasPathTest(unittest.TestCase):
         # calciner, kiln inlet chamber, kiln outlet, meal pipes, tertiary air duct (24 Nov 2026), steel tower (29 Nov 2026)
         # + 5 x 2 cyclones; the C1 outlet Y of both strings (30 Nov 2026)
         self.assertEqual(len(names), 17)
-        for n in ("calciner", "kiln_inlet_chamber", "kiln_outlet", "meal_pipes", "ta_duct", "steel_tower", "c1_outlet_y"):
+        for n in ("calciner", "kiln_inlet_chamber", "kiln_outlet", "meal_pipes", "ta_duct", "steel_tower", "c1_outlet_y_drop"):
             self.assertIn(n, names)
         for k in (1, 2):
             for n in ("C5", "C4", "C3", "C2", "C1_twin"):

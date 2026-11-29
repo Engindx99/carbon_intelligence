@@ -49,6 +49,7 @@ class C1OutletYTest(unittest.TestCase):
             ax = px * dx + pz * dz
             perp2 = px ** 2 + Y ** 2 + pz ** 2 - ax ** 2
             inside |= (ax >= 0.0) & (ax <= y["arm_length"]) & (perp2 <= r_a ** 2)
+            inside |= ((X - sg * hs) ** 2 + Y ** 2 <= r_a ** 2) & (Z >= y["z_disc"]) & (Z <= y["z_disc"] + y["stub_h"])
         self.assertAlmostEqual(y["volume_union"] / (inside.sum() * h ** 3), 1.0, delta=0.01)
         pieces = (math.pi * r_n ** 2 * (0.5 * math.pi * y["elbow_R"] + y["run_length"]))
         self.assertAlmostEqual(y["volume"], y["volume_union"] + pieces, places=9)
@@ -72,7 +73,7 @@ class C1OutletYTest(unittest.TestCase):
         tp = {p["name"]: p for p in pg.tower_placement(g)["parts"]}
         c = pg.cyclone(g, "C1")
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(g)}
-        self.assertEqual(len(bodies), 14)       # per string: 2 arms, neck, bend, run, second bend, down pipe
+        self.assertEqual(len(bodies), 20)       # per string: 2 arms, 2 stubs, neck, bend, run, second bend, tail, down pipe
         for s in (1, 2):
             R, o = tp[f"C1_twin_{s}"]["R"], tp[f"C1_twin_{s}"]["o"]
             discs = []
@@ -92,7 +93,9 @@ class C1OutletYTest(unittest.TestCase):
         d = pg.c1_outlet_y_drop(self.g)
         b = {x["name"]: x for x in pg.c1_outlet_y_bodies(self.g)}["c1y_1_DROP"]
         self.assertAlmostEqual(b["p"][2], d["z_end"], places=9)
-        self.assertAlmostEqual(b["p"][2] + b["p"][7], d["z_foot"], places=9)
+        tail = {x["name"]: x for x in pg.c1_outlet_y_bodies(self.g)}["c1y_1_TAIL"]
+        self.assertAlmostEqual(b["p"][2] + b["p"][7], tail["p"][2], places=9)          # the tail sits on the rest
+        self.assertAlmostEqual(tail["p"][2] + tail["p"][7], d["z_foot"], places=9)
         run = {x["name"]: x for x in pg.c1_outlet_y_bodies(self.g)}["c1y_1_RUN"]
         self.assertAlmostEqual(b["p"][1], run["p"][1] - self.y["run_length"] - self.y["elbow_R"], places=9)
 

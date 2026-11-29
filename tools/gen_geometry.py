@@ -894,11 +894,24 @@ def c1_twin_bas(g):
         der("C1_Y_FAR", -pg.cyclone_volute_extent(g, "C1")["y_min"] if c1["volute"] else 0.5 * c1["D_barrel"],
             "the C1_riser solid's side away from its duct (C1 frame -y): the barrel, or the volute's scroll end"),
         der("C1_TOP", o["z_top"] if o["turn_deg"] == 0.0 else o["z_bend"] + o["bend_R"] + 0.5 * o["D"], "the outlet bend's crown (the disc, straight)"),
-        der("C1_X_MAX", o["leg_x"] + 0.5 * o["D"] if o["side"] > 0 else
+        der("C1_X_MAX", o["leg_x"] + 0.5 * o["D"] if o["turn_deg"] == 180.0 and o["side"] > 0 else
             max(0.5 * c1["D_barrel"], pg.cyclone_volute_extent(g, "C1")["x_max"] if c1["volute"] else 0.0),
             "the C1_riser solid's far side (C1 frame x): its outlet leg, or (outlet_side -1) the barrel / scroll"),
         der("C1_X_MIN", min(tip, -(o["leg_x"] + 0.5 * o["D"])) if o["side"] < 0 else tip,
             "the C1_riser solid's near side (C1 frame x): its feed chute, or the outlet leg past it"),
+        der("Y_BX0", pg.c1_outlet_y_twin(g)["box"][0], "the Y system's box (twin frame): x min"),
+        der("Y_BY0", pg.c1_outlet_y_twin(g)["box"][1], "y min"),
+        der("Y_BZ0", pg.c1_outlet_y_twin(g)["box"][2], "z min"),
+        der("Y_BX1", pg.c1_outlet_y_twin(g)["box"][3], "x max"),
+        der("Y_BY1", pg.c1_outlet_y_twin(g)["box"][4], "y max"),
+        der("Y_BZ1", pg.c1_outlet_y_twin(g)["box"][5], "z max"),
+        der("Y_Z_END", pg.c1_outlet_y_twin(g)["z_end"], "the Y system's level outlet (the tail's end)"),
+        der("Y_VOL", pg.c1_outlet_y_twin(g)["volume"], "the Y system's volume (arms and neck as a union, bends, run, tail)"),
+        der("Y_OVL", pg.c1_outlet_y_twin(g)["overlap"], "most the arms' tilted bases share with the C1 outlet pipes"),
+        Const("Y_MAP", "|".join(_fixed(x) for r in pg.c1_outlet_y_twin(g)["R"] for x in r) + "|" +
+              "|".join(_fixed(x) for x in pg.c1_outlet_y_twin(g)["o"]), "plant -> twin: R rows, then o", kind="String"),
+        Const("Y_BODIES", ";".join(q["name"] + "|" + "|".join(_fixed(x) for x in q["box"]) for q in pg.c1_outlet_y_twin(g)["bodies"]) + ";",
+              "the Y system's bodies (c1_outlet_y.SLDPRT c1y_1_<name>) and their boxes in the twin frame", kind="String"),
         der("OUT_Z_END", o["z_end"], "the outlet legs' end faces"),
         der("OUT_Y", o["side"] * o["leg_x"], "the outlet legs' axes, twin y (C1 frame x; outlet_side)"),
     ]
@@ -1138,7 +1151,7 @@ def ta_duct_bas(g):
 
 def c1_outlet_y_bas(g):
     """c1_outlet_y.bas: the C1 outlet Y of both strings (plant_geometry.c1_outlet_y_bodies()), as
-    ta_duct_bas, joined from C1Y_1 .. C1Y_4."""
+    ta_duct_bas, joined from C1Y_1 .. C1Y_6."""
     recs = ["|".join([b["name"], b["kind"]] + [_fixed(q) for q in list(b["p"]) + [b["V"]] + list(b["box"]) + list(b["rgb"])]) + ";"
             for b in pg.c1_outlet_y_bodies(g)]
     chunks, cur = [], ""
@@ -1148,9 +1161,9 @@ def c1_outlet_y_bas(g):
             cur = ""
         cur += rec
     chunks.append(cur)
-    if len(chunks) > 4:
-        raise ValueError(f"c1_outlet_y: {len(chunks)} chunks, the macro joins 4")
-    chunks += [""] * (4 - len(chunks))
+    if len(chunks) > 6:
+        raise ValueError(f"c1_outlet_y: {len(chunks)} chunks, the macro joins 6")
+    chunks += [""] * (6 - len(chunks))
     out = [der("N_BODIES", len(recs), "bodies in the part")]
     out += [Const(f"C1Y_{i + 1}", c, "plant_geometry.c1_outlet_y_bodies() bodies", kind="String")
             for i, c in enumerate(chunks)]
@@ -1176,9 +1189,9 @@ def plant_assembly_bas(g):
             cur = ""
         cur += rec
     chunks.append(cur)
-    if len(chunks) > 4:
-        raise ValueError(f"plant_assembly: {len(chunks)} chunks, the macro joins 4")
-    chunks += [""] * (4 - len(chunks))
+    if len(chunks) > 6:
+        raise ValueError(f"plant_assembly: {len(chunks)} chunks, the macro joins 6")
+    chunks += [""] * (6 - len(chunks))
     out = [der("N_PARTS", len(recs), "the tower's components")]
     out += [Const(f"TWR_{i + 1}", c, "plant_geometry.tower_placement() parts", kind="String") for i, c in enumerate(chunks)]
     return out
