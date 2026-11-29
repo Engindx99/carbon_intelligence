@@ -460,14 +460,22 @@ def _string_frame(loads, tag, segs=()):
             return any(r[0] - 1e-9 <= xm <= r[1] + 1e-9 and r[2] - 1e-9 <= ym <= r[3] + 1e-9
                        and (abs(xm - r[0]) < 1e-9 or abs(xm - r[1]) < 1e-9 or abs(ym - r[2]) < 1e-9 or abs(ym - r[3]) < 1e-9)
                        for r in rings)
+        corners = {(round(r[i], 6), round(r[j], 6)) for r in rings for i in (0, 1) for j in (2, 3)}
+
+        def corner(xm, ym):
+            return (round(xm, 6), round(ym, 6)) in corners
+        # a run that joins two rings' corners along their common line (the twin C1's two rings) is the platform
+        # too: the ring line goes on from one ring to the other, in one section family
         for y, line in hl:
             for xa, xb in zip(line, line[1:]):
                 if not inside(0.5 * (xa + xb), y):
-                    add(nid(xa, y, z), nid(xb, y, z), "platform" if on_ring(0.5 * (xa + xb), y) else "beam")
+                    pl = on_ring(0.5 * (xa + xb), y) or (corner(xa, y) and corner(xb, y))
+                    add(nid(xa, y, z), nid(xb, y, z), "platform" if pl else "beam")
         for x, line in vl:
             for ya, yb in zip(line, line[1:]):
                 if not inside(x, 0.5 * (ya + yb)):
-                    add(nid(x, ya, z), nid(x, yb, z), "platform" if on_ring(x, 0.5 * (ya + yb)) else "beam")
+                    pl = on_ring(x, 0.5 * (ya + yb)) or (corner(x, ya) and corner(x, yb))
+                    add(nid(x, ya, z), nid(x, yb, z), "platform" if pl else "beam")
     # a beam cut at a pipe can leave a free end (the pipe sits where the rest of the span was): that end is
     # tied to the nearest connected node of its level that it can reach clear of the equipment, square to the grid (straight, or an L of two legs; no diagonal)
     if segs:

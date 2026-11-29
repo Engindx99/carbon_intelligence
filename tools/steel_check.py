@@ -211,6 +211,32 @@ def _match_x_pairs(frame, fits=lambda m, sec: True):
     return n
 
 
+def _match_ring_links(frame, short=2.0):
+    """A short platform member that joins two rings' corners (the twin C1's rings) takes the section of the
+    ring sides it joins, the larger of the two: one ring line, one section, not a box twice as deep
+    between two rings. Returns how many members changed."""
+    order, nodes, n = LADDER["platform"], frame["nodes"], 0
+    plat = [m for m in frame["members"] if m["role"] == "platform"]
+    at = {}
+    for m in plat:
+        at.setdefault(m["n1"], []).append(m)
+        at.setdefault(m["n2"], []).append(m)
+    for m in plat:
+        if np.linalg.norm(np.array(nodes[m["n2"]]) - np.array(nodes[m["n1"]])) >= short:
+            continue
+        # the long platform members collinear with it at either end
+        v = np.array(nodes[m["n2"]]) - np.array(nodes[m["n1"]])
+        side = [o for k in (m["n1"], m["n2"]) for o in at[k] if o is not m and
+                np.linalg.norm(np.array(nodes[o["n2"]]) - np.array(nodes[o["n1"]])) >= short and
+                np.linalg.norm(np.cross(v, np.array(nodes[o["n2"]]) - np.array(nodes[o["n1"]]))) < 1e-6 * np.linalg.norm(v)]
+        if len(side) == 2:
+            big = max((o["section"] for o in side), key=order.index)
+            if m["section"] != big:
+                m["section"] = big
+                n += 1
+    return n
+
+
 def _fits(frame, m, section, segs):
     """Does member m, in `section`, still clear the equipment? A section that grows into a pipe or a
     volute is not an option: the tower is geometry here, statics is out of scope (user, 29 Nov 2026),
@@ -235,6 +261,7 @@ def size_frame(frame, loads, g, limit=0.9, max_iter=25):
                     m["section"] = nxt
                     up += 1
         up += _match_x_pairs(frame, lambda m, sec: _fits(frame, m, sec, segs))
+        up += _match_ring_links(frame)
         if not up:
             break
     return frame, check(frame, loads, g)
