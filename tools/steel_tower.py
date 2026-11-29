@@ -638,6 +638,41 @@ def _string_frame(loads, tag, segs=()):
             members.append({"id": new_id(), "n1": ka, "n2": kb,
                             "section": SECTION_OF[role], "role": role})
     split_at_nodes()
+
+    # fewest members: two beams of one role that meet end to end on one straight line, with nothing else at
+    # their joint, are one beam (an edit leaves nodes behind that split a run in two); a duplicate goes
+    def merge_runs():
+        changed = True
+        while changed:
+            changed = False
+            seen = set()
+            for m in list(members):
+                key = frozenset((m["n1"], m["n2"]))
+                if key in seen and m in members:
+                    members.remove(m)
+                    changed = True
+                seen.add(key)
+            at = {}
+            for m in members:
+                at.setdefault(m["n1"], []).append(m)
+                at.setdefault(m["n2"], []).append(m)
+            for k, ms in at.items():
+                if len(ms) != 2 or ms[0] is ms[1] or any(m["role"] not in ("beam", "platform") for m in ms) or \
+                        ms[0]["role"] != ms[1]["role"]:
+                    continue
+                m1, m2 = ms
+                far1 = m1["n1"] if m1["n2"] == k else m1["n2"]
+                far2 = m2["n1"] if m2["n2"] == k else m2["n2"]
+                u, v = np.array(nodes[k]) - np.array(nodes[far1]), np.array(nodes[far2]) - np.array(nodes[k])
+                if np.linalg.norm(np.cross(u, v)) < 1e-6 * np.linalg.norm(u) * np.linalg.norm(v) and u @ v > 0.0:
+                    m1["n1"], m1["n2"] = far1, far2
+                    members.remove(m2)
+                    changed = True
+                    break
+    merge_runs()
+    used = {k for m in members for k in (m["n1"], m["n2"])}
+    for k in [k for k in nodes if k not in used]:
+        del nodes[k]
     return nodes, members, levels
 
 
