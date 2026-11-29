@@ -51,6 +51,9 @@ Dim swApp As SldWorks.SldWorks
 Dim mu As SldWorks.MathUtility
 Dim buildLog As String
 Dim phase As String
+Dim nPaint As Long
+Dim paintBox() As Double
+Dim paintRGB() As Double
 
 
 Sub tower()
@@ -191,6 +194,7 @@ Sub mirror_parts()
         Set part = doc
         b0 = part.GetPartBox(True)
         ok = False: nPl = 0
+        CollectPaint part
         Set f = doc.FirstFeature
         Do While Not f Is Nothing And nPl < 3
             If f.GetTypeName2 = "RefPlane" Then
@@ -206,6 +210,7 @@ Sub mirror_parts()
                     b1 = res.GetPartBox(True)
                     If Abs(b1(0) + b0(3)) < 0.05 And Abs(b1(3) + b0(0)) < 0.05 And Abs(b1(1) - b0(1)) < 0.05 And _
                        Abs(b1(4) - b0(4)) < 0.05 And Abs(b1(2) - b0(2)) < 0.05 And Abs(b1(5) - b0(5)) < 0.05 Then
+                        RepaintMirror res
                         res.Extension.SaveAs outDir & nm & "_m.SLDPRT", swSaveAsCurrentVersion, swSaveAsOptions_Silent, Nothing, e, w
                         If e <> 0 Then Fail "could not write " & nm & "_m.SLDPRT (error " & e & ")."
                         swApp.CloseDoc res.GetTitle
@@ -227,6 +232,60 @@ Sub mirror_parts()
 Failed:
     why = Err.Description
     WriteLog "mirror_parts ABORTED while " & phase & ": " & why
+End Sub
+
+
+' The mirror imports the solid and drops the face colours (red outlets, green inlets): the painted planar
+' faces are noted before the mirror and painted again at their mirrored centres.
+Private Sub CollectPaint(part As SldWorks.PartDoc)
+    Dim bodies As Variant, faces As Variant, j As Long, mv As Variant, bx As Variant
+    Dim fc As SldWorks.Face2
+    nPaint = 0
+    bodies = part.GetBodies2(swSolidBody, False)
+    If IsEmpty(bodies) Then Exit Sub
+    faces = bodies(0).GetFaces
+    ReDim paintBox(0 To 5, 0 To UBound(faces)): ReDim paintRGB(0 To 2, 0 To UBound(faces))
+    For j = 0 To UBound(faces)
+        Set fc = faces(j)
+        If fc.GetSurface.IsPlane Then
+            mv = fc.MaterialPropertyValues
+            If Not IsEmpty(mv) Then
+                If (Abs(mv(0) - 0.9) < 0.01 And Abs(mv(1)) < 0.01 And Abs(mv(2)) < 0.01) Or _
+                   (Abs(mv(0)) < 0.01 And Abs(mv(1) - 0.8) < 0.01 And Abs(mv(2)) < 0.01) Then
+                    bx = fc.GetBox
+                    paintBox(0, nPaint) = 0.5 * (bx(0) + bx(3)): paintBox(1, nPaint) = 0.5 * (bx(1) + bx(4))
+                    paintBox(2, nPaint) = 0.5 * (bx(2) + bx(5))
+                    paintRGB(0, nPaint) = mv(0): paintRGB(1, nPaint) = mv(1): paintRGB(2, nPaint) = mv(2)
+                    nPaint = nPaint + 1
+                End If
+            End If
+        End If
+    Next j
+End Sub
+
+
+Private Sub RepaintMirror(res As SldWorks.ModelDoc2)
+    Dim part As SldWorks.PartDoc, bodies As Variant, faces As Variant, j As Long, k As Long
+    Dim bx As Variant, fc As SldWorks.Face2, m(8) As Double
+    If nPaint = 0 Then Exit Sub
+    Set part = res
+    bodies = part.GetBodies2(swSolidBody, False)
+    If IsEmpty(bodies) Then Exit Sub
+    faces = bodies(0).GetFaces
+    For j = 0 To UBound(faces)
+        Set fc = faces(j)
+        If fc.GetSurface.IsPlane Then
+            bx = fc.GetBox
+            For k = 0 To nPaint - 1
+                If Abs(0.5 * (bx(0) + bx(3)) + paintBox(0, k)) < 0.02 And Abs(0.5 * (bx(1) + bx(4)) - paintBox(1, k)) < 0.02 And _
+                   Abs(0.5 * (bx(2) + bx(5)) - paintBox(2, k)) < 0.02 Then
+                    m(0) = paintRGB(0, k): m(1) = paintRGB(1, k): m(2) = paintRGB(2, k)
+                    m(3) = 1#: m(4) = 1#: m(5) = 0.3: m(6) = 0.3: m(7) = 0#: m(8) = 0#
+                    fc.MaterialPropertyValues = m
+                End If
+            Next k
+        End If
+    Next j
 End Sub
 
 
