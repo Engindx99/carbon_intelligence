@@ -2447,6 +2447,9 @@ def tower_placement(g):
     # inverse (part y -> plant z, part z -> plant -y) and the assembly's transform comes out the identity.
     parts.append({"name": "steel_tower", "file": "steel_tower.SLDPRT",
                   "R": ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0)), "o": (0.0, 0.0, 0.0)})
+    # the C1 outlet Y of both strings (c1_outlet_y.SLDPRT, user 30 Nov 2026; the plant frame, c1_outlet_y_bodies())
+    parts.append({"name": "c1_outlet_y", "file": "c1_outlet_y.SLDPRT",
+                  "R": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), "o": (0.0, 0.0, 0.0)})
     # the chamber's stub end (kiln_gas_inlet) is kiln.SLDPRT's back face (kiln_back, z_cfd0)
     se = sec["stub_end"]
     p_ch = (0.0, -fk * se[0], lay["z_chamber_floor"] + se[1])
@@ -3748,6 +3751,78 @@ def c1_outlet_y(g):
         "volume": volume,
         "wall_area": wall,
     }
+
+
+def c1_outlet_y_bodies(g):
+    """c1_outlet_y.bas's bodies: per string two arms (cylinders from the C1 outlet discs' centres to the
+    joint), the neck (cylinder), the bend (kind "bend", as ta_duct) and the level run to the mouth, in the
+    plant frame (string 1 from the twin's placement, string 2 its x mirror). The run leaves along the
+    twin's +y (away from the calciner in x). Bodies overlap at the joint (the arms in the neck); their
+    volumes are each body's own, c1_outlet_y(g)["volume"] is the union."""
+    y = c1_outlet_y(g)
+    tp = next(q for q in tower_placement(g)["parts"] if q["name"] == "C1_twin_1")
+    R, o = tp["R"], tp["o"]
+    c = cyclone(g, "C1")
+    z_disc = c["height"] + c["outlet_rise"]          # from the dust outlet, = twin z
+
+    def pl(p):                                        # twin frame -> plant frame
+        return tuple(o[k] + sum(p[i] * R[i][k] for i in range(3)) for k in range(3))
+
+    def dirp(d):
+        return tuple(sum(d[i] * R[i][k] for i in range(3)) for k in range(3))
+
+    a = math.radians(y["arm_angle"])
+    hs = 0.5 * y["spacing"]
+    r_a, r_n = 0.5 * y["D_arm"], 0.5 * y["D_neck"]
+    j = (0.0, 0.0, z_disc + y["z_join"])
+    n_top = (0.0, 0.0, z_disc + y["z_join"] + y["neck_length"])
+    n_base = (0.0, 0.0, z_disc + y["z_neck_base"])
+    rgb = (0.85, 0.35, 0.1)
+
+    def cyl(name, p0, d, r, length):
+        half = tuple(r * math.sqrt(max(0.0, 1.0 - x * x)) for x in d)
+        e = tuple(p0[i] + d[i] * length for i in range(3))
+        lo = tuple(min(p0[i], e[i]) - half[i] for i in range(3))
+        hi = tuple(max(p0[i], e[i]) + half[i] for i in range(3))
+        return {"name": name, "kind": "cyl", "p": tuple(p0) + tuple(d) + (r, length),
+                "V": math.pi * r * r * length, "box": lo + hi, "rgb": rgb}
+
+    one = []
+    for tag, sg in (("a", -1.0), ("b", 1.0)):
+        d_loc = (-sg * math.sin(a), 0.0, math.cos(a))
+        one.append(cyl(f"c1y_ARM_{tag}", pl((sg * hs, 0.0, z_disc)), dirp(d_loc), r_a, y["arm_length"]))
+    one.append(cyl("c1y_NECK", pl(n_base), dirp((0.0, 0.0, 1.0)), r_n, n_top[2] - n_base[2]))
+    P0 = pl(n_top)
+    h = dirp((0.0, 1.0, 0.0))
+    h = (h[0], h[1], 0.0)
+    Rb, phi = y["elbow_R"], 0.5 * math.pi
+    # the bend's extent (as tertiary_air_duct_bodies): the centreline c(psi) = P0 + Rb (h (1 - cos psi) + z sin psi)
+    n = 4000
+    lo, hi = [1e30] * 3, [-1e30] * 3
+    for jj in range(n + 1):
+        ps = phi * jj / n
+        tan = tuple(h[i] * math.sin(ps) + (math.cos(ps) if i == 2 else 0.0) for i in range(3))
+        for i in range(3):
+            cc = P0[i] + Rb * (h[i] * (1.0 - math.cos(ps)) + (math.sin(ps) if i == 2 else 0.0))
+            w = r_n * math.sqrt(max(0.0, 1.0 - tan[i] ** 2))
+            lo[i], hi[i] = min(lo[i], cc - w), max(hi[i], cc + w)
+    one.append({"name": "c1y_BEND", "kind": "bend", "p": tuple(P0) + tuple(h) + (Rb, phi, r_n),
+                "V": math.pi * r_n * r_n * Rb * phi, "box": tuple(lo) + tuple(hi), "rgb": rgb})
+    S = (P0[0] + Rb * h[0], P0[1] + Rb * h[1], P0[2] + Rb)
+    one.append(cyl("c1y_RUN", S, h, r_n, y["run_length"]))
+
+    def mirror(b):                                   # string 2: x -> -x
+        p = list(b["p"])
+        for k in (0, 3):
+            p[k] = -p[k]
+        bx = b["box"]
+        return dict(b, p=tuple(p), box=(-bx[3], bx[1], bx[2], -bx[0], bx[4], bx[5]))
+
+    bodies = [dict(b, name=b["name"].replace("c1y_", "c1y_1_")) for b in one]
+    bodies += [dict(mirror(b), name=b["name"].replace("c1y_", "c1y_2_")) for b in one]
+    # the bends first: the macro revolves them (a revolve merges with what it touches), the rest follow
+    bodies.sort(key=lambda b: b["kind"] != "bend")
+    return bodies
 
 # ======================================================================
 # Layout (plant_topology_2d.bas Derive): one string, x > 0 outboard

@@ -1131,6 +1131,27 @@ def ta_duct_bas(g):
     return out
 
 
+def c1_outlet_y_bas(g):
+    """c1_outlet_y.bas: the C1 outlet Y of both strings (plant_geometry.c1_outlet_y_bodies()), as
+    ta_duct_bas, joined from C1Y_1 .. C1Y_3."""
+    recs = ["|".join([b["name"], b["kind"]] + [_fixed(q) for q in list(b["p"]) + [b["V"]] + list(b["box"]) + list(b["rgb"])]) + ";"
+            for b in pg.c1_outlet_y_bodies(g)]
+    chunks, cur = [], ""
+    for rec in recs:
+        if len(cur) + len(rec) > 900:
+            chunks.append(cur)
+            cur = ""
+        cur += rec
+    chunks.append(cur)
+    if len(chunks) > 3:
+        raise ValueError(f"c1_outlet_y: {len(chunks)} chunks, the macro joins 3")
+    chunks += [""] * (3 - len(chunks))
+    out = [der("N_BODIES", len(recs), "bodies in the part")]
+    out += [Const(f"C1Y_{i + 1}", c, "plant_geometry.c1_outlet_y_bodies() bodies", kind="String")
+            for i, c in enumerate(chunks)]
+    return out
+
+
 def plant_assembly_bas(g):
     """plant_assembly.bas: the tower's parts and where each goes
     (plant_geometry.tower_placement()): name|file|R (9, rows)|o (3);
@@ -1328,6 +1349,7 @@ TARGETS = {
     "cooler_body.bas": cooler_body_bas,
     "meal_pipes.bas": meal_pipes_bas,
     "ta_duct.bas": ta_duct_bas,
+    "c1_outlet_y.bas": c1_outlet_y_bas,
     "plant_assembly.bas": plant_assembly_bas,
     "kiln_burner.bas": kiln_burner_bas,
     "kiln_burner_body.bas": kiln_burner_body_bas,

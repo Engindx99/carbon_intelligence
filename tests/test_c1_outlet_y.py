@@ -66,5 +66,27 @@ class C1OutletYTest(unittest.TestCase):
         self.assertAlmostEqual(L["z_tower"], z_disc + y["z_run"] + 0.5 * y["D_neck"], places=9)
 
 
+    def test_y_bodies_start_on_the_c1_outlet_discs(self):
+        """each arm's base is the centre of a C1's outlet disc (the twin's placement), strings mirrored."""
+        g = self.g
+        tp = {p["name"]: p for p in pg.tower_placement(g)["parts"]}
+        c = pg.cyclone(g, "C1")
+        bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(g)}
+        self.assertEqual(len(bodies), 10)
+        for s in (1, 2):
+            R, o = tp[f"C1_twin_{s}"]["R"], tp[f"C1_twin_{s}"]["o"]
+            discs = []
+            for sg in (-1.0, 1.0):
+                loc = (sg * 0.5 * self.y["spacing"], 0.0, c["height"] + c["outlet_rise"])
+                discs.append(tuple(o[k] + sum(loc[i] * R[i][k] for i in range(3)) for k in range(3)))
+            starts = sorted(tuple(bodies[f"c1y_{s}_ARM_{t}"]["p"][:3]) for t in "ab")
+            for a, b in zip(starts, sorted(discs)):
+                for k in range(3):
+                    self.assertAlmostEqual(a[k], b[k], delta=1e-3)
+        a1, a2 = bodies["c1y_1_RUN"]["p"], bodies["c1y_2_RUN"]["p"]
+        self.assertAlmostEqual(a1[0], -a2[0], places=9)
+        self.assertAlmostEqual(a1[3], -a2[3], places=9)
+
+
 if __name__ == "__main__":
     unittest.main()
