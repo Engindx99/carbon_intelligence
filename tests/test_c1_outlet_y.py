@@ -241,11 +241,24 @@ class C1LevelYTest(unittest.TestCase):
     def test_four_bodies_per_string_and_one_flat_mouth(self):
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
         self.assertEqual(len(pg.c1_outlet_y_twin(self.g)["ends"]), 1)
-        self.assertEqual(sum(1 for b in bodies if b.startswith("c1y_1_")), 4)
+        self.assertEqual(sum(1 for b in bodies if b.startswith("c1y_1_")), 7)      # 2 arms, cap, neck, bend, tail, drop
+
+    def test_the_neck_falls_on_to_a_vertical_drop_ending_at_drop_end_z(self):
+        import numpy as np
+        bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
+        neck, bend, tail, drop = (bodies[f"c1y_1_{n}"] for n in ("NECK", "BEND", "TAIL", "DROP"))
+        np.testing.assert_allclose(bend["p"][:3], neck["axis"][1], atol=1e-6)                  # the bend starts where the neck ends
+        np.testing.assert_allclose(bend["p"][3:6], neck["p"][3:6], atol=1e-9)                  # tangent to the neck
+        np.testing.assert_allclose(tail["p"][:3], bend["axis"][1], atol=1e-6)
+        np.testing.assert_allclose(tail["p"][3:6], (0.0, 0.0, -1.0), atol=1e-9)               # then straight down
+        np.testing.assert_allclose(drop["p"][:3], tail["axis"][1], atol=1e-6)
+        self.assertAlmostEqual(drop["axis"][1][2], pg.v(self.g["c1_outlet_y"]["drop_end_z"]), places=6)
+        self.assertAlmostEqual(bend["p"][9], pg.v(self.g["c1_outlet_y"]["y_neck_bend_R_over_D_neck"]) * self.y["D_neck"], places=9)
+        self.assertEqual(len(pg.c1_outlet_y_twin(self.g)["bodies"]), 6)                       # the twin takes all but the drop
 
     def test_volume_is_the_sweeps_and_the_neck_less_the_overlap(self):
         y = self.y
-        tot = sum(b["V"] for b in pg.c1_outlet_y_bodies(self.g) if b["name"].startswith("c1y_1_"))
+        tot = sum(b["V"] for b in pg.c1_outlet_y_bodies(self.g) if b["name"].startswith("c1y_1_") and not b["name"].endswith("_DROP"))
         self.assertLessEqual(y["volume"], tot)
         self.assertGreater(y["volume"], 0.9 * tot)
 

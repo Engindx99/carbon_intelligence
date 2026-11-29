@@ -2449,7 +2449,7 @@ def tower_placement(g):
                   "R": ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0)), "o": (0.0, 0.0, 0.0)})
     # the C1 outlet Y's down pipes of both strings (c1_outlet_y_drop.SLDPRT, user 30 Nov 2026; the plant frame; the Y itself
     # is part of the twin C1's CFD solid, which takes it as a section with a short tail)
-    if int(v(g["c1_outlet_y"]["enabled"])) == 1:
+    if int(v(g["c1_outlet_y"]["enabled"])) in (1, 2):
         parts.append({"name": "c1_outlet_y_drop", "file": "c1_outlet_y_drop.SLDPRT",
                       "R": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), "o": (0.0, 0.0, 0.0)})
     # the chamber's stub end (kiln_gas_inlet) is kiln.SLDPRT's back face (kiln_back, z_cfd0)
@@ -3858,7 +3858,8 @@ def _y2_params(yy, r_a, spacing, v0, L1, sl, L0):
             "gam_e": math.radians(v(yy["y_arm_end_angle_deg"])), "Rb": v(yy["y_arm_bend_R_over_D_arm"]) * D,
             "ls": v(yy["y_arm_end_straight_over_r_a"]) * r_a, "ds": v(yy["y_neck_start_over_r_a"]) * r_a,
             "cap_half": math.radians(v(yy["y_cap_half_deg"])), "r_top": v(yy["y_cap_top_over_r_a"]) * r_a,
-            "l_n": v(yy["y_neck_over_D_neck"]) * 2.0 * r_n}
+            "l_n": v(yy["y_neck_over_D_neck"]) * 2.0 * r_n, "R_neck": v(yy["y_neck_bend_R_over_D_neck"]) * 2.0 * r_n,
+            "tail": v(yy["cfd_tail_over_D_neck"]) * 2.0 * r_n, "z_end": v(yy["drop_end_z"])}
 
 
 def _y2_recs(P, starts):
@@ -3895,6 +3896,28 @@ def _y2_recs(P, starts):
     neck = _rec_cyl(N0, hn, r_n, P["l_n"])
     neck["end_face"] = tuple(N0[i] + hn[i] * P["l_n"] for i in range(3))
     return arms, cap, neck, {"J": J, "N0": N0, "h_cap": h_cap, "s_ab": s_ab, "l_e": l_e}
+
+
+def _y2_fall(P, neck, drop=True):
+    """The neck's continuation (user, 30 Nov 2026: "the long parts that go down"): a swept bend (R_neck) from the neck's tipped axis to
+    vertical down, a short vertical tail (the C1 twin's CFD solid ends there, in a level disc) and the long vertical drop to
+    z_end (the mill's mouth, not modelled). Returns (bend, tail, drop) records; the neck's own mouth face is dropped."""
+    r_n, Rn = P["r_n"], P["R_neck"]
+    s_ = np.array(neck["p"][3:6])
+    E = np.array(neck["p"][:3]) + s_ * neck["p"][7]
+    w = np.array([0.0, 0.0, -1.0])
+    ph = math.acos(float(s_ @ w))
+    m_ = (w - s_ * float(s_ @ w)) / math.sin(ph)
+    bend = _rec_tbend(E, s_, m_, Rn, ph, r_n)
+    F = np.array(bend["axis"][1])
+    tail = _rec_cyl(F, w, r_n, P["tail"])
+    if not drop:                                         # in the pair's local frame (z from the discs) there is no ground to drop to
+        return bend, tail, None
+    z0 = F[2] - P["tail"]
+    if z0 <= P["z_end"]:
+        raise ValueError("the Y's down pipe ends above its bend")
+    drop = _rec_cyl(F + w * P["tail"], w, r_n, z0 - P["z_end"])
+    return bend, tail, drop
 
 
 def _y2_volume(arms, cap, neck, info, nn=190):
@@ -3960,6 +3983,10 @@ def c1_outlet_y(g):
                 wall = sum(2.0 * math.pi * r_a * (b["V"] / (math.pi * r_a * r_a)) for recs in arms.values() for b in recs) + 2.0 * math.pi * P["r_n"] * P["l_n"]
                 _Y2_CACHE[key] = (_y2_volume(arms, cap, neck, ck), wall, ck)
             vol, wall, ck = _Y2_CACHE[key]
+            neck_ = {"p": (0.0,) * 3 + (0.0, -math.cos(P["dip"]), -math.sin(P["dip"])) + (P["r_n"], P["l_n"])}
+            bnd_, tl_, _ = _y2_fall(P, neck_, drop=False)
+            vol += bnd_["V"] + tl_["V"]                                 # the CFD twin takes the Y, the bend and the short tail
+            wall += 2.0 * math.pi * P["r_n"] * (bnd_["V"] + tl_["V"]) / (math.pi * P["r_n"] ** 2)
             out.update({"D_neck": 2.0 * P["r_n"], "arm_angle": math.degrees(P["gam"]), "dip_deg": math.degrees(P["dip"]),
                         "neck_length": P["l_n"], "arm_bend_R": P["Rb"], "arm_end_angle": math.degrees(P["gam_e"]),
                         "neck_start": P["ds"], "volume": vol, "wall_area": wall, "y2": P})
@@ -4141,7 +4168,11 @@ def c1_outlet_y_bodies(g):
         for tag, sg in (("a", -1.0), ("b", 1.0)):
             one.append(dict(arms[sg][0], name=f"c1y_ARM_{tag}", rgb=rgb))
         one.append(dict(cap, name="c1y_CAP", rgb=rgb))
+        neck.pop("end_face", None)
         one.append(dict(neck, name="c1y_NECK", rgb=rgb))
+        bnd, tl, dr = _y2_fall(y["y2"], neck)
+        tl["end_face"] = tuple(tl["axis"][1])
+        one += [dict(bnd, name="c1y_BEND", rgb=rgb), dict(tl, name="c1y_TAIL", rgb=rgb), dict(dr, name="c1y_DROP", rgb=rgb)]
         return _mirrored_bodies(one)
     if not y["enabled"]:
         hs = 0.5 * y["spacing"]

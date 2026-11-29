@@ -270,6 +270,9 @@ c1_outlet_y:
   y_neck_start_over_r_a: {value: 0.6, unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   y_cap_half_deg:      {value: 45.0, unit: deg, source: model, doc: preheater/c1_outlet_y.md}
   y_cap_top_over_r_a:  {value: 0.3,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
+  # the neck falls on in a swept bend of this R (x D_neck) to vertical, a short tail (cfd_tail_over_D_neck: where the C1 twin's CFD
+  # solid ends) and the long vertical drop to drop_end_z (user, 30 Nov 2026)
+  y_neck_bend_R_over_D_neck: {value: 1.5, unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   y_neck_over_D_neck:  {value: 2.0,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   neck_over_D_neck:    {value: 0.5,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   # smooth bends, as the user's reference image (30 Nov 2026): the arms leave the outlet discs in a bend of this R (x D_arm)
