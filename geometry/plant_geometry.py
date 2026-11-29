@@ -3711,6 +3711,24 @@ def _rec_cyl(p0, d, r, L):
             "axis": (tuple(p0), tuple(p0[i] + d[i] * L for i in range(3)))}
 
 
+def _cone_box(p0, d, r0, r1, h, m=2000):
+    """The exact extent of a cone frustum (base centre p0, axis d, radii r0 -> r1, height h): its two end circles hold the extremes."""
+    d = np.array(d, float)
+    e1 = np.cross(d, [0.0, 0.0, 1.0] if abs(d[2]) < 0.9 else [1.0, 0.0, 0.0])
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(d, e1)
+    ph = np.linspace(0.0, 2.0 * math.pi, m)[:, None]
+    p0 = np.array(p0, float)
+    pts = np.vstack([p0 + r0 * (np.cos(ph) * e1 + np.sin(ph) * e2), p0 + h * d + r1 * (np.cos(ph) * e1 + np.sin(ph) * e2)])
+    return tuple(pts.min(axis=0)) + tuple(pts.max(axis=0))
+
+
+def _rec_cone(p0, d, r0, r1, h):
+    """A frustum (kind "cone"): base centre p0, unit axis d, base radius r0 growing to r1 over the height h."""
+    return {"kind": "cone", "p": tuple(p0) + tuple(d) + (r0, r1, h), "V": math.pi * h / 3.0 * (r0 * r0 + r0 * r1 + r1 * r1),
+            "box": _cone_box(p0, d, r0, r1, h), "axis": (tuple(p0), tuple(p0[i] + d[i] * h for i in range(3)))}
+
+
 def _rec_tbend(P0, s, m, Rb, phi, r):
     """A swept bend (kind "tbend"): a torus segment of centreline radius Rb and bore radius r from P0, leaving along the unit
     vector s and turning through phi towards the unit vector m (square to s). The macro builds it in its own frame (start at
@@ -3752,6 +3770,9 @@ def _in_rec(x, y, z, b):
         return (th >= 0.0) & (th <= p[10]) & ((rho - p[9]) ** 2 + za * za <= p[11] ** 2)
     ax = (x - p[0]) * p[3] + (y - p[1]) * p[4] + (z - p[2]) * p[5]
     dx, dy, dz = x - p[0], y - p[1], z - p[2]
+    if b["kind"] == "cone":
+        rr = p[6] + (p[7] - p[6]) * ax / p[8]
+        return (ax >= 0.0) & (ax <= p[8]) & (dx * dx + dy * dy + dz * dz - ax * ax <= rr * rr)
     m = (dx * dx + dy * dy + dz * dz - ax * ax <= p[6] * p[6])
     if b["kind"] == "cyl":
         return m & (ax >= 0.0) & (ax <= p[7])
@@ -3769,7 +3790,7 @@ def _in_rec(x, y, z, b):
 _Y2_CACHE = {}
 
 
-def _y2_plan(r_a, r_n, hs, v0, L1, sl, L0, gam, dip, Rb, nc, l_n):
+def _y2_plan(r_a, r_n, hs, v0, L1, sl, L0, gam, dip, Rb, nc, l_n, e=0.0, half=math.radians(7.0)):
     """The level Y's path (c1_outlet_y.enabled 2), per outlet, as segments (unit axis, axis length) from the outlet disc: the
     vertical piece, the piece at the slope, the level piece (plant -y, behind the tower), a swept bend (nc mitred chords
     circumscribing an arc of Rb) turning in to gam from the level and down by dip, a straight, a second swept bend turning the
@@ -3777,7 +3798,6 @@ def _y2_plan(r_a, r_n, hs, v0, L1, sl, L0, gam, dip, Rb, nc, l_n):
     that both arms lie inside the neck, which starts where they end. Returns (ts(sg), lens, hn, checks)."""
     h = (0.0, -1.0, 0.0)
     up = (0.0, 0.0, 1.0)
-    e = r_n - r_a
     hn = (0.0, -math.cos(dip), -math.sin(dip))
     ph1 = math.acos(math.cos(gam) * math.cos(dip))
     ph2 = gam
@@ -3798,7 +3818,7 @@ def _y2_plan(r_a, r_n, hs, v0, L1, sl, L0, gam, dip, Rb, nc, l_n):
         out += [tuple(d[i] * math.cos(j * ph2 / nc) + m2[i] * math.sin(j * ph2 / nc) for i in range(3)) for j in range(1, nc)]
         out += [hn]
         return out
-    return ts, lens, hn, {"t1": t1, "t2": t2, "tau1": tau1, "tau2": tau2, "s_ab": s_ab, "e": e, "ph1": ph1, "ph2": ph2, "Rb": Rb, "nc": nc,
+    return ts, lens, hn, {"t1": t1, "t2": t2, "tau1": tau1, "tau2": tau2, "s_ab": s_ab, "e": e, "ph1": ph1, "ph2": ph2, "Rb": Rb, "nc": nc, "l_cone": (r_n - r_a) / math.tan(half),
                           "v0": v0, "L1": L1, "L0": L0}
 
 
@@ -3831,15 +3851,18 @@ def _y2_recs(ts_of, lens, hn, starts, r_a, r_n, l_n, info):
         arms[sg] = recs
         ends.append(recs[-1]["axis"][1])
     end = tuple(0.5 * (ends[0][i] + ends[1][i]) for i in range(3))
-    neck = _rec_cyl(end, hn, r_n, l_n)
-    neck["end_face"] = tuple(end[i] + hn[i] * l_n for i in range(3))
+    cone = _rec_cone(end, hn, r_a, r_n, info["l_cone"])
+    nstart = tuple(end[i] + hn[i] * info["l_cone"] for i in range(3))
+    neck = _rec_cyl(nstart, hn, r_n, l_n)
+    neck["end_face"] = tuple(nstart[i] + hn[i] * l_n for i in range(3))
+    neck["cone"] = cone
     return arms, neck
 
 
 def _y2_volume(arms, neck, k_group, nn=300):
     """The level Y's volume: the pieces before index k_group are exact (axis lengths x area, mitres add exactly); the
     rest (the second bends, the arms' ends and the neck, where the pieces overlap) as a grid union."""
-    exact = sum(b["V"] for recs in arms.values() for b in recs[:k_group]) + neck["V"]
+    exact = sum(b["V"] for recs in arms.values() for b in recs[:k_group]) + neck["V"] + neck["cone"]["V"]
     grp = [b for recs in arms.values() for b in recs[k_group:]]
     lo = [min(b["box"][i] for b in grp) for i in range(3)]
     hi = [max(b["box"][i + 3] for b in grp) for i in range(3)]
@@ -3891,16 +3914,19 @@ def c1_outlet_y(g):
             nc = int(v(y["y_arm_bend_chords"]))
             Rb = v(y["y_arm_bend_R_over_D_arm"]) * D
             l_n = v(y["y_neck_over_D_neck"]) * 2.0 * r_n
-            ts_of, lens, hn, ck = _y2_plan(r_a, r_n, hs, v0, L1, sl, L0, gam, dip, Rb, nc, l_n)
-            key = tuple(round(q, 9) for q in (r_a, r_n, hs, v0, L1, sl, L0, gam, dip, Rb, nc, l_n))
+            e_end = v(y["y_arm_end_offset_over_r_a"]) * r_a
+            half = math.radians(v(y["y_diffuser_half_deg"]))
+            ts_of, lens, hn, ck = _y2_plan(r_a, r_n, hs, v0, L1, sl, L0, gam, dip, Rb, nc, l_n, e_end, half)
+            key = tuple(round(q, 9) for q in (r_a, r_n, hs, v0, L1, sl, L0, gam, dip, Rb, nc, l_n, e_end, half))
             if key not in _Y2_CACHE:                                  # the grid union is slow: once per set of numbers
                 arms, neck = _y2_recs(ts_of, lens, hn, {-1.0: (-hs, 0.0, 0.0), 1.0: (hs, 0.0, 0.0)}, r_a, r_n, l_n, ck)
                 _Y2_CACHE[key] = (_y2_volume(arms, neck, 5),   # the two second bends overlap near their ends: a grid union
                                   sum(2.0 * math.pi * r_a * (b["V"] / (math.pi * r_a * r_a)) for recs in arms.values() for b in recs)
-                                  + 2.0 * math.pi * r_n * l_n)
+                                  + 2.0 * math.pi * r_n * l_n + math.pi * (r_a + r_n) * math.hypot(r_n - r_a, ck["l_cone"]))
             vol, wall = _Y2_CACHE[key]
             out.update({"D_neck": 2.0 * r_n, "arm_angle": math.degrees(gam), "dip_deg": v(y["y_dip_deg"]), "neck_length": l_n,
-                        "arm_bend_chords": nc, "arm_bend_R": Rb, "arm_tangent": ck["t1"], "chord_tau": ck["tau1"], "arm_offset": ck["e"],
+                        "arm_bend_chords": nc, "arm_bend_R": Rb, "arm_tangent": ck["t1"], "chord_tau": ck["tau1"], "arm_offset": ck["e"], "cone_length": ck["l_cone"],
+                        "arm_end_offset_over_r_a": v(y["y_arm_end_offset_over_r_a"]), "diffuser_half_deg": v(y["y_diffuser_half_deg"]),
                         "volume": vol, "wall_area": wall})
         return out
     r_n = r_a * math.sqrt(2.0)
@@ -4079,11 +4105,14 @@ def c1_outlet_y_bodies(g):
         sl = math.radians(y["slope_deg"])
         r_n2 = 0.5 * y["D_neck"]
         ts_of, lens, hn, ck = _y2_plan(r_a, r_n2, hs, y["vertical"], y["slope"], sl, y["level"], math.radians(y["arm_angle"]),
-                                       math.radians(y["dip_deg"]), y["arm_bend_R"], y["arm_bend_chords"], y["neck_length"])
+                                       math.radians(y["dip_deg"]), y["arm_bend_R"], y["arm_bend_chords"], y["neck_length"],
+                                       y["arm_end_offset_over_r_a"] * r_a, math.radians(y["diffuser_half_deg"]))
         arms, neck = _y2_recs(ts_of, lens, hn, {-1.0: pl((-hs, 0.0, z_disc)), 1.0: pl((hs, 0.0, z_disc))}, r_a, r_n2, y["neck_length"], ck)
         for tag, sg in (("a", -1.0), ("b", 1.0)):
             for k, rec in enumerate(arms[sg]):
                 one.append(dict(rec, name=f"c1y_P{k + 1}_{tag}", rgb=rgb))
+        cone = neck.pop("cone")
+        one.append(dict(cone, name="c1y_CONE", rgb=rgb))
         one.append(dict(neck, name="c1y_NECK", rgb=rgb))
         return _mirrored_bodies(one)
     if not y["enabled"]:
@@ -4189,6 +4218,8 @@ def c1_outlet_y_twin(g):
             box = _mcyl_box(pt(p[:3]), dr(p[3:6]), p[6], p[7], pa, pb)
         elif b["kind"] == "tbend":
             box = _bend_box(pt(p[:3]), dr(p[6:9]), dr(p[3:6]), p[9], p[10], p[11])
+        elif b["kind"] == "cone":
+            box = _cone_box(pt(p[:3]), dr(p[3:6]), p[6], p[7], p[8])
         else:
             box = _bend_box(pt(p[:3]), dr(p[3:6]), dr((0.0, 0.0, 1.0)), p[6], p[7], p[8])
         out.append({"name": b["name"][len("c1y_1_"):], "box": box})

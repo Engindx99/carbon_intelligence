@@ -238,7 +238,7 @@ Değerler (çizimin bütün sayısal Const'ları; çizim kendi Const'larını ke
 | `C1_OUT_RISE` | 0 | plant_geometry.yaml |
 | `C1_OUT_R` | 0 | plant_geometry.yaml |
 | `C1_Y_JOIN` | 0 | plant_geometry.yaml |
-| `C1_Y_NECK` | 6.109403 | plant_geometry.yaml |
+| `C1_Y_NECK` | 3.054701 | plant_geometry.yaml |
 | `C1_Y_R` | 0 | plant_geometry.yaml |
 | `C1_Y_ON` | 2 | plant_geometry.yaml |
 | `C1_Y_BEND_R` | 5.214701 | plant_geometry.yaml |

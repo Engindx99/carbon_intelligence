@@ -205,13 +205,16 @@ class C1LevelYTest(unittest.TestCase):
         n = 6
         for s in (1, 2):
             ends = [np.array(bodies[f"c1y_{s}_P{n}_{t}"]["axis"][1]) for t in "ab"]
-            neck = bodies[f"c1y_{s}_NECK"]
+            cone, neck = bodies[f"c1y_{s}_CONE"], bodies[f"c1y_{s}_NECK"]
             c = 0.5 * (ends[0] + ends[1])
-            np.testing.assert_allclose(neck["p"][:3], c, atol=1e-6)            # the neck starts where the arms end
+            np.testing.assert_allclose(cone["p"][:3], c, atol=1e-6)            # the diffuser starts where the arms end
             self.assertAlmostEqual(np.linalg.norm(ends[0] - ends[1]), 2.0 * self.y["arm_offset"], places=6)
-            self.assertAlmostEqual(self.y["arm_offset"], 0.5 * self.y["D_neck"] - 0.5 * self.y["D_arm"], places=9)  # arms inscribed
+            self.assertAlmostEqual(cone["p"][6], 0.5 * self.y["D_arm"], places=9)     # bore r_a in, the neck's out
+            self.assertAlmostEqual(cone["p"][7], 0.5 * self.y["D_neck"], places=9)
             dip = math.radians(self.y["dip_deg"])
-            np.testing.assert_allclose(neck["p"][3:6], (0.0, -math.cos(dip), -math.sin(dip)), atol=1e-9)
+            for b in (cone, neck):
+                np.testing.assert_allclose(b["p"][3:6], (0.0, -math.cos(dip), -math.sin(dip)), atol=1e-9)
+            np.testing.assert_allclose(neck["p"][:3], np.array(cone["axis"][1]), atol=1e-6)     # the neck follows the diffuser
 
     def test_arms_keep_their_axis_continuous_through_the_bends(self):
         import numpy as np
@@ -226,7 +229,7 @@ class C1LevelYTest(unittest.TestCase):
     def test_no_falling_piece_and_one_flat_mouth(self):
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
         self.assertEqual(len(pg.c1_outlet_y_twin(self.g)["ends"]), 1)
-        self.assertEqual(sum(1 for b in bodies if b.startswith("c1y_1_")), 2 * 6 + 1)
+        self.assertEqual(sum(1 for b in bodies if b.startswith("c1y_1_")), 2 * 6 + 2)
 
     def test_volume_between_the_union_and_the_sum(self):
         y = self.y
