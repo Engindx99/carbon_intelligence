@@ -351,6 +351,19 @@ MANUAL_EDITS = [
       ((16.6, -15.05), (16.6, -19.86))],
      [((9.47, -9.55), (9.47, -15.05), "beam"),
       ((17.61, -15.05), (17.61, -19.86), "beam")]),
+    # C2's floor (user, 30 Nov 2026, markings on a plan of z = 80.07): the support ring is the barrel's
+    # square with its north-east corner cut off (the riser R3's duct stands there): the north side runs on
+    # straight to x = 14.9, a chamfer goes to (16.54, -13.4) (drawn from 15.4 to -12.9: 9 cm into the duct), the east side down from there; the jog round
+    # the riser, the tie beams and the north line's east part are out.
+    ("C2",
+     [((12.14, -10.96), (12.14, -10.46)), ((12.14, -10.46), (13.44, -10.46)), ((13.44, -10.46), (13.44, -10.96)),
+      ((13.44, -10.96), (15.04, -10.96)),
+      ((16.54, -14.06), (16.54, -13.26)), ((16.54, -13.26), (17.04, -13.26)), ((17.04, -13.26), (17.04, -14.06)),
+      ((17.04, -14.06), (16.54, -14.06)), ((17.04, -15.36), (17.04, -14.06)), ((16.54, -15.36), (17.04, -15.36)),
+      ((19.47, -10.96), (19.47, -14.06)), ((19.47, -14.06), (17.04, -14.06)), ((19.47, -10.96), (24.53, -10.96))],
+     [((12.14, -10.96), (14.9, -10.96), "platform"),
+      ((14.9, -10.96), (16.54, -13.4), "platform"),
+      ((16.54, -13.4), (16.54, -15.36), "platform")]),
 ]
 
 
@@ -586,15 +599,16 @@ def _string_frame(loads, tag, segs=()):
 
     split_at_nodes()
     for z_key, remove, add_ in MANUAL_EDITS:
-        z_ed = max(floors) if z_key == "top_floor" else z_key
+        z_ed = max(floors) if z_key == "top_floor" else next(l["xyz"][2] for l in loads if l["name"] == z_key)
         for a, b in remove:
             def near(k, q):
                 return abs(nodes[k][0] - q[0]) < 0.06 and abs(nodes[k][1] - q[1]) < 0.06
             hit = [m for m in members if abs(nodes[m["n1"]][2] - z_ed) < 1e-3 and abs(nodes[m["n2"]][2] - z_ed) < 1e-3 and
                    ((near(m["n1"], a) and near(m["n2"], b)) or (near(m["n1"], b) and near(m["n2"], a)))]
-            if len(hit) != 1:
-                raise ValueError(f"manual edit: no single member {a} - {b} at z = {z_ed:.2f} ({len(hit)} found)")
-            members.remove(hit[0])
+            if not hit:
+                raise ValueError(f"manual edit: no member {a} - {b} at z = {z_ed:.2f}")
+            for m in hit:                              # (two members on one line, a ring side and a tie, go together)
+                members.remove(m)
         for a, b, role in add_:
             def node_at(q):            # the node already there (the ring lines are not on round numbers), else a new one
                 near_ = [k for k, p in nodes.items() if abs(p[2] - z_ed) < 1e-3 and abs(p[0] - q[0]) < 0.06 and abs(p[1] - q[1]) < 0.06]

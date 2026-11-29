@@ -173,6 +173,26 @@ class ManualEditsTest(unittest.TestCase):
                 return True
         return False
 
+    def _has_at(self, z, a, b, tag="S1"):
+        for m in self.f["members"]:
+            if not m["id"].startswith(tag):
+                continue
+            p, q = self.n[m["n1"]], self.n[m["n2"]]
+            if abs(p[2] - z) > 0.05 or abs(q[2] - z) > 0.05:
+                continue
+            e = lambda u, v: abs(u[0] - v[0]) < 0.06 and abs(u[1] - v[1]) < 0.06
+            if (e(p, a) and e(q, b)) or (e(p, b) and e(q, a)):
+                return True
+        return False
+
+    def test_c2_ring_has_its_corner_cut(self):
+        z = 80.07
+        for a, b in (((12.14, -10.96), (14.9, -10.96)), ((14.9, -10.96), (16.54, -13.4)), ((16.54, -13.4), (16.54, -15.36))):
+            self.assertTrue(self._has_at(z, a, b), (a, b))
+            self.assertTrue(self._has_at(z, (-a[0], a[1]), (-b[0], b[1]), "S2"), (a, b))
+        for a, b in (((19.47, -10.96), (24.53, -10.96)), ((19.47, -10.96), (19.47, -14.06)), ((17.04, -14.06), (16.54, -14.06))):
+            self.assertFalse(self._has_at(z, a, b), (a, b))
+
     def test_removed_beams_are_gone(self):
         for a, b in ((( 5.3, -15.05), (9.5, -15.05)), ((16.6, -15.05), (17.6, -15.05)), ((16.6, -15.05), (16.6, -19.86))):
             self.assertFalse(self._has(a, b), (a, b))
