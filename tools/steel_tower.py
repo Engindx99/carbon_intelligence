@@ -111,8 +111,8 @@ def clashes(frame, segs, step=0.25):
 
 
 # ------------------------------------------------------------------ frame
-MAX_BAY = 8.0         # [m] largest post spacing on a perimeter face
-MAX_STOREY = 8.0      # [m] largest storey height (intermediate perimeter levels are added)
+MAX_BAY = 30.0        # [m] largest post spacing on a perimeter face
+MAX_STOREY = 15.0     # [m] largest storey height (intermediate perimeter levels are added)
 MARGIN = 2.0          # [m] perimeter clear of the outermost cyclone wall
 RING_CLEAR = 0.6      # [m] support ring clear of the barrel wall
 
@@ -134,6 +134,11 @@ SECTIONS = {
     "HEM600": _sec(363.7, 237400.0, 18980.0, 7660.0, 305, 0.31, 620),
     # welded box 800 x 500, t = 40 mm: A = 2(0.5 0.04) + 2(0.72 0.04), I = (b h^3 - b_i h_i^3)/12, W = Iy/0.4
     "BOX800": _sec(976.0, 827000.0, 388800.0, 20680.0, 500, 0.40, 800),
+    # welded box girder 1500 x 600, t = 50 mm
+    "BOX1500": _sec(2000.0, 5440000.0, 1242000.0, 72600.0, 600, 0.75, 1500),
+    # circular hollow sections, D x t = 508 x 20 and 813 x 25: A = pi/4 (D^2 - d^2), I = pi/64 (D^4 - d^4)
+    "CHS508": _sec(306.6, 91500.0, 91500.0, 3600.0, 508, 0.27, 508),
+    "CHS813": _sec(619.0, 481000.0, 481000.0, 11830.0, 813, 0.42, 813),
     "UPN100": _sec(13.5, 206.0, 29.3, 41.2, 50, 0.05, 100),
 }
 SECTION_OF = {"column": "HEB600", "platform": "HEB500", "beam": "IPE500",
@@ -206,18 +211,22 @@ def _string_frame(loads, tag, segs=()):
 
     # posts at the perimeter, and the perimeter points of every level
     post_xy = sorted({(x, y) for x in px for y in (y_lo, y_hi)} | {(x, y) for y in py for x in (x_lo, x_hi)})
+    levels_done = []
     for z0, z1 in zip(levels, levels[1:]):
         for x, y in post_xy:
             add(nid(x, y, z0), nid(x, y, z1), "column")
-        # X-bracing on each perimeter face bay
+        # one diagonal per face bay and storey, direction alternating (the plant's
+        # zigzag bracing, not an X in every bay)
+        k = len(levels_done)
+        levels_done.append(z0)
         for ya in (y_lo, y_hi):
-            for xa, xb in zip(px, px[1:]):
-                add(nid(xa, ya, z0), nid(xb, ya, z1), "brace")
-                add(nid(xb, ya, z0), nid(xa, ya, z1), "brace")
+            for j, (xa, xb) in enumerate(zip(px, px[1:])):
+                a, b = (xa, xb) if (k + j) % 2 == 0 else (xb, xa)
+                add(nid(a, ya, z0), nid(b, ya, z1), "brace")
         for xa in (x_lo, x_hi):
-            for ya, yb in zip(py, py[1:]):
-                add(nid(xa, ya, z0), nid(xa, yb, z1), "brace")
-                add(nid(xa, yb, z0), nid(xa, ya, z1), "brace")
+            for j, (ya, yb) in enumerate(zip(py, py[1:])):
+                a, b = (ya, yb) if (k + j) % 2 == 0 else (yb, ya)
+                add(nid(xa, a, z0), nid(xa, b, z1), "brace")
     # a ladder up one face, outside the first post
     for z0, z1 in zip(levels, levels[1:]):
         add(nid(x_lo - 0.8, y_lo, z0), nid(x_lo - 0.8, y_lo, z1), "ladder")
@@ -227,11 +236,14 @@ def _string_frame(loads, tag, segs=()):
         rings = [(l["xyz"][0] - 0.5 * l["D"] - RING_CLEAR, l["xyz"][0] + 0.5 * l["D"] + RING_CLEAR,
                   l["xyz"][1] - 0.5 * l["D"] - RING_CLEAR, l["xyz"][1] + 0.5 * l["D"] + RING_CLEAR)
                  for l in fl]
+        # long beams wall to wall along x at each ring's two y lines; the ring's two x sides
+        # join them (an H under each cyclone, as the plant's floors); the perimeter
         xs = sorted({x_lo, x_hi, *[r[i] for r in rings for i in (0, 1)]})
         ys = sorted({y_lo, y_hi, *[r[i] for r in rings for i in (2, 3)]})
-        # beam lines: perimeter lines carry the posts as extra nodes
-        hl = [(y, [x for x in sorted(set(xs) | (set(px) if y in (y_lo, y_hi) else set()))]) for y in ys]
-        vl = [(x, [y for y in sorted(set(ys) | (set(py) if x in (x_lo, x_hi) else set()))]) for x in xs]
+        hl = [(y, sorted(set(xs) | (set(px) if y in (y_lo, y_hi) else set()))) for y in ys]
+        vl = [(x, sorted({y_lo, y_hi, *py, *ys} if x in (x_lo, x_hi) else {y for r in rings if abs(x - r[0]) < 1e-9 or abs(x - r[1]) < 1e-9 for y in (r[2], r[3])}))
+              for x in xs]
+        vl = [(x, line) for x, line in vl if len(line) > 1]
 
         def inside(xm, ym):
             return any(r[0] + 1e-9 < xm < r[1] - 1e-9 and r[2] + 1e-9 < ym < r[3] - 1e-9 for r in rings)

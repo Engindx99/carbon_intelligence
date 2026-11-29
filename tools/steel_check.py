@@ -178,13 +178,13 @@ def check(frame, loads, g=None):
             "clashes": clashes(frame, equipment_axes(g, loads))}
 
 
-LADDER = {"column": ["HEB600", "HEM600"],
-          "beam": ["IPE500", "IPE600", "HEB500", "HEB600", "HEM600", "BOX800"],
-          "platform": ["HEB500", "HEB600", "HEM600", "BOX800"],
-          "brace": ["HEA200", "HEB500", "HEB600"]}
+LADDER = {"column": ["HEB600", "HEM600", "BOX800"],
+          "beam": ["IPE500", "IPE600", "HEB500", "HEB600", "HEM600", "BOX800", "BOX1500"],
+          "platform": ["HEB500", "HEB600", "HEM600", "BOX800", "BOX1500"],
+          "brace": ["HEA200", "CHS508", "CHS813"]}
 
 
-def size_frame(frame, loads, g, limit=0.9, max_iter=12):
+def size_frame(frame, loads, g, limit=0.9, max_iter=25):
     """Upgrade every member whose utilisation exceeds `limit` to the next
     section of its role's ladder, until none does or a ladder ends. Returns
     the frame (members changed in place) and the final check."""
