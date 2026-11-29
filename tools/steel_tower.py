@@ -316,6 +316,22 @@ def _clear_perimeter(x_lo, x_hi, y_lo, y_hi, levels, segs, step=0.5, limit=8.0):
     raise ValueError(f"the tower's perimeter cannot clear the equipment within {limit} m per side")
 
 
+# Edits by hand to the support floor of the C1 stage (user, 30 Nov 2026, by markings on a plan of z = 98.74):
+# (floor z or "top_floor", [(a, b) beams to remove, plan (x, y) of their ends to 0.1 m], [(a, b, role) to add]),
+# string 1; string 2 is its mirror. The left bay's top beam, the stub and the post between the two C1 rings
+# and the front rail go; the line x = 9.47 runs on from the y = -9.55 line to the bay's corner, and the C1b
+# ring's front-left corner is taken straight down to the front rail. An edit that matches nothing is an
+# error (the geometry moved): redo the markings.
+MANUAL_EDITS = [
+    ("top_floor",
+     [((5.3, -15.05), (9.5, -15.05)),
+      ((16.6, -15.05), (17.6, -15.05)),
+      ((16.6, -15.05), (16.6, -19.86))],
+     [((9.47, -9.55), (9.47, -15.05), "beam"),
+      ((17.61, -15.05), (17.61, -19.86), "beam")]),
+]
+
+
 def ring_boxes(floor_loads, snap=0.1):
     """The support rings of the loads on one floor, (x0, x1, y0, y1): a square round each barrel, clear of its
     wall. Edges of two rings that lie within `snap` of each other (the twin C1's two rings, 5 cm apart in y)
@@ -367,6 +383,11 @@ def _string_frame(loads, tag, segs=()):
                 levels[i] = zz
                 break
     nodes, members = {}, []
+    serial = [0]
+
+    def new_id():           # (not len(members): an edit removes members, and an id must not repeat)
+        serial[0] += 1
+        return f"{tag}_m{serial[0] - 1:04d}"
 
     def _perimeter(p, q):
         return (p[0] == q[0] and p[0] in (round(x_lo, 6), round(x_hi, 6))) or \
@@ -391,7 +412,7 @@ def _string_frame(loads, tag, segs=()):
             for t0, t1 in _free_pieces(pa, pb, r_s, segs):
                 na = a if t0 == 0.0 else nid(*(pa + t0 * (pb - pa)))
                 nb = b if t1 == 1.0 else nid(*(pa + t1 * (pb - pa)))
-                members.append({"id": f"{tag}_m{len(members):04d}", "n1": na, "n2": nb,
+                members.append({"id": new_id(), "n1": na, "n2": nb,
                                 "section": SECTION_OF[role], "role": role})
                 ends.append((na, nb))
             # the opening is framed: the two cut ends are joined by a beam that goes round the pipe
@@ -409,7 +430,7 @@ def _string_frame(loads, tag, segs=()):
                         if all(_gap(c0, c1, r_s, segs) >= 0.35 for c0, c1 in zip(pts, pts[1:])):
                             keys = [e0, nid(*pts[1]), nid(*pts[2]), s1]
                             for k0, k1 in zip(keys, keys[1:]):
-                                members.append({"id": f"{tag}_m{len(members):04d}", "n1": k0, "n2": k1,
+                                members.append({"id": new_id(), "n1": k0, "n2": k1,
                                                 "section": SECTION_OF[role], "role": role})
                             done = True
                             break
@@ -417,7 +438,7 @@ def _string_frame(loads, tag, segs=()):
                         break
             return
         if a != b:
-            members.append({"id": f"{tag}_m{len(members):04d}", "n1": a, "n2": b,
+            members.append({"id": new_id(), "n1": a, "n2": b,
                             "section": SECTION_OF[role], "role": role})
 
     # posts at the perimeter, and the perimeter points of every level
@@ -508,7 +529,7 @@ def _string_frame(loads, tag, segs=()):
                         continue
                     keys = [k] + [nid(*c) for c in ok[1:-1]] + [j]
                     for k0, k1 in zip(keys, keys[1:]):
-                        members.append({"id": f"{tag}_m{len(members):04d}", "n1": k0, "n2": k1,
+                        members.append({"id": new_id(), "n1": k0, "n2": k1,
                                         "section": SECTION_OF["beam"], "role": "beam"})
                     tied += 1
                     break
@@ -517,28 +538,59 @@ def _string_frame(loads, tag, segs=()):
     # a node that lies in the middle of another beam (a cut piece's end, a tie, a bypass corner landing on a
     # grid line) joins it: the through beam is split there, so the joint is one node, not two beams
     # that touch
-    split = True
-    while split:
-        split = False
-        for m in list(members):
-            if m["role"] not in ("beam", "platform"):
-                continue
-            a, b = np.array(nodes[m["n1"]]), np.array(nodes[m["n2"]])
-            v = b - a
-            L2 = float(v @ v)
-            for k, p in nodes.items():
-                if k in (m["n1"], m["n2"]) or abs(p[2] - a[2]) > 1e-6:
+    def split_at_nodes():
+        split = True
+        while split:
+            split = False
+            for m in list(members):
+                if m["role"] not in ("beam", "platform"):
                     continue
-                t = float((np.array(p) - a) @ v) / L2
-                if 1e-6 < t < 1.0 - 1e-6 and np.linalg.norm(a + t * v - np.array(p)) < 1e-3:
-                    members.remove(m)
-                    members.append({"id": m["id"], "n1": m["n1"], "n2": k, "section": m["section"], "role": m["role"]})
-                    members.append({"id": f"{tag}_m{len(members):04d}", "n1": k, "n2": m["n2"],
-                                    "section": m["section"], "role": m["role"]})
-                    split = True
+                a, b = np.array(nodes[m["n1"]]), np.array(nodes[m["n2"]])
+                v = b - a
+                L2 = float(v @ v)
+                for k, p in nodes.items():
+                    if k in (m["n1"], m["n2"]) or abs(p[2] - a[2]) > 1e-6:
+                        continue
+                    t = float((np.array(p) - a) @ v) / L2
+                    if 1e-6 < t < 1.0 - 1e-6 and np.linalg.norm(a + t * v - np.array(p)) < 1e-3:
+                        members.remove(m)
+                        members.append({"id": m["id"], "n1": m["n1"], "n2": k, "section": m["section"], "role": m["role"]})
+                        members.append({"id": new_id(), "n1": k, "n2": m["n2"],
+                                        "section": m["section"], "role": m["role"]})
+                        split = True
+                        break
+                if split:
                     break
-            if split:
-                break
+
+    split_at_nodes()
+    for z_key, remove, add_ in MANUAL_EDITS:
+        z_ed = max(floors) if z_key == "top_floor" else z_key
+        for a, b in remove:
+            def near(k, q):
+                return abs(nodes[k][0] - q[0]) < 0.06 and abs(nodes[k][1] - q[1]) < 0.06
+            hit = [m for m in members if abs(nodes[m["n1"]][2] - z_ed) < 1e-3 and abs(nodes[m["n2"]][2] - z_ed) < 1e-3 and
+                   ((near(m["n1"], a) and near(m["n2"], b)) or (near(m["n1"], b) and near(m["n2"], a)))]
+            if len(hit) != 1:
+                raise ValueError(f"manual edit: no single member {a} - {b} at z = {z_ed:.2f} ({len(hit)} found)")
+            members.remove(hit[0])
+        for a, b, role in add_:
+            def node_at(q):            # the node already there (the ring lines are not on round numbers), else a new one
+                near_ = [k for k, p in nodes.items() if abs(p[2] - z_ed) < 1e-3 and abs(p[0] - q[0]) < 0.06 and abs(p[1] - q[1]) < 0.06]
+                return near_[0] if near_ else nid(q[0], q[1], z_ed)
+            ka, kb = node_at(a), node_at(b)
+            # a new run starts on the line it meets, not 3 mm beside it
+            for k in (ka, kb):
+                for m in members:
+                    if m["role"] in ("beam", "platform") and abs(nodes[m["n1"]][2] - z_ed) < 1e-3 and abs(nodes[m["n2"]][2] - z_ed) < 1e-3:
+                        p0, p1, q = np.array(nodes[m["n1"]]), np.array(nodes[m["n2"]]), np.array(nodes[k])
+                        v = p1 - p0
+                        t = float((q - p0) @ v) / float(v @ v)
+                        dist = float(np.linalg.norm(p0 + t * v - q))
+                        if 0.0 < t < 1.0 and 1e-6 < dist < 0.06 and k not in (m["n1"], m["n2"]):
+                            nodes[k] = [round(c, 6) for c in (p0 + t * v)]     # onto the line
+            members.append({"id": new_id(), "n1": ka, "n2": kb,
+                            "section": SECTION_OF[role], "role": role})
+    split_at_nodes()
     return nodes, members, levels
 
 

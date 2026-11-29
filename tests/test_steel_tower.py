@@ -154,5 +154,48 @@ class C1BranchPlacementTest(unittest.TestCase):
         self.assertAlmostEqual(float(np.linalg.norm(np.array(c2["xyz"][:2]) - mid)), abs(tw["y_branch"]), places=6)
 
 
+class ManualEditsTest(unittest.TestCase):
+    """MANUAL_EDITS: the markings on the C1 stage's plan (30 Nov 2026) are in the frame, string 2 the mirror."""
+
+    def setUp(self):
+        self.f = st.load_frame()
+        self.n = self.f["nodes"]
+
+    def _has(self, a, b, tag="S1"):
+        for m in self.f["members"]:
+            if not m["id"].startswith(tag):
+                continue
+            p, q = self.n[m["n1"]], self.n[m["n2"]]
+            if abs(p[2] - 98.74) > 0.05 or abs(q[2] - 98.74) > 0.05:
+                continue
+            e = lambda u, v: abs(u[0] - v[0]) < 0.06 and abs(u[1] - v[1]) < 0.06
+            if (e(p, a) and e(q, b)) or (e(p, b) and e(q, a)):
+                return True
+        return False
+
+    def test_removed_beams_are_gone(self):
+        for a, b in ((( 5.3, -15.05), (9.5, -15.05)), ((16.6, -15.05), (17.6, -15.05)), ((16.6, -15.05), (16.6, -19.86))):
+            self.assertFalse(self._has(a, b), (a, b))
+            self.assertFalse(self._has((-a[0], a[1]), (-b[0], b[1]), "S2"), (a, b))
+
+    def test_added_runs_are_there_and_connected(self):
+        for a, b in (((9.47, -9.55), (9.47, -15.05)), ((17.61, -15.05), (17.61, -19.86))):
+            self.assertTrue(self._has(a, b))
+            self.assertTrue(self._has((-a[0], a[1]), (-b[0], b[1]), "S2"))
+        # one string's members form one piece (no island): the check would be singular otherwise
+        par = {}
+
+        def find(x):
+            par.setdefault(x, x)
+            while par[x] != x:
+                par[x] = par[par[x]]
+                x = par[x]
+            return x
+        for m in self.f["members"]:
+            if m["id"].startswith("S1"):
+                par[find(m["n1"])] = find(m["n2"])
+        self.assertEqual(len({find(k) for m in self.f["members"] if m["id"].startswith("S1") for k in (m["n1"], m["n2"])}), 2)   # frame + its ladder
+
+
 if __name__ == "__main__":
     unittest.main()
