@@ -5,9 +5,13 @@ cyclone); nothing is copied. SI units. Masses are Estimated (ESTIMATED_SPECIFIC)
 
     python3 -m tools.steel_check     # sizes the members, writes geometry/tower_steel.json
 """
+import os
+
 import numpy as np
 
 from geometry import plant_geometry as pg
+
+JSON_PATH = os.path.join(os.path.dirname(pg.__file__), "tower_steel.json")
 
 # Estimated, no plant source (29 Nov 2026): shell steel, lining, meal hold-up.
 ESTIMATED_SPECIFIC = {
@@ -114,23 +118,23 @@ RING_CLEAR = 0.6      # [m] support ring clear of the barrel wall
 
 # EN 10365 / manufacturer tables (values entered by hand: verify against a
 # table before issue). A [m2], Iy, Iz [m4], Wel_y [m3], fy [Pa].
-def _sec(A_cm2, Iy_cm4, Iz_cm4, W_cm3, b_mm, r_m):
-    return {"b": b_mm * 1e-3, "r": r_m, "J": 0.1 * Iz_cm4 * 1e-8,   # J Estimated (torsion does not govern here)
+def _sec(A_cm2, Iy_cm4, Iz_cm4, W_cm3, b_mm, r_m, h_mm):
+    return {"b": b_mm * 1e-3, "h": h_mm * 1e-3, "r": r_m, "J": 0.1 * Iz_cm4 * 1e-8,   # J Estimated (torsion does not govern here)
             "A": A_cm2 * 1e-4, "Iy": Iy_cm4 * 1e-8, "Iz": Iz_cm4 * 1e-8,
             "Wel_y": W_cm3 * 1e-6, "fy": 355e6, "E": 210e9, "rho": 7850.0,
             "source": "EN 10365 section tables, entered 29 Nov 2026, Estimated until checked"}
 
 
 SECTIONS = {
-    "HEB600": _sec(270.0, 171000.0, 13530.0, 5701.0, 300, 0.30),
-    "HEB500": _sec(238.6, 107200.0, 12620.0, 4287.0, 300, 0.25),
-    "IPE600": _sec(156.0, 92080.0, 3387.0, 3069.0, 220, 0.30),
-    "IPE500": _sec(116.0, 48200.0, 2142.0, 1928.0, 200, 0.25),
-    "HEA200": _sec(53.83, 3692.0, 1336.0, 389.6, 200, 0.10),
-    "HEM600": _sec(363.7, 237400.0, 18980.0, 7660.0, 305, 0.31),
+    "HEB600": _sec(270.0, 171000.0, 13530.0, 5701.0, 300, 0.30, 600),
+    "HEB500": _sec(238.6, 107200.0, 12620.0, 4287.0, 300, 0.25, 500),
+    "IPE600": _sec(156.0, 92080.0, 3387.0, 3069.0, 220, 0.30, 600),
+    "IPE500": _sec(116.0, 48200.0, 2142.0, 1928.0, 200, 0.25, 500),
+    "HEA200": _sec(53.83, 3692.0, 1336.0, 389.6, 200, 0.10, 190),
+    "HEM600": _sec(363.7, 237400.0, 18980.0, 7660.0, 305, 0.31, 620),
     # welded box 800 x 500, t = 40 mm: A = 2(0.5 0.04) + 2(0.72 0.04), I = (b h^3 - b_i h_i^3)/12, W = Iy/0.4
-    "BOX800": _sec(976.0, 827000.0, 388800.0, 20680.0, 500, 0.40),
-    "UPN100": _sec(13.5, 206.0, 29.3, 41.2, 50, 0.05),
+    "BOX800": _sec(976.0, 827000.0, 388800.0, 20680.0, 500, 0.40, 800),
+    "UPN100": _sec(13.5, 206.0, 29.3, 41.2, 50, 0.05, 100),
 }
 SECTION_OF = {"column": "HEB600", "platform": "HEB500", "beam": "IPE500",
               "brace": "HEA200", "ladder": "UPN100"}
@@ -277,6 +281,47 @@ def write_frame(path, g=None):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(build_frame(g), f, indent=1, sort_keys=True)
         f.write("\n")
+
+
+ROLE_RGB = {"column": (0.30, 0.34, 0.42), "beam": (0.55, 0.58, 0.62), "brace": (0.85, 0.50, 0.15),
+            "platform": (0.75, 0.20, 0.20), "ladder": (0.25, 0.60, 0.30)}
+
+
+def load_frame():
+    import json
+    with open(JSON_PATH, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def members_text(frame):
+    """One line per member for geometry/macros/steel_tower.bas, an envelope box
+    (section width w across, depth h along the web) from the start node to the end:
+    name|px|py|pz|R (9, rows = local x, y, z in the world; z along the member, y the
+    depth: up, or plant y for a vertical member)|w|h|L|V|aabb (6)|r|g|b, all in
+    SolidWorks' frame (plant (x, y, z) -> (x, z, -y), y up, as plant_assembly.bas).
+    Fixed point, no exponent (VBA's Val reads it in any locale)."""
+    nodes, out = frame["nodes"], []
+    f = lambda x: f"{x:.6f}"
+    sw = lambda v: np.array([v[0], v[2], -v[1]])   # plant (x, y, z) -> SolidWorks (x, z, -y), y up (plant_assembly.bas)
+    for m in frame["members"]:
+        p, q = np.array(nodes[m["n1"]]), np.array(nodes[m["n2"]])
+        L = float(np.linalg.norm(q - p))
+        z = (q - p) / L
+        up = np.array([0.0, 1.0, 0.0]) if abs(z[2]) > 0.99 else np.array([0.0, 0.0, 1.0])
+        y = up - (up @ z) * z
+        y /= np.linalg.norm(y)
+        x = np.cross(y, z)
+        s = frame["sections"][m["section"]]
+        w, h = s["b"], s["h"]
+        corners = [p + (sx * 0.5 * w) * x + (sy * 0.5 * h) * y + t * (q - p)
+                   for sx in (-1, 1) for sy in (-1, 1) for t in (0, 1)]
+        pts = np.array([sw(c) for c in corners])
+        lo, hi = pts.min(axis=0), pts.max(axis=0)
+        R = np.array([sw(x), sw(y), sw(z)])
+        rgb = ROLE_RGB[m["role"]]
+        out.append("|".join([m["id"], *map(f, sw(p)), *map(f, R.ravel()), f(w), f(h), f(L), f(w * h * L),
+                             *map(f, lo), *map(f, hi), *map(f, rgb)]))
+    return "\n".join(out) + "\n"
 
 
 if __name__ == "__main__":

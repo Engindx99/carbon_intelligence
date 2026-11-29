@@ -48,3 +48,14 @@ class TheGeneratedBlocksAreCurrentTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SteelTowerBlockTest(unittest.TestCase):
+
+    def test_member_count_in_the_macro_is_the_member_lists(self):
+        from tools import steel_tower as stt
+        text = (REPO_ROOT / "geometry" / "macros" / "steel_tower.bas").read_text(encoding="latin-1")
+        n = int(re.search(r"Const N_MEMBERS\s+As Double\s+=\s+(\d+)", text).group(1))
+        self.assertEqual(n, len(stt.load_frame()["members"]))
+        lines = (REPO_ROOT / "geometry" / "tower_members.txt").read_bytes().decode("ascii").split("\r\n")
+        self.assertEqual(len([l for l in lines if l]), n)

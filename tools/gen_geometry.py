@@ -1298,7 +1298,19 @@ def pid_bas(g):
     return encode.consts(model.load(), g)
 
 
+def steel_tower_bas(g):
+    """steel_tower.bas: the member count and the envelopes' total volume of
+    geometry/tower_steel.json (the member lines themselves are in
+    geometry/tower_members.txt, written by run())."""
+    from tools import steel_tower as stt
+    frame = stt.load_frame()
+    recs = [r.split("|") for r in stt.members_text(frame).strip().split("\n")]
+    return [der("N_MEMBERS", len(recs), "members in the part", digits=0),
+            der("V_TOTAL", sum(float(r[16]) for r in recs), "envelope volume of all members [m3]", digits=4)]
+
+
 TARGETS = {
+    "steel_tower.bas": steel_tower_bas,
     "cooler.bas": cooler_bas,
     "kiln.bas": kiln_bas,
     "kiln_wall.bas": kiln_wall_bas,
@@ -2150,6 +2162,13 @@ def run(check=False, g=None):
             stale.append(f"geometry/macros/{name}")
             if not check:
                 path.write_bytes(new.encode("latin-1"))
+    from tools import steel_tower as stt
+    path = ROOT / "geometry" / "tower_members.txt"
+    new = stt.members_text(stt.load_frame()).replace("\n", "\r\n")   # VBA Line Input wants CRLF
+    if not path.exists() or path.read_bytes().decode("ascii") != new:
+        stale.append("geometry/tower_members.txt")
+        if not check:
+            path.write_bytes(new.encode("ascii"))
     for name, build in DOCS.items():
         path = DOCS_DIR / name.partition("#")[0]
         text = path.read_bytes().decode("utf-8")

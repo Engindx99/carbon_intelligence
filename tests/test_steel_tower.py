@@ -89,3 +89,40 @@ class C1TwinPlacementTest(unittest.TestCase):
         self.assertAlmostEqual(0.5 * (a[0] + b[0]), twin["o"][0], places=6)
         self.assertAlmostEqual(0.5 * (a[1] + b[1]), twin["o"][1], places=6)
         self.assertAlmostEqual(((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5, pg.c1_twin(g)["spacing"], places=6)
+
+
+class MembersFileTest(unittest.TestCase):
+    """geometry/tower_members.txt: one envelope body per member for the SolidWorks macro."""
+
+    @classmethod
+    def setUpClass(cls):
+        import json
+        cls.f = json.load(open(st.JSON_PATH))
+        cls.recs = [r.split("|") for r in st.members_text(cls.f).strip().split("\n")]
+
+    def test_one_record_per_member_with_all_fields(self):
+        self.assertEqual(len(self.recs), len(self.f["members"]))
+        for r in self.recs:
+            self.assertEqual(len(r), 1 + 3 + 9 + 3 + 1 + 6 + 3, r[0])
+
+    def test_envelope_volume_is_w_h_L(self):
+        for r in self.recs[:200]:
+            w, h, L, V = (float(r[i]) for i in (13, 14, 15, 16))
+            self.assertAlmostEqual(V, w * h * L, places=4)
+
+    def test_aabb_contains_both_member_ends(self):
+        nodes = self.f["nodes"]
+        for m, r in zip(self.f["members"], self.recs):
+            box = [float(x) for x in r[17:23]]
+            for n in (m["n1"], m["n2"]):
+                x, y, z = nodes[n]
+                for k, c in enumerate((x, z, -y)):      # SolidWorks frame, y up
+                    self.assertGreaterEqual(c, box[k] - 1e-6)
+                    self.assertLessEqual(c, box[k + 3] + 1e-6)
+
+    def test_rotation_is_orthonormal(self):
+        import numpy as np
+        for r in self.recs[:200]:
+            R = np.array([float(x) for x in r[4:13]]).reshape(3, 3)
+            self.assertTrue(np.allclose(R @ R.T, np.eye(3), atol=1e-5))
+            self.assertAlmostEqual(float(np.linalg.det(R)), 1.0, places=5)
