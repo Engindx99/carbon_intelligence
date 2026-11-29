@@ -19,6 +19,9 @@ Attribute VB_Name = "steel_tower_solid"
 ' and after all are made named in order and checked: volume and exact
 ' extent against the file's.
 '
+' Optional: geometry\output\tower_hide_braces.flag (any content) leaves the braces (the orange X) out of
+' the part, to make the frame and the equipment easier to read; the member list, the check and the design
+' keep them. Delete the file for the full tower. Checks of the count and volume are skipped then.
 ' Optional: geometry\output\tower_limit.txt holding one integer builds
 ' only the first n members (a timing run; the count check is skipped).
 '
@@ -69,6 +72,7 @@ Dim phase As String
 Dim exportPrefsTouched As Boolean
 Dim oldStepAP As Long, oldStepAppear As Boolean
 Dim limited As Boolean
+Dim hideBr As Boolean                     ' tower_hide_braces.flag: the braces are left out (a diagnostic view)
 
 
 Sub main()
@@ -113,6 +117,7 @@ Private Sub ReadMembers()
 
     lim = 0
     limited = False       ' module state outlives a run in the macro project
+    hideBr = (Dir(OUT_ROOT & "tower_hide_braces.flag") <> "")
     rowReading = 0
     If Dir(OUT_ROOT & "tower_limit.txt") <> "" Then
         fn = FreeFile
@@ -143,12 +148,17 @@ Private Sub ReadMembers()
             bV(n) = Val(f(16))
             For k = 0 To 5: bBox(n, k) = Val(f(17 + k)): Next k
             For k = 0 To 2: bRGB(n, k) = Val(f(23 + k)): Next k
-            n = n + 1
+            ' (a brace is the orange of ROLE_RGB in tools/steel_tower.py)
+            If Not (hideBr And Abs(bRGB(n, 0) - 0.85) < 0.01 And Abs(bRGB(n, 1) - 0.5) < 0.01 And Abs(bRGB(n, 2) - 0.15) < 0.01) Then n = n + 1
         End If
     Loop
     Close #fn
-    If n <> nB Then Fail n & " member lines, expected " & nB & "."
-    Note n & " members read" & IIf(limited, " (limited run)", "")
+    If hideBr Then
+        nB = n: limited = True
+    ElseIf n <> nB Then
+        Fail n & " member lines, expected " & nB & "."
+    End If
+    Note n & " members read" & IIf(hideBr, " (braces hidden)", IIf(limited, " (limited run)", ""))
 End Sub
 
 
