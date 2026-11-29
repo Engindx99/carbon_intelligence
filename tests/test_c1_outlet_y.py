@@ -207,12 +207,13 @@ class C1LevelYTest(unittest.TestCase):
             np.testing.assert_allclose(joints[0], joints[1], atol=1e-6)
             neck = bodies[f"c1y_{s}_NECK"]
             self.assertAlmostEqual(neck["p"][0], joints[0][0], places=6)      # the neck is on the pair's centre line
-            self.assertAlmostEqual(neck["p"][3 + 1], -1.0, places=9)           # level, plant -y
+            dip = math.radians(self.y["dip_deg"])
+            self.assertAlmostEqual(neck["p"][3 + 1], -math.cos(dip), places=9)  # tipped down by dip_deg, plant -y
 
     def test_no_falling_piece_and_the_neck_ends_flat_level(self):
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
         neck = bodies["c1y_1_NECK"]
-        self.assertAlmostEqual(neck["p"][5], 0.0, places=9)
+        self.assertAlmostEqual(neck["p"][5], -math.sin(math.radians(self.y["dip_deg"])), places=9)
         self.assertEqual(len(pg.c1_outlet_y_twin(self.g)["ends"]), 1)
         self.assertEqual(sum(1 for b in bodies if b.startswith("c1y_1_")), 9)
 

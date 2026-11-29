@@ -256,6 +256,8 @@ c1_outlet_y:
   single_slope_over_D_arm: {value: 2.0, unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   single_level_over_D_arm: {value: 1.5, unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   arm_angle:           {value: 50.0, unit: deg, source: model, doc: preheater/c1_outlet_y.md}
+  # the level Y tipped down about the pair line by this angle (user, 30 Nov 2026: the arms and the neck bend down): arms and neck fall
+  y_dip_deg:           {value: 45.0, unit: deg, source: model, doc: preheater/c1_outlet_y.md}
   y_neck_over_D_neck:  {value: 2.0,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   neck_over_D_neck:    {value: 0.5,  unit: "-", source: model, doc: preheater/c1_outlet_y.md}
   # smooth bends, as the user's reference image (30 Nov 2026): the arms leave the outlet discs in a bend of this R (x D_arm)

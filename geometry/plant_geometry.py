@@ -3741,7 +3741,7 @@ def c1_outlet_y(g):
             union = _y_union(round(r_a, 12), round(r_n, 12), round(hs, 12), 0.0, round(l_arm * math.cos(gam), 12),
                              round(l_arm * math.cos(gam) - r_a * math.sin(gam), 12), round(l_arm * math.cos(gam) + l_n, 12), gam,
                              round(l_arm, 12))
-            out.update({"D_neck": 2.0 * r_n, "arm_angle": math.degrees(gam), "arm_length": l_arm, "neck_length": n_len,
+            out.update({"D_neck": 2.0 * r_n, "arm_angle": math.degrees(gam), "dip_deg": v(y["y_dip_deg"]), "arm_length": l_arm, "neck_length": n_len,
                         "y_join": hs / math.tan(gam), "y_mouth": hs / math.tan(gam) + l_n, "volume_union": union,
                         "volume": 2.0 * math.pi * r_a * r_a * (v0 + L1 + L0) + union,
                         "wall_area": 2.0 * math.pi * 2.0 * r_a * (v0 + L1 + L0) + 2.0 * math.pi * r_a * 2.0 * l_arm + 2.0 * math.pi * r_n * n_len})
@@ -3932,7 +3932,9 @@ def c1_outlet_y_bodies(g):
             gam = math.radians(y["arm_angle"])
         for tag, sg in (("a", -1.0), ("b", 1.0)):
             if mode2:
-                ts[3] = (-sg * math.sin(gam), -math.cos(gam), 0.0)      # the arm turns in from the level piece (plant -y)
+                dip = math.radians(y["dip_deg"])                         # the whole Y tipped down about x (user, 30 Nov 2026)
+                ts[3] = (-sg * math.sin(gam), -math.cos(gam) * math.cos(dip), -math.cos(gam) * math.sin(dip))
+                hn = (0.0, -math.cos(dip), -math.sin(dip))              # the neck's axis
                 lens[3] = y["arm_length"]
             nodes = [pl((sg * hs, 0.0, z_disc))]
             for k in range(4):
@@ -3949,10 +3951,10 @@ def c1_outlet_y_bodies(g):
                 # the arm ends flat inside the neck; the neck (plant -y, level, on the pair's mirror plane) starts just upstream
                 # of the arms' end discs and ends flat
                 J = nodes[4]
-                n0 = (J[0], J[1] + r_a * math.sin(gam), J[2])
+                n0 = tuple(J[i] - hn[i] * r_a * math.sin(gam) for i in range(3))
                 if tag == "a":
-                    nk = cyl("c1y_NECK", n0, h, r_n, y["neck_length"])
-                    nk["end_face"] = (n0[0], n0[1] - y["neck_length"], n0[2])
+                    nk = cyl("c1y_NECK", n0, hn, r_n, y["neck_length"])
+                    nk["end_face"] = tuple(n0[i] + hn[i] * y["neck_length"] for i in range(3))
                     one.append(nk)
             else:
                 one[-1]["end_face"] = nodes[4]
