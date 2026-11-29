@@ -135,18 +135,23 @@ def check(frame, loads, g=None):
         for j in (3, 4, 5):
             K[6 * i + j, 6 * i + j] += 1.0
     # equipment on the four ring corners
+    # (a ring side that a riser's duct crosses is left out, so a corner can be left without a member:
+    # the cyclone then rests on the corners that are connected)
     W_eq = 0.0
+    used = {n for m, *_ in elems for n in (m["n1"], m["n2"])}
     for l in loads:
         x, y, z = l["xyz"]
         h = 0.5 * l["D"] + st.RING_CLEAR
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                key = next(k for k, p in nodes.items() if abs(p[0] - (x + sx * h)) < 5e-4 and
-                           abs(p[1] - (y + sy * h)) < 5e-4 and abs(p[2] - z) < 5e-4)
-                Fg[6 * ids[key] + 2] -= 0.25 * l["mass"] * G
+        keys = [next(k for k, p in nodes.items() if abs(p[0] - (x + sx * h)) < 5e-4 and
+                     abs(p[1] - (y + sy * h)) < 5e-4 and abs(p[2] - z) < 5e-4)
+                for sx in (-1, 1) for sy in (-1, 1)]
+        keys = [k for k in keys if k in used]
+        if not keys:
+            raise ValueError(f"{l['name']} has no connected support corner")
+        for key in keys:
+            Fg[6 * ids[key] + 2] -= l["mass"] * G / len(keys)
         W_eq += l["mass"] * G
     W = _wind(frame, loads)
-    used = {n for m, *_ in elems for n in (m["n1"], m["n2"])}
     fixed = [6 * ids[k] + j for k, p in nodes.items() if p[2] < 1e-9 or k not in used for j in range(6)]
     free = np.setdiff1d(np.arange(ndof), fixed)
     util, reac = {}, 0.0
@@ -184,7 +189,7 @@ LADDER = {"column": ["HEB600", "HEM600", "BOX800"],
           "brace": ["HEA200", "CHS508", "CHS813"]}
 
 
-def _match_x_pairs(frame):
+def _match_x_pairs(frame, fits=lambda m, sec: True):
     """The two diagonals of an X get the larger of their sections (one X, one size).
     Returns how many members changed."""
     order = LADDER["brace"]
@@ -199,25 +204,36 @@ def _match_x_pairs(frame):
     for ms in groups.values():
         big = max((m["section"] for m in ms), key=order.index)
         for m in ms:
-            if m["section"] != big:
+            if m["section"] != big and fits(m, big):
                 m["section"] = big
                 n += 1
     return n
 
 
+def _fits(frame, m, section, segs):
+    """Does member m, in `section`, still clear the equipment? A section that grows into a pipe or a
+    volute is not an option: the tower is geometry here, statics is out of scope (user, 29 Nov 2026),
+    so the sizing stops at the last section that fits and the utilisation shows what is left."""
+    nodes = frame["nodes"]
+    return st._gap(nodes[m["n1"]], nodes[m["n2"]], frame["sections"][section]["r"], segs) >= 0.0
+
+
 def size_frame(frame, loads, g, limit=0.9, max_iter=25):
     """Upgrade every member whose utilisation exceeds `limit` to the next
-    section of its role's ladder, until none does or a ladder ends. Returns
-    the frame (members changed in place) and the final check."""
+    section of its role's ladder that clears the equipment, until none does or
+    a ladder ends. Returns the frame (members changed in place) and the final check."""
+    segs = st.equipment_axes(g, loads)
     for _ in range(max_iter):
         r = check(frame, loads, g)
         up = 0
         for m in frame["members"]:
             lad = LADDER.get(m["role"])
             if lad and r["utilisation"].get(m["id"], 0.0) > limit and m["section"] != lad[-1]:
-                m["section"] = lad[lad.index(m["section"]) + 1]
-                up += 1
-        up += _match_x_pairs(frame)
+                nxt = lad[lad.index(m["section"]) + 1]
+                if _fits(frame, m, nxt, segs):
+                    m["section"] = nxt
+                    up += 1
+        up += _match_x_pairs(frame, lambda m, sec: _fits(frame, m, sec, segs))
         if not up:
             break
     return frame, check(frame, loads, g)

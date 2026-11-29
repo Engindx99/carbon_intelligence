@@ -38,8 +38,13 @@ both left as they are for this reason, so the utilisations below are not reliabl
 - ULS: 1.35 G, 1.35 G + 1.5 W_x, 1.35 G + 1.5 W_y. S355, EN 1993-1-1 principle (linear interaction,
   chi from 6.3.1 curve b about the weak axis, system length), partial factors 1.0.
 - Result: sizing limit 0.9 (indicative, see above), 0 clashes with the cyclones' barrels, cones, outlet
-  pipes and the meal routes; reactions equal the weights (relative 1e-10); cantilever test of the
-  frame element passes (PL^3/3EI, both axes).
+  pipes, the risers' inclined ducts, the volutes, the calciner vessel, the gooseneck and the meal routes;
+  reactions equal the weights (relative 1e-10); cantilever test of the frame element passes (PL^3/3EI,
+  both axes). A section that would grow into the equipment is not taken (sizing stops at the last one
+  that clears), so two members stay a little over the limit (worst 1.07): their next section, BOX1500,
+  does not fit between the floors. The perimeter is pushed out (x_lo to 4.5 m, y_hi to 2.3 m) to clear
+  the gooseneck's legs and arms; a ring side or beam a riser duct crosses is left out and the cyclone
+  rests on its connected ring corners.
 
 ## Not modelled / what that affects
 
@@ -51,7 +56,7 @@ both left as they are for this reason, so the utilisations below are not reliabl
 | Second-order effects (P-delta) | linear analysis | columns at 15 m storeys |
 | Torsion stiffness J (taken 0.1 Iz) | does not govern here | beam torsion check absent |
 | Decking, handrails, stairs | no load path role | steel mass (low) |
-| Calciner, gooseneck, riser elbows, TA duct as clash bodies | not in `equipment_axes` | clash result is for cyclone bodies, outlets and meal routes only |
+| TA duct, C5's inlet elbow, C1 twin's volutes and branches as clash bodies | not in `equipment_axes` | SolidWorks interference (`plant_assembly.clash`) is the check for these |
 | Pipe openings: braces/spokes a pipe crosses are left out; intermediate levels moved up to 3 m | a pipe cannot pass a beam | local frame stiffness; verify openings with a structural engineer |
 
 Section tables were typed from memory (EN 10365 / manufacturer values; BOX and CHS sections computed

@@ -72,7 +72,9 @@ class FrameTest(unittest.TestCase):
 
     def test_each_load_sits_on_a_support_ring(self):
         rings = [m for m in self.f["members"] if m["role"] == "platform"]
-        self.assertGreaterEqual(len(rings), 4 * len(st.equipment_loads(self.g)))
+        # a ring side that a riser's duct or a volute crosses is left out (30 Nov 2026): at least
+        # two sides of each ring stand, and the check puts the load on the connected corners
+        self.assertGreaterEqual(len(rings), 2 * len(st.equipment_loads(self.g)))
 
 
 class C1TwinPlacementTest(unittest.TestCase):

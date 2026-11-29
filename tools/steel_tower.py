@@ -90,7 +90,37 @@ def equipment_axes(g, loads):
         for a, b in zip(pts, pts[1:]):
             segs.append((a, b, 0.5 * r["D"]))
     segs += calciner_axes(g)
+    segs += volute_axes(g)
     return segs
+
+
+def volute_axes(g):
+    """(a, b, r) segments of C4, C3 and C2's inlet side, string 1: the riser's stub and its inclined duct
+    into the level inlet duct, the duct, and the volute's scroll (a vertical capsule over the barrel's
+    top, as wide as the scroll's extent). In each cyclone's own frame (origin on the axis at the dust
+    outlet, x along the inlet duct towards the volute, z up), carried to the plant by tower_placement()'s
+    rotation and origin; the riser's axis lands on the axis of the cyclone below (checked in the tests)."""
+    L = pg.layout(g)
+    parts = {p["name"]: p for p in pg.tower_placement(g)["parts"]}
+    d = g["cyclone_domain"]
+    slope = math.tan(math.radians(pg.v(d["riser_duct_slope_deg"])))
+    out = []
+    for s in (4, 3, 2):
+        c, du, ri = pg.cyclone(g, f"C{s}"), pg.cyclone_duct_inlet(g, f"C{s}"), L["riser"][s]
+        R, o = np.array(parts[f"C{s}_1"]["R"]), np.array(parts[f"C{s}_1"]["o"])
+        loc = lambda x, y, z: o + np.array([x, y, z]) @ R
+        z_roof = c["H_cone"] + c["H_barrel"]
+        y_d = 0.5 * (du["y_inner"] + du["y_outer"])
+        z_seam = z_roof - ri["drop"]
+        z_fc = z_roof - 0.5 * c["H_inlet"]
+        r_duct = 0.5 * max(c["H_inlet"], c["W_inlet"])
+        vol = pg.cyclone_volute_extent(g, f"C{s}")
+        y_c, r_v = 0.5 * (vol["y_min"] + du["y_outer"]), 0.5 * (du["y_outer"] - vol["y_min"])
+        out += [(loc(ri["x"], ri["y"], z_seam - 1.0), loc(ri["x"], ri["y"], z_seam), 0.5 * ri["D"]),
+                (loc(ri["x"], ri["y"], z_seam), loc(-du["length"], y_d, z_seam + (-ri["x"] - du["length"]) * slope), 0.5 * ri["D"]),
+                (loc(-du["length"], y_d, z_fc), loc(0.0, y_d, z_fc), r_duct),
+                (loc(0.0, y_c, z_roof - c["H_inlet"]), loc(0.0, y_c, z_roof), r_v)]
+    return out
 
 
 def calciner_axes(g):
@@ -267,7 +297,7 @@ def _string_frame(loads, tag, segs=()):
 
     def add(a, b, role):
         # a brace or a floor spoke that a pipe crosses is left out (a bay opening)
-        if a != b and role in ("brace", "beam") and segs and \
+        if a != b and role in ("brace", "beam", "platform") and segs and \
                 _gap(nodes[a], nodes[b], SECTIONS[SECTION_OF[role]]["r"], segs) < 0.0 and \
                 not (role == "beam" and _perimeter(nodes[a], nodes[b])):
             return

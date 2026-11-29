@@ -315,7 +315,7 @@ Sub clash()
     Dim comps As Variant, bb As Variant
     comps = asm.GetComponents(True)
     For i = 0 To UBound(comps)
-        If InStr(comps(i).Name2, "steel_tower") > 0 Or InStr(comps(i).Name2, "cooler") > 0 Then
+        If True Then
             bb = comps(i).GetBox(False, False)
             txt = txt & "box " & comps(i).Name2 & ": x " & Format(bb(0), "0.0") & " .. " & Format(bb(3), "0.0") & ", y " & Format(bb(1), "0.0") & " .. " & Format(bb(4), "0.0") & ", z " & Format(bb(2), "0.0") & " .. " & Format(bb(5), "0.0") & vbLf
         End If
