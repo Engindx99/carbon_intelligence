@@ -2719,7 +2719,8 @@ def tertiary_air_duct(g):
     # the run against the calciner's stub axis (+y): the angle it comes in at
     inc = math.degrees(math.acos(d[1] / L))
     length = Rb * phi + L
-    return {"D": D, "pts": pts, "start": P0, "end": E, "run_slope_deg": math.degrees(beta),
+    return {"D": D, "pts": pts, "start": P0, "end": E, "S": S, "h": h, "phi": phi, "Rb": Rb,
+            "d": tuple(x / L for x in d), "run_slope_deg": math.degrees(beta),
             "run_slope_pct": 100.0 * math.tan(beta), "run_L": L, "bend_deg": math.degrees(phi),
             "plan_deg": math.degrees(math.atan2(-hx, hy)), "inlet_angle_deg": inc,
             "length": length, "volume": math.pi * r * r * length}
@@ -2755,9 +2756,35 @@ def _polyline_bodies(prefix, pts, r, rgb):
 
 
 def tertiary_air_duct_bodies(g):
-    """ta_duct.bas's bodies: tertiary_air_duct()'s polyline as cylinders."""
+    """ta_duct.bas's bodies (user, 30 Nov 2026: the bend drawn in chords showed their seams): the bend one
+    true torus segment (kind "bend": start P0, the plane's horizontal direction h, the bend radius, the
+    turn, the bore's radius; it starts going up and turns towards h), then the straight run, one cylinder
+    from the bend's end S, r on into the calciner's stub."""
     t = tertiary_air_duct(g)
-    return _polyline_bodies("ta_duct", t["pts"], 0.5 * t["D"], (0.6, 0.2, 0.8))
+    r, Rb, phi, h = 0.5 * t["D"], t["Rb"], t["phi"], t["h"]
+    P0, S, d = t["start"], t["S"], t["d"]
+    # the bend's exact extent: along each axis the centreline's coordinate +- r sqrt(1 - T_e^2), T the unit tangent,
+    # extremised over the turn (the two end discs included); the centreline c(psi) = P0 + Rb (h (1 - cos psi) + z sin psi)
+    n = 20000
+    lo, hi = [1e30] * 3, [-1e30] * 3
+    for j in range(n + 1):
+        ps = phi * j / n
+        tan = tuple(h[i] * math.sin(ps) + (math.cos(ps) if i == 2 else 0.0) for i in range(3))
+        for i in range(3):
+            c = P0[i] + Rb * (h[i] * (1.0 - math.cos(ps)) + (math.sin(ps) if i == 2 else 0.0))
+            w = r * math.sqrt(max(0.0, 1.0 - tan[i] ** 2))
+            lo[i], hi[i] = min(lo[i], c - w), max(hi[i], c + w)
+    rgb = (0.6, 0.2, 0.8)
+    bend = {"name": "ta_duct_1", "kind": "bend", "p": tuple(P0) + tuple(h) + (Rb, phi, r),
+            "V": math.pi * r * r * Rb * phi, "box": tuple(lo) + tuple(hi), "rgb": rgb}
+    L = math.dist(S, tuple(pts_end for pts_end in t["pts"][-1]))
+    end = t["pts"][-1]
+    half = tuple(r * math.sqrt(max(0.0, 1.0 - x * x)) for x in d)
+    rlo = tuple(min(a, b) - w for a, b, w in zip(S, end, half))
+    rhi = tuple(max(a, b) + w for a, b, w in zip(S, end, half))
+    run = {"name": "ta_duct_2", "kind": "cyl", "p": tuple(S) + tuple(d) + (r, L),
+           "V": math.pi * r * r * L, "box": rlo + rhi, "rgb": rgb}
+    return [bend, run]
 
 
 def meal_dispersion_boxes(g):

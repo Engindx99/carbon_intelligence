@@ -5,10 +5,12 @@ Attribute VB_Name = "ta_duct"
 ' NOT a CFD input (user request, 24 Nov 2026: "TA baglayalim"); the
 ' CFD's own pieces are the hood's tertiary mouth (kiln_flame) and the
 ' calciner's tertiary stub. plant_assembly.tower places it (the plant
-' frame, z up): from the hood's mouth face through one bend (chords)
-' into one straight run to the calciner's tertiary inlet face.
+' frame, z up): from the hood's mouth face through one bend (a true
+' torus segment, 30 Nov 2026: the chords' seams showed) into one straight
+' run to the calciner's tertiary inlet face.
 '
-'   ta_duct_<run>   one cylinder a run
+'   ta_duct_1       the bend: a torus segment (a circle revolved about the bend's axis)
+'   ta_duct_2       the run: one cylinder
 '
 ' Every run from geometry/plant_geometry.py tertiary_air_duct() /
 ' tertiary_air_duct_bodies() (the generated TAD_ strings), built as
@@ -31,19 +33,22 @@ Const LINE_KEY As String = "2500"
 ' BEGIN GENERATED (tools/gen_geometry.py) -- do not edit by hand.
 ' From geometry/plant_geometry.yaml through geometry/plant_geometry.py;
 ' change the source and run: python3 tools/gen_geometry.py
-Const N_BODIES                     As Double  = 5            ' bodies in the part [derived]
-Const TAD_1                        As String  = "ta_duct_1|cyl|0|67.858018211|19.318709454|0.006727189|-0.196919927|0.980396495|1.21965|1.20637266|5.637697885|-1.219622402|66.424690661|19.078395959|1.227737898|69.053786946|20.741746476|0.6|0.2|0.8;ta_duct_2|cyl|0.001775726|67.80603871|20.058124478|0.019136895|-0.560179918|0.828149889|1.21965|1.45149134|6.783202181|-1.217650923|65.98261976|19.374502481|1.248979413|68.81636136|21.943798867|0.6|0.2|0.8;ta_duct_3|cyl|0.017857732|67.33528227|20.923028609|0.028574817|-0.836449093|0.547299182|1.21965|1.45149134|6.783202181|-1.201294232|65.452761024|19.902258351|1.278485795|68.003704901|22.73819889|0.6|0.2|0.8;ta_duct_4|cyl|0.044099669|66.567121812|21.538796653|0.033575331|-0.982825377|0.181457919|1.21965|1.327718812|6.204780487|-1.17486268|65.03713428|20.339394416|1.307640616|66.792193603|22.979123983|0.6|0.2|0.8;" ' plant_geometry.tertiary_air_duct_bodies() bodies
-Const TAD_2                        As String  = "ta_duct_5|cyl|0.080461535|65.502728295|21.759627447|0.034137838|-0.999291234|-0.015863061|1.21965|60.394119119|282.2376609|-1.138477573|5.105502622|19.582095313|3.361125322|65.548640119|22.979123983|0.6|0.2|0.8;" ' plant_geometry.tertiary_air_duct_bodies() bodies
+Const N_BODIES                     As Double  = 2            ' bodies in the part [derived]
+Const TAD_1                        As String  = "ta_duct_1|bend|0|67.858018211|19.318709454|0.034142134|-0.999416987|0|2.4393|1.586660053|1.21965|18.087119857|-1.21965|65.335556325|19.318709454|1.303543138|69.077668211|22.977659454|0.6|0.2|0.8;ta_duct_2|cyl|0.08460403|65.381468149|21.757702526|0.034137838|-0.999291234|-0.015863061|1.21965|60.272772967|281.670578298|-1.134335077|5.105502622|19.582095313|3.361125322|65.427379973|22.977199062|0.6|0.2|0.8;" ' plant_geometry.tertiary_air_duct_bodies() bodies
+Const TAD_2                        As String  = ""           ' plant_geometry.tertiary_air_duct_bodies() bodies
 ' END GENERATED
 
 Const OUT_ROOT As String = "C:\Users\engin\carbon_intelligence\geometry\output\"
 
 Const VOL_TOL As Double = 0.001   ' relative, on each body's volume
 Const BOX_TOL As Double = 0.001   ' absolute [m], on each body's extent
+Const DIR_TOL As Double = 0.000001
 
 Dim swApp   As SldWorks.SldWorks
 Dim swModel As SldWorks.ModelDoc2
 Dim swPart  As SldWorks.PartDoc
+Dim swFeat  As SldWorks.FeatureManager
+Dim swSkMgr As SldWorks.SketchManager
 Dim md      As SldWorks.Modeler
 Dim mu      As SldWorks.MathUtility
 
@@ -114,7 +119,7 @@ Private Sub ReadBodies()
     recs = Split(all, ";")
     nB = CLng(N_BODIES)
     ReDim bName(nB - 1): ReDim bKind(nB - 1)
-    ReDim bP(nB - 1, 7): ReDim bV(nB - 1): ReDim bBox(nB - 1, 5): ReDim bRGB(nB - 1, 2)
+    ReDim bP(nB - 1, 8): ReDim bV(nB - 1): ReDim bBox(nB - 1, 5): ReDim bRGB(nB - 1, 2)
 
     i = 0
     For j = 0 To UBound(recs)
@@ -126,6 +131,7 @@ Private Sub ReadBodies()
                 Case "ring": np = 4
                 Case "box", "rbox": np = 6
                 Case "cyl": np = 8
+                Case "bend": np = 9
                 Case Else: Fail "body " & bName(i) & ": unknown kind " & bKind(i) & "."
             End Select
             If UBound(f) <> 1 + np + 1 + 6 + 3 Then Fail "body " & bName(i) & ": " & (UBound(f) + 1) & " fields."
@@ -153,9 +159,15 @@ Private Sub Build()
     Set md = swApp.GetModeler
     Set mu = swApp.GetMathUtility
 
+    Set swFeat = swModel.FeatureManager
+    Set swSkMgr = swModel.SketchManager
     ProbeBox
     For i = 0 To nB - 1
-        Set b = MakeBody(i)
+        If bKind(i) = "bend" Then
+            Set b = MakeBend(i)
+        Else
+            Set b = MakeBody(i)
+        End If
         If b Is Nothing Then Fail "could not make " & bName(i) & "."
         If Not BoxIs(b, i) Then Fail bName(i) & " came out at " & BoxText(b) & ", expected " & WantText(i) & "."
         Set f = swPart.CreateFeatureFromBody3(b, False, 0)
@@ -192,6 +204,155 @@ Private Function MakeBody(ByVal i As Long) As SldWorks.Body2
         Case "cyl"
             Set MakeBody = CylBody(bP(i, 0), bP(i, 1), bP(i, 2), bP(i, 3), bP(i, 4), bP(i, 5), bP(i, 6), bP(i, 7))
     End Select
+End Function
+
+
+' The bend (kind "bend": P0, the horizontal direction h, the bend radius Rb, the turn phi, the bore's
+' radius r): a circle in the z = 0 plane at P0's x, y, revolved phi about the axis through
+' P0 + Rb h normal to the bend's plane (horizontal, so in the same plane): a torus segment going up
+' and turning towards h. The sketch's axes and the revolve's direction are measured, not trusted: the
+' four sign combinations and both directions are tried, the body's exact extent (the record's, lowered
+' to z = 0) decides. Its temporary features are deleted; the body, copied and lifted to P0's z, is
+' returned for the part (like the modeler's other bodies).
+Private Function MakeBend(ByVal i As Long) As SldWorks.Body2
+    Dim pl As SldWorks.Feature, sk As SldWorks.Sketch, skFeat As SldWorks.Feature
+    Dim f As SldWorks.Feature, axisSeg As Object, selData As SldWorks.SelectData
+    Dim a As Variant, s As Double, us As Double, vs As Double, rv As Long
+    Dim cx As Double, cy As Double, hx As Double, hy As Double
+    Dim u0 As Double, v0 As Double, u1 As Double, v1 As Double, u2 As Double, v2 As Double
+    Dim bodies As Variant, t As SldWorks.Body2, mt As SldWorks.MathTransform
+    Dim tr(15) As Double, k As Long
+
+    Set pl = FindPlaneWithNormal(0#, 0#, 1#)
+    If pl Is Nothing Then Fail "no default plane with the normal z for the bend's sketch."
+    hx = bP(i, 3): hy = bP(i, 4)
+    cx = bP(i, 0) + bP(i, 6) * hx: cy = bP(i, 1) + bP(i, 6) * hy
+    tr(0) = 1#: tr(4) = 1#: tr(8) = 1#: tr(11) = bP(i, 2): tr(12) = 1#
+    Set mt = mu.CreateTransform(tr)
+
+    For k = 0 To 7
+        us = IIf(k Mod 2 = 0, 1#, -1#)
+        vs = IIf((k \ 2) Mod 2 = 0, 1#, -1#)
+        rv = k \ 4
+
+        swModel.ClearSelection2 True
+        pl.Select2 False, 0
+        swSkMgr.InsertSketch True
+        Set sk = swSkMgr.ActiveSketch
+        If sk Is Nothing Then Fail "could not open the bend's sketch."
+        a = sk.ModelToSketchTransform.ArrayData
+        s = a(12)
+        u0 = (a(0) * bP(i, 0) + a(1) * bP(i, 1)) * s * us: v0 = (a(3) * bP(i, 0) + a(4) * bP(i, 1)) * s * vs
+        u1 = (a(0) * cx + a(1) * cy) * s * us: v1 = (a(3) * cx + a(4) * cy) * s * vs
+        u2 = (a(0) * (cx - hy) + a(1) * (cy + hx)) * s * us: v2 = (a(3) * (cx - hy) + a(4) * (cy + hx)) * s * vs
+        If swSkMgr.CreateCircleByRadius(u0, v0, 0#, bP(i, 8)) Is Nothing Then Fail "CreateCircleByRadius failed on the bend's section."
+        Set axisSeg = swSkMgr.CreateCenterLine(u1, v1, 0#, u2, v2, 0#)
+        If axisSeg Is Nothing Then Fail "CreateCenterLine failed on the bend's axis."
+        swSkMgr.InsertSketch True
+        Set skFeat = swModel.FeatureByPositionReverse(0)
+
+        swModel.ClearSelection2 True
+        Set selData = swModel.SelectionManager.CreateSelectData
+        selData.Mark = 16
+        axisSeg.Select4 False, selData
+        skFeat.Select2 True, 0
+        Set f = swFeat.FeatureRevolve2(True, True, False, False, (rv = 1), False, 0, 0, bP(i, 7), 0#, _
+                                       False, False, 0.01, 0.01, 0, 0#, 0#, True, True, True)
+        swModel.ClearSelection2 True
+
+        If Not f Is Nothing Then
+            bodies = swPart.GetBodies2(swSolidBody, True)
+            If Not IsEmpty(bodies) Then
+                If UBound(bodies) = 0 Then
+                    Set t = bodies(0).Copy
+                    t.ApplyTransform mt
+                    If BoxIs(t, i) Then
+                        Note "bend: sketch signs " & us & ", " & vs & ", reverse " & rv
+                        swModel.ClearSelection2 True
+                        f.Select2 False, 0
+                        skFeat.Select2 True, 0
+                        swModel.EditDelete
+                        swModel.ClearSelection2 True
+                        DeleteSketches
+                        HidePlanes
+                        Set MakeBend = t
+                        Exit Function
+                    End If
+                End If
+            End If
+            swModel.ClearSelection2 True
+            f.Select2 False, 0
+            skFeat.Select2 True, 0
+            swModel.EditDelete
+        Else
+            swModel.ClearSelection2 True
+            skFeat.Select2 False, 0
+            swModel.EditDelete
+        End If
+        swModel.ClearSelection2 True
+    Next k
+    Fail "the bend could not be revolved into its box in any sketch orientation."
+End Function
+
+
+' Deleting the revolve gives its sketch back (it was absorbed): the sketch goes too.
+Private Sub DeleteSketches()
+    Dim f As SldWorks.Feature, again As Boolean
+    Do
+        again = False
+        Set f = swModel.FirstFeature
+        Do While Not f Is Nothing
+            If f.GetTypeName2 = "ProfileFeature" Then
+                swModel.ClearSelection2 True
+                f.Select2 False, 0
+                swModel.EditDelete
+                swModel.ClearSelection2 True
+                again = True
+                Exit Do
+            End If
+            Set f = f.GetNextFeature
+        Loop
+    Loop While again
+End Sub
+
+
+' The probing and the sketches left the default planes showing; the part's box (the assembly's check) counts visible reference planes.
+Private Sub HidePlanes()
+    Dim f As SldWorks.Feature
+    Set f = swModel.FirstFeature
+    Do While Not f Is Nothing
+        If f.GetTypeName2 = "RefPlane" Then
+            swModel.ClearSelection2 True
+            f.Select2 False, 0
+            swModel.BlankRefGeom
+        End If
+        Set f = f.GetNextFeature
+    Loop
+    swModel.ClearSelection2 True
+End Sub
+
+
+' The default plane whose normal is the given direction, found by probing (plane names are localised).
+Private Function FindPlaneWithNormal(ByVal vx As Double, ByVal vy As Double, ByVal vz As Double) As SldWorks.Feature
+    Dim f As SldWorks.Feature, sk As SldWorks.Sketch, a As Variant
+    Set f = swModel.FirstFeature
+    Do While Not f Is Nothing
+        If f.GetTypeName2 = "RefPlane" Then
+            swModel.ClearSelection2 True
+            f.Select2 False, 0
+            swSkMgr.InsertSketch True
+            Set sk = swSkMgr.ActiveSketch
+            If sk Is Nothing Then Fail "could not open a probe sketch on a reference plane."
+            a = sk.ModelToSketchTransform.ArrayData
+            swSkMgr.InsertSketch True
+            swModel.ClearSelection2 True
+            If Abs(Abs(a(6) * vx + a(7) * vy + a(8) * vz) - 1#) < DIR_TOL Then
+                Set FindPlaneWithNormal = f
+                Exit Function
+            End If
+        End If
+        Set f = f.GetNextFeature
+    Loop
 End Function
 
 

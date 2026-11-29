@@ -122,7 +122,7 @@ Sub tower()
                 d = Abs(0.5 * (bx(k) + bx(k + 3)) - want(k))
                 If d > dmax Then dmax = d
             Next k
-            If dmax > 1.5 Then Fail f(0) & " landed " & Fmt(dmax) & " m off its place (box centre)."
+            If dmax > 1.5 Then Fail f(0) & " landed " & Fmt(dmax) & " m off its place (box centre); part box " & Fmt(pb(0)) & " " & Fmt(pb(1)) & " " & Fmt(pb(2)) & " " & Fmt(pb(3)) & " " & Fmt(pb(4)) & " " & Fmt(pb(5)) & ", component box " & Fmt(bx(0)) & " " & Fmt(bx(1)) & " " & Fmt(bx(2)) & " " & Fmt(bx(3)) & " " & Fmt(bx(4)) & " " & Fmt(bx(5)) & "."
             Note "placed " & f(0) & " (" & f(1) & ") at (" & Fmt(t(9)) & ", " & Fmt(t(10)) & ", " & Fmt(t(11)) & _
                  "), box centre within " & Fmt(dmax) & " m"
             n = n + 1
