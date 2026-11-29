@@ -3,8 +3,10 @@
 Everything is derived from geometry/plant_geometry.py (tower_layout, layout,
 cyclone); nothing is copied. SI units. Masses are Estimated (ESTIMATED_SPECIFIC).
 
-    python3 -m tools.steel_tower     # writes geometry/tower_steel.json
+    python3 -m tools.steel_check     # sizes the members, writes geometry/tower_steel.json
 """
+import numpy as np
+
 from geometry import plant_geometry as pg
 
 # Estimated, no plant source (29 Nov 2026): shell steel, lining, meal hold-up.
@@ -59,27 +61,76 @@ def equipment_loads(g):
     return out
 
 
+# ------------------------------------------------------------------ clearance
+def _pt_seg(P, a, b):
+    ab = b - a
+    t = np.clip(((P - a) @ ab) / (ab @ ab), 0.0, 1.0)
+    return np.linalg.norm(P - (a + t[:, None] * ab), axis=1)
+
+
+def equipment_axes(g, loads):
+    """(a, b, r) segments [m]: cyclone barrel, cone, outlet pipe, and meal routes."""
+    lay = pg.layout(g)
+    segs = []
+    for l in loads:
+        s = int(l["name"][1]) if l["name"][1].isdigit() else 1
+        c = pg.cyclone(g, f"C{s}")
+        x, y, z = l["xyz"]
+        segs.append((np.array([x, y, z]), np.array([x, y, z + c["H_barrel"]]), 0.5 * c["D_barrel"]))
+        segs.append((np.array([x, y, z - c["H_cone"]]), np.array([x, y, z]), 0.5 * 0.5 * (c["D_barrel"] + c["D_dust"])))
+        z_top = lay["z_top"][s]
+        segs.append((np.array([x, y, z + c["H_barrel"]]), np.array([x, y, max(z_top, z + c["H_barrel"])]), 0.5 * c["D_vortex"]))
+    for r in pg.meal_routes(g):
+        pts = [np.array(p) for p in r["pts"]]
+        for a, b in zip(pts, pts[1:]):
+            segs.append((a, b, 0.5 * r["D"]))
+    return segs
+
+
+def _gap(a, b, r_m, segs, step=0.25):
+    """Smallest clear distance [m] of the member axis a-b (envelope radius r_m)
+    to the equipment segments; negative = clash."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    n = max(2, int(np.linalg.norm(b - a) / step) + 1)
+    P = a + np.linspace(0, 1, n)[:, None] * (b - a)
+    return min(float(_pt_seg(P, np.asarray(sa), np.asarray(sb)).min()) - r - r_m for sa, sb, r in segs)
+
+
+def clashes(frame, segs, step=0.25):
+    out = []
+    nodes = frame["nodes"]
+    for m in frame["members"]:
+        d = _gap(nodes[m["n1"]], nodes[m["n2"]], frame["sections"][m["section"]]["r"], segs, step)
+        if d < 0.0:
+            out.append((m["id"], d))
+    return sorted(out, key=lambda t: t[1])
+
+
 # ------------------------------------------------------------------ frame
-MAX_BAY = 12.0        # [m] largest post spacing on a perimeter face
+MAX_BAY = 8.0         # [m] largest post spacing on a perimeter face
 MAX_STOREY = 8.0      # [m] largest storey height (intermediate perimeter levels are added)
 MARGIN = 2.0          # [m] perimeter clear of the outermost cyclone wall
-RING_CLEAR = 0.3      # [m] support ring clear of the barrel wall
+RING_CLEAR = 0.6      # [m] support ring clear of the barrel wall
 
 # EN 10365 / manufacturer tables (values entered by hand: verify against a
 # table before issue). A [m2], Iy, Iz [m4], Wel_y [m3], fy [Pa].
-def _sec(A_cm2, Iy_cm4, Iz_cm4, W_cm3):
-    return {"A": A_cm2 * 1e-4, "Iy": Iy_cm4 * 1e-8, "Iz": Iz_cm4 * 1e-8,
+def _sec(A_cm2, Iy_cm4, Iz_cm4, W_cm3, b_mm, r_m):
+    return {"b": b_mm * 1e-3, "r": r_m, "J": 0.1 * Iz_cm4 * 1e-8,   # J Estimated (torsion does not govern here)
+            "A": A_cm2 * 1e-4, "Iy": Iy_cm4 * 1e-8, "Iz": Iz_cm4 * 1e-8,
             "Wel_y": W_cm3 * 1e-6, "fy": 355e6, "E": 210e9, "rho": 7850.0,
             "source": "EN 10365 section tables, entered 29 Nov 2026, Estimated until checked"}
 
 
 SECTIONS = {
-    "HEB600": _sec(270.0, 171000.0, 13530.0, 5701.0),
-    "HEB500": _sec(238.6, 107200.0, 12620.0, 4287.0),
-    "IPE600": _sec(156.0, 92080.0, 3387.0, 3069.0),
-    "IPE500": _sec(116.0, 48200.0, 2142.0, 1928.0),
-    "HEA200": _sec(53.83, 3692.0, 1336.0, 389.6),
-    "UPN100": _sec(13.5, 206.0, 29.3, 41.2),
+    "HEB600": _sec(270.0, 171000.0, 13530.0, 5701.0, 300, 0.30),
+    "HEB500": _sec(238.6, 107200.0, 12620.0, 4287.0, 300, 0.25),
+    "IPE600": _sec(156.0, 92080.0, 3387.0, 3069.0, 220, 0.30),
+    "IPE500": _sec(116.0, 48200.0, 2142.0, 1928.0, 200, 0.25),
+    "HEA200": _sec(53.83, 3692.0, 1336.0, 389.6, 200, 0.10),
+    "HEM600": _sec(363.7, 237400.0, 18980.0, 7660.0, 305, 0.31),
+    # welded box 800 x 500, t = 40 mm: A = 2(0.5 0.04) + 2(0.72 0.04), I = (b h^3 - b_i h_i^3)/12, W = Iy/0.4
+    "BOX800": _sec(976.0, 827000.0, 388800.0, 20680.0, 500, 0.40),
+    "UPN100": _sec(13.5, 206.0, 29.3, 41.2, 50, 0.05),
 }
 SECTION_OF = {"column": "HEB600", "platform": "HEB500", "beam": "IPE500",
               "brace": "HEA200", "ladder": "UPN100"}
@@ -101,7 +152,7 @@ def _levels(z_floors):
     return out
 
 
-def _string_frame(loads, tag):
+def _string_frame(loads, tag, segs=()):
     """One string's frame: nodes {id: [x,y,z]}, members [...]. Floors have a
     square support ring round each load (clear of the barrel wall, none through
     its axis where the cone and the outlet pipe go), a perimeter, and the grid
@@ -115,7 +166,24 @@ def _string_frame(loads, tag):
     for l in loads:
         floors.setdefault(round(l["xyz"][2], 6), []).append(l)
     levels = _levels(list(floors))
+    # an intermediate level (no support floor) moves up until its perimeter beams
+    # clear the pipes that cross the tower's faces (a pipe cannot pass through a beam)
+    r_b = SECTIONS[SECTION_OF["beam"]]["r"]
+    for i, z in enumerate(levels):
+        if round(z, 6) in floors or i == 0:
+            continue
+        for k in range(13):
+            zz = z + 0.25 * k
+            ring = [((x_lo, y_lo), (x_hi, y_lo)), ((x_hi, y_lo), (x_hi, y_hi)),
+                    ((x_hi, y_hi), (x_lo, y_hi)), ((x_lo, y_hi), (x_lo, y_lo))]
+            if all(_gap((a[0], a[1], zz), (b[0], b[1], zz), r_b, segs) >= 0.0 for a, b in ring):
+                levels[i] = zz
+                break
     nodes, members = {}, []
+
+    def _perimeter(p, q):
+        return (p[0] == q[0] and p[0] in (round(x_lo, 6), round(x_hi, 6))) or \
+               (p[1] == q[1] and p[1] in (round(y_lo, 6), round(y_hi, 6)))
 
     def nid(x, y, z):
         k = f"{tag}_{x:.3f}_{y:.3f}_{z:.3f}"
@@ -123,6 +191,11 @@ def _string_frame(loads, tag):
         return k
 
     def add(a, b, role):
+        # a brace or a floor spoke that a pipe crosses is left out (a bay opening)
+        if a != b and role in ("brace", "beam") and segs and \
+                _gap(nodes[a], nodes[b], SECTIONS[SECTION_OF[role]]["r"], segs) < 0.0 and \
+                not (role == "beam" and _perimeter(nodes[a], nodes[b])):
+            return
         if a != b:
             members.append({"id": f"{tag}_m{len(members):04d}", "n1": a, "n2": b,
                             "section": SECTION_OF[role], "role": role})
@@ -179,7 +252,8 @@ def build_frame(g):
     String 1 is built from its loads, string 2 is its x-mirror (ids S2_...)."""
     loads = equipment_loads(g)
     s1 = [l for l in loads if l["string"] == 1]
-    nodes, members, levels = _string_frame(s1, "S1")
+    segs = equipment_axes(g, loads)
+    nodes, members, levels = _string_frame(s1, "S1", [s for s in segs if s[0][0] >= -1e-9 or s[1][0] >= -1e-9])
     nodes2 = {}
     for k, p in nodes.items():
         x, y, z = p
@@ -206,5 +280,4 @@ def write_frame(path, g=None):
 
 
 if __name__ == "__main__":
-    import os
-    write_frame(os.path.join(os.path.dirname(pg.__file__), "tower_steel.json"))
+    raise SystemExit("run python3 -m tools.steel_check: it sizes the members and writes geometry/tower_steel.json")
