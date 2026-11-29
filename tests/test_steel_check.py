@@ -26,6 +26,16 @@ class SteelCheckTest(unittest.TestCase):
         self.assertEqual([(m["id"], m["n1"], m["n2"], m["role"]) for m in f["members"]],
                          [(m["id"], m["n1"], m["n2"], m["role"]) for m in self.frame["members"]])
 
+    def test_the_two_diagonals_of_an_x_have_one_section(self):
+        import collections
+        nodes, g = self.frame["nodes"], collections.defaultdict(set)
+        for m in self.frame["members"]:
+            if m["role"] == "brace":
+                a, b = nodes[m["n1"]], nodes[m["n2"]]
+                g[(m["id"][:2], round(min(a[2], b[2]), 3), round(max(a[2], b[2]), 3),
+                   tuple(sorted({(round(a[0], 3), round(a[1], 3)), (round(b[0], 3), round(b[1], 3))})))].add(m["section"])
+        self.assertEqual([k for k, v in g.items() if len(v) > 1], [])
+
     def test_reactions_equal_weights(self):
         rel = abs(self.r["reactions_sum"] - self.r["weight_sum"]) / self.r["weight_sum"]
         self.assertLess(rel, 1e-6)

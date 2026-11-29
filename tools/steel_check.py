@@ -184,6 +184,27 @@ LADDER = {"column": ["HEB600", "HEM600", "BOX800"],
           "brace": ["HEA200", "CHS508", "CHS813"]}
 
 
+def _match_x_pairs(frame):
+    """The two diagonals of an X get the larger of their sections (one X, one size).
+    Returns how many members changed."""
+    order = LADDER["brace"]
+    nodes, groups = frame["nodes"], {}
+    for m in frame["members"]:
+        if m["role"] == "brace":
+            a, b = nodes[m["n1"]], nodes[m["n2"]]
+            key = (round(min(a[2], b[2]), 4), round(max(a[2], b[2]), 4),
+                   tuple(sorted({(round(a[0], 4), round(a[1], 4)), (round(b[0], 4), round(b[1], 4))})))
+            groups.setdefault(key, []).append(m)
+    n = 0
+    for ms in groups.values():
+        big = max((m["section"] for m in ms), key=order.index)
+        for m in ms:
+            if m["section"] != big:
+                m["section"] = big
+                n += 1
+    return n
+
+
 def size_frame(frame, loads, g, limit=0.9, max_iter=25):
     """Upgrade every member whose utilisation exceeds `limit` to the next
     section of its role's ladder, until none does or a ladder ends. Returns
@@ -196,6 +217,7 @@ def size_frame(frame, loads, g, limit=0.9, max_iter=25):
             if lad and r["utilisation"].get(m["id"], 0.0) > limit and m["section"] != lad[-1]:
                 m["section"] = lad[lad.index(m["section"]) + 1]
                 up += 1
+        up += _match_x_pairs(frame)
         if not up:
             break
     return frame, check(frame, loads, g)
