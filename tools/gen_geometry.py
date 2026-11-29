@@ -1173,13 +1173,8 @@ def c1_outlet_y_bas(g):
     ta_duct_bas, joined from C1Y_1 .. C1Y_8."""
     recs = ["|".join([b["name"], b["kind"]] + [_fixed(q) for q in list(b["p"]) + [b["V"]] + list(b["box"]) + list(b["rgb"])]) + ";"
             for b in pg.c1_outlet_y_bodies(g)]
-    chunks, cur = [], ""
-    for rec in recs:
-        if len(cur) + len(rec) > 900:
-            chunks.append(cur)
-            cur = ""
-        cur += rec
-    chunks.append(cur)
+    text = "".join(recs)                                # a record may run over two constants: the macro joins them all
+    chunks = [text[i:i + 880] for i in range(0, len(text), 880)] or [""]
     if len(chunks) > 24:
         raise ValueError(f"c1_outlet_y: {len(chunks)} chunks, the macro joins 24")
     chunks += [""] * (24 - len(chunks))

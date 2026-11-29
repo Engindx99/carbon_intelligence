@@ -3787,6 +3787,65 @@ def _in_rec(x, y, z, b):
     return m
 
 
+N_SWEEP = 48                                       # points of an arm's sweep path in its record
+
+
+def _fillet_path(corners, R, step=0.04):
+    """The dense points of the polyline `corners` with every interior corner turned into a tangent arc of radius R (the pipe's
+    centreline, a smooth curve: user, 30 Nov 2026, "draw a curve from the vortex finder, then sweep along it"). Returns
+    (points (n, 3), the arcs' tangent lengths); a segment shorter than its two tangent lengths is an error."""
+    c = [np.array(q, float) for q in corners]
+    m = len(c) - 1
+    us = [(c[i + 1] - c[i]) / np.linalg.norm(c[i + 1] - c[i]) for i in range(m)]
+    ts = [0.0] + [R * math.tan(0.5 * math.acos(max(-1.0, min(1.0, float(us[i - 1] @ us[i]))))) for i in range(1, m)] + [0.0]
+    for i in range(m):
+        if np.linalg.norm(c[i + 1] - c[i]) < ts[i] + ts[i + 1] - 1e-9:
+            raise ValueError(f"the Y arm's bends do not fit: segment {i + 1} is shorter than its two tangent lengths")
+    pts = []
+    for i in range(m):                                  # segment i: from its start tangent point to its end tangent point
+        a = c[i] + us[i] * ts[i]
+        b = c[i + 1] - us[i] * ts[i + 1]
+        n = max(1, int(math.ceil(np.linalg.norm(b - a) / step)))
+        pts += [a + (b - a) * k / n for k in range(n)]
+        if i + 1 < m:                                    # the arc at corner i + 1
+            ph = math.acos(max(-1.0, min(1.0, float(us[i] @ us[i + 1]))))
+            if ph > 1e-9:
+                mm = (us[i + 1] - us[i] * math.cos(ph)) / math.sin(ph)
+                na = max(2, int(math.ceil(R * ph / step)))
+                pts += [b + R * (us[i] * math.sin(ph * k / na) + mm * (1.0 - math.cos(ph * k / na))) for k in range(na)]
+    pts.append(c[-1])
+    return np.array(pts), ts
+
+
+def _tube_box(pts, r):
+    """The extent of a tube of radius r along the polyline pts (flat ends): along each axis the centreline's coordinate
+    +- r sqrt(1 - T_e^2), T the unit tangent."""
+    t = np.gradient(pts, axis=0)
+    t /= np.linalg.norm(t, axis=1)[:, None]
+    w = r * np.sqrt(np.maximum(0.0, 1.0 - t * t))
+    return tuple((pts - w).min(axis=0)) + tuple((pts + w).max(axis=0))
+
+
+def _resample(pts, n):
+    """n points evenly along the polyline's length, the first and the last kept."""
+    seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+    s_ = np.concatenate([[0.0], np.cumsum(seg)])
+    u = np.linspace(0.0, s_[-1], n)
+    return np.stack([np.interp(u, s_, pts[:, k]) for k in range(3)], axis=1), float(s_[-1])
+
+
+def _rec_sweep(P0, pts, r):
+    """An arm as one swept pipe (kind "sweep"): a circle of radius r, square to the path at its start (P0, going up), swept along the
+    smooth curve through N_SWEEP points (relative to P0, the first at the origin). Volume and extent from the dense path."""
+    P0 = np.array(P0, float)
+    rel = pts - pts[0]
+    cps, length = _resample(rel, N_SWEEP)
+    flat = [float(x) for q in cps for x in q]
+    ab = pts + P0 - pts[0]
+    return {"kind": "sweep", "p": tuple(P0) + tuple(flat) + (r,), "V": math.pi * r * r * length, "box": _tube_box(ab, r),
+            "axis": (tuple(ab[0]), tuple(ab[-1])), "dense": ab, "len": length}
+
+
 _Y2_CACHE = {}
 
 
@@ -3803,79 +3862,69 @@ def _y2_params(yy, r_a, spacing, v0, L1, sl, L0):
 
 
 def _y2_recs(P, starts):
-    """The level Y's records (user, 30 Nov 2026), per outlet from the disc: the vertical piece, the piece at the slope, the level piece
-    (plant -y, behind the tower; mitre joints), a swept bend (a torus segment) turning in to `gam` from the level and down by `dip`,
-    a straight, a second swept bend turning the arm to `gam_e` from the neck's axis, and a last straight that ends on the neck's axis
-    at J. The neck (D x sqrt 2, tipped down by `dip` about x) starts `ds` upstream of J; its upstream end is a cone cap (half angle
-    cap_half) the arms pass through, so the two arms merge into the neck as an ordinary Y (no flat step, no area lost: the
-    arms' areas add up to the neck's). Returns ({sg: [7 records]}, cap, neck, info)."""
+    """The level Y's records (user, 30 Nov 2026), per outlet from the disc: one swept pipe along a smooth curve (the centreline:
+    up, a piece at the slope, level behind the tower, in towards the mirror plane by `gam` and down by `dip`, then to `gam_e` from the
+    neck's axis and straight on to J, every corner a tangent arc of radius Rb). The neck (D x sqrt 2, tipped down by `dip` about x)
+    starts `ds` upstream of J on the axis; its upstream end is a cone cap (half angle cap_half) the arms pass through, so the two
+    arms merge into the neck as an ordinary Y (no step, no area lost: the arms' areas add up to the neck's).
+    Returns ({sg: [the sweep]}, cap, neck, info)."""
     r_a, r_n, hs, Rb = P["r_a"], P["r_n"], P["hs"], P["Rb"]
     gam, gam_e, dip = P["gam"], P["gam_e"], P["dip"]
     h, up = (0.0, -1.0, 0.0), (0.0, 0.0, 1.0)
     hn = (0.0, -math.cos(dip), -math.sin(dip))
-    ph1 = math.acos(math.cos(gam) * math.cos(dip))
-    ph2 = gam - gam_e
-    t1, t2 = Rb * math.tan(0.5 * ph1), Rb * math.tan(0.5 * ph2)
-    l_e = t2 + P["ls"]                                  # from the second corner B to J
-    s_ab = (hs - math.sin(gam_e) * l_e) / math.sin(gam)
-    if t1 >= P["L0"] or t1 + t2 >= s_ab:
-        raise ValueError("the Y arms' bends do not fit the level piece or the arm")
-    arms, ends = {}, []
     sl_ = (0.0, -math.sin(P["sl"]), math.cos(P["sl"]))
+    ph2 = gam - gam_e
+    l_e = Rb * math.tan(0.5 * ph2) + P["ls"]            # from the second corner B to J
+    s_ab = (hs - math.sin(gam_e) * l_e) / math.sin(gam)
+    arms, ends = {}, []
     for sg, p0 in starts.items():
-        d = (-sg * math.sin(gam), -math.cos(gam) * math.cos(dip), -math.cos(gam) * math.sin(dip))
-        d2 = (-sg * math.sin(gam_e), -math.cos(gam_e) * math.cos(dip), -math.cos(gam_e) * math.sin(dip))
-        n1 = tuple(p0[i] + up[i] * P["v0"] for i in range(3))
-        n2 = tuple(n1[i] + sl_[i] * P["L1"] for i in range(3))
-        A = tuple(n2[i] + h[i] * P["L0"] for i in range(3))
-
-        def mid(u, w):
-            nn = tuple(u[k] + w[k] for k in range(3))
-            nl = math.sqrt(sum(x * x for x in nn))
-            return tuple(x / nl for x in nn)
-        pl1, pl2 = (n1, mid(up, sl_)), (n2, mid(sl_, h))
-        T1 = tuple(A[i] - h[i] * t1 for i in range(3))
-        T2 = tuple(A[i] + d[i] * t1 for i in range(3))
-        B = tuple(A[i] + d[i] * s_ab for i in range(3))
-        T1B = tuple(B[i] - d[i] * t2 for i in range(3))
-        T2B = tuple(B[i] + d2[i] * t2 for i in range(3))
-        J = tuple(B[i] + d2[i] * l_e for i in range(3))
-        m1 = tuple((d[i] - h[i] * math.cos(ph1)) / math.sin(ph1) for i in range(3))
-        m2 = tuple((d2[i] - d[i] * math.cos(ph2)) / math.sin(ph2) for i in range(3))
-        arms[sg] = [_rec_mcyl(p0, up, r_a, P["v0"], None, pl1), _rec_mcyl(n1, sl_, r_a, P["L1"], pl1, pl2),
-                    _rec_mcyl(n2, h, r_a, P["L0"] - t1, pl2, None),
-                    _rec_tbend(T1, h, m1, Rb, ph1, r_a), _rec_cyl(T2, d, r_a, s_ab - t1 - t2),
-                    _rec_tbend(T1B, d, m2, Rb, ph2, r_a), _rec_cyl(T2B, d2, r_a, P["ls"])]
-        ends.append(J)
-    J = tuple(0.5 * (ends[0][i] + ends[1][i]) for i in range(3))
+        d = np.array((-sg * math.sin(gam), -math.cos(gam) * math.cos(dip), -math.cos(gam) * math.sin(dip)))
+        d2 = np.array((-sg * math.sin(gam_e), -math.cos(gam_e) * math.cos(dip), -math.cos(gam_e) * math.sin(dip)))
+        c = [np.zeros(3)]
+        for u_, L in ((up, P["v0"]), (sl_, P["L1"]), (h, P["L0"]), (d, s_ab), (d2, l_e)):
+            c.append(c[-1] + np.array(u_) * L)
+        dense, ts = _fillet_path(c, Rb)
+        rec = _rec_sweep(p0, dense, r_a)
+        rec["d_end"] = tuple(d2)
+        arms[sg] = [rec]
+        ends.append(np.array(p0) + c[-1])
+    J = tuple(0.5 * (ends[0] + ends[1]))
     N0 = tuple(J[i] - hn[i] * P["ds"] for i in range(3))
     h_cap = (r_n - P["r_top"]) / math.tan(P["cap_half"])
     cap = _rec_cone(N0, tuple(-x for x in hn), r_n, P["r_top"], h_cap)
     neck = _rec_cyl(N0, hn, r_n, P["l_n"])
     neck["end_face"] = tuple(N0[i] + hn[i] * P["l_n"] for i in range(3))
-    return arms, cap, neck, {"t1": t1, "t2": t2, "ph1": ph1, "ph2": ph2, "s_ab": s_ab, "J": J, "N0": N0, "h_cap": h_cap}
+    return arms, cap, neck, {"J": J, "N0": N0, "h_cap": h_cap, "s_ab": s_ab, "l_e": l_e}
 
 
-def _y2_volume(arms, cap, neck, k_group, nn=300):
-    """The level Y's volume: the pieces before index k_group are exact (axis lengths x area, mitres add exactly); the rest (the
-    second bends, the last straights, the cap and the neck, where they overlap) as a grid union."""
-    exact = sum(b["V"] for recs in arms.values() for b in recs[:k_group])
-    grp = [b for recs in arms.values() for b in recs[k_group:]] + [cap, neck]
-    lo = [min(b["box"][i] for b in grp) for i in range(3)]
-    hi = [max(b["box"][i + 3] for b in grp) for i in range(3)]
-    n = [max(8, int(nn * (hi[i] - lo[i]) / max(hi[j] - lo[j] for j in range(3)))) for i in range(3)]
-    dd = [(hi[i] - lo[i]) / n[i] for i in range(3)]
-    y = (lo[1] + (np.arange(n[1]) + 0.5) * dd[1] + 0.00227)[None, :, None]
-    z = (lo[2] + (np.arange(n[2]) + 0.5) * dd[2] + 0.00173)[None, None, :]
-    tot = 0.0
-    for i0 in range(0, n[0], 20):
-        x = (lo[0] + (np.arange(i0, min(i0 + 20, n[0])) + 0.5) * dd[0] + 0.00311)[:, None, None]
-        m = None
-        for b in grp:
-            mb = _in_rec(x, y, z, b)
-            m = mb if m is None else (m | mb)
-        tot += float(np.count_nonzero(m))
-    return exact + tot * dd[0] * dd[1] * dd[2]
+def _y2_volume(arms, cap, neck, info, nn=190):
+    """The level Y's volume: each arm's swept pipe, the cap and the neck are exact; where they overlap (a box round J) the overlap is
+    taken off by a grid (inclusion-exclusion in the box: sum of the grids of the pipes less the grid of their union)."""
+    from scipy.spatial import cKDTree
+    J = np.array(info["J"])
+    half = 3.4
+    ax = np.linspace(-half, half, nn, endpoint=False) + half / nn
+    dd = 2.0 * half / nn
+    gx, gy, gz = np.meshgrid(ax + J[0], ax + J[1], ax + J[2], indexing="ij")
+    P_ = np.stack([gx.ravel(), gy.ravel(), gz.ravel()], axis=1)
+    inside_arm = []
+    for recs in arms.values():
+        rec = recs[0]
+        dn = rec["dense"]
+        near = dn[np.all(np.abs(dn - J) <= half + rec["p"][-1], axis=1)]
+        m = np.zeros(len(P_), bool)
+        if len(near):
+            dist, _ = cKDTree(near).query(P_, distance_upper_bound=rec["p"][-1])
+            m = np.isfinite(dist) & ((P_ - J) @ np.array(rec["d_end"]) <= 0.0)       # the flat end at J
+        inside_arm.append(m)
+    mc = _in_rec(P_[:, 0], P_[:, 1], P_[:, 2], cap) | _in_rec(P_[:, 0], P_[:, 1], P_[:, 2], neck)
+    union = mc.copy()
+    for m in inside_arm:
+        union |= m
+    cell = dd ** 3
+    tot = sum(r[0]["V"] for r in arms.values()) + cap["V"] + neck["V"]
+    tot -= (sum(float(m.sum()) for m in inside_arm) + float(mc.sum()) - float(union.sum())) * cell
+    return tot
 
 
 def c1_outlet_y(g):
@@ -3909,7 +3958,7 @@ def c1_outlet_y(g):
             if key not in _Y2_CACHE:                                  # the grid union is slow: once per set of numbers
                 arms, cap, neck, ck = _y2_recs(P, {-1.0: (-P["hs"], 0.0, 0.0), 1.0: (P["hs"], 0.0, 0.0)})
                 wall = sum(2.0 * math.pi * r_a * (b["V"] / (math.pi * r_a * r_a)) for recs in arms.values() for b in recs) + 2.0 * math.pi * P["r_n"] * P["l_n"]
-                _Y2_CACHE[key] = (_y2_volume(arms, cap, neck, 5), wall, ck)
+                _Y2_CACHE[key] = (_y2_volume(arms, cap, neck, ck), wall, ck)
             vol, wall, ck = _Y2_CACHE[key]
             out.update({"D_neck": 2.0 * P["r_n"], "arm_angle": math.degrees(P["gam"]), "dip_deg": math.degrees(P["dip"]),
                         "neck_length": P["l_n"], "arm_bend_R": P["Rb"], "arm_end_angle": math.degrees(P["gam_e"]),
@@ -4090,8 +4139,7 @@ def c1_outlet_y_bodies(g):
         hs = 0.5 * y["spacing"]
         arms, cap, neck, ck = _y2_recs(y["y2"], {-1.0: pl((-hs, 0.0, z_disc)), 1.0: pl((hs, 0.0, z_disc))})
         for tag, sg in (("a", -1.0), ("b", 1.0)):
-            for k, rec in enumerate(arms[sg]):
-                one.append(dict(rec, name=f"c1y_P{k + 1}_{tag}", rgb=rgb))
+            one.append(dict(arms[sg][0], name=f"c1y_ARM_{tag}", rgb=rgb))
         one.append(dict(cap, name="c1y_CAP", rgb=rgb))
         one.append(dict(neck, name="c1y_NECK", rgb=rgb))
         return _mirrored_bodies(one)
@@ -4151,7 +4199,8 @@ def _mirrored_bodies(one):
     them: a revolve merges with what it touches)."""
     def mirror(b):                                   # string 2: x -> -x
         p = list(b["p"])
-        for k in ((0, 3, 8, 11, 14, 17) if b["kind"] == "mcyl" else (0, 3, 6) if b["kind"] == "tbend" else (0, 3)):
+        for k in ((0, 3, 8, 11, 14, 17) if b["kind"] == "mcyl" else (0, 3, 6) if b["kind"] == "tbend"
+                  else tuple(range(0, 3 + 3 * N_SWEEP, 3)) if b["kind"] == "sweep" else (0, 3)):
             p[k] = -p[k]
         bx = b["box"]
         out = dict(b, p=tuple(p), box=(-bx[3], bx[1], bx[2], -bx[0], bx[4], bx[5]))
@@ -4160,11 +4209,15 @@ def _mirrored_bodies(one):
                 out[key] = (-b[key][0],) + tuple(b[key][1:])
         if "axis" in b:
             out["axis"] = tuple((-q[0],) + tuple(q[1:]) for q in b["axis"])
+        if "dense" in b:
+            out["dense"] = b["dense"] * np.array([-1.0, 1.0, 1.0])
+        if "d_end" in b:
+            out["d_end"] = (-b["d_end"][0],) + tuple(b["d_end"][1:])
         return out
 
     bodies = [dict(b, name=b["name"].replace("c1y_", "c1y_1_")) for b in one]
     bodies += [dict(mirror(b), name=b["name"].replace("c1y_", "c1y_2_")) for b in one]
-    bodies.sort(key=lambda b: b["kind"] not in ("bend", "tbend"))
+    bodies.sort(key=lambda b: b["kind"] not in ("bend", "tbend", "sweep"))
     return bodies
 
 
@@ -4196,6 +4249,8 @@ def c1_outlet_y_twin(g):
             pa = None if not any(p[11:14]) else (pt(p[8:11]), dr(p[11:14]))
             pb = None if not any(p[17:20]) else (pt(p[14:17]), dr(p[17:20]))
             box = _mcyl_box(pt(p[:3]), dr(p[3:6]), p[6], p[7], pa, pb)
+        elif b["kind"] == "sweep":
+            box = _tube_box(np.array([pt(q) for q in b["dense"]]), p[-1])
         elif b["kind"] == "tbend":
             box = _bend_box(pt(p[:3]), dr(p[6:9]), dr(p[3:6]), p[9], p[10], p[11])
         elif b["kind"] == "cone":

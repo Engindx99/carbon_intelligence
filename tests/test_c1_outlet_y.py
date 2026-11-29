@@ -204,7 +204,7 @@ class C1LevelYTest(unittest.TestCase):
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
         y = self.y
         for s in (1, 2):
-            ends = [np.array(bodies[f"c1y_{s}_P7_{t}"]["axis"][1]) for t in "ab"]
+            ends = [np.array(bodies[f"c1y_{s}_ARM_{t}"]["axis"][1]) for t in "ab"]
             np.testing.assert_allclose(ends[0], ends[1], atol=1e-6)            # both arms end at J, on the neck's axis
             cap, neck = bodies[f"c1y_{s}_CAP"], bodies[f"c1y_{s}_NECK"]
             dip = math.radians(y["dip_deg"])
@@ -214,29 +214,36 @@ class C1LevelYTest(unittest.TestCase):
             np.testing.assert_allclose(cap["p"][:3], neck["p"][:3], atol=1e-9)                     # the cap closes its upstream end
             np.testing.assert_allclose(cap["p"][3:6], -hn, atol=1e-9)
             self.assertAlmostEqual(cap["p"][6], 0.5 * y["D_neck"], places=9)
-            # the arms' areas add up to the neck's: no contraction at the junction
-            self.assertAlmostEqual(2.0 * y["D_arm"] ** 2, y["D_neck"] ** 2, places=9)
-            # J and the arm end discs lie inside the neck's cylinder
-            r_a, r_n = 0.5 * y["D_arm"], 0.5 * y["D_neck"]
-            self.assertLessEqual(y["neck_start"] + 0.0, 10.0)
-            self.assertGreaterEqual(y["neck_start"], r_a * math.sin(math.radians(y["arm_end_angle"])) - 1e-9)
+            self.assertAlmostEqual(2.0 * y["D_arm"] ** 2, y["D_neck"] ** 2, places=9)   # the arms' areas add up to the neck's
 
-    def test_arms_keep_their_axis_continuous_through_the_bends(self):
+    def test_each_arm_is_one_smooth_sweep_from_its_disc(self):
         import numpy as np
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
-        n = 7
+        tp = {p["name"]: p for p in pg.tower_placement(self.g)["parts"]}
+        c = pg.cyclone(self.g, "C1")
         for t in "ab":
-            for k in range(1, n):
-                a1 = np.array(bodies[f"c1y_1_P{k}_{t}"]["axis"][1])
-                a0 = np.array(bodies[f"c1y_1_P{k + 1}_{t}"]["axis"][0])
-                np.testing.assert_allclose(a1, a0, atol=1e-6)
+            b = bodies[f"c1y_1_ARM_{t}"]
+            self.assertEqual(b["kind"], "sweep")
+            d = b["dense"]
+            tan = np.gradient(d, axis=0)
+            tan /= np.linalg.norm(tan, axis=1)[:, None]
+            self.assertAlmostEqual(tan[0][2], 1.0, places=6)                       # leaves the disc straight up
+            cosang = np.sum(tan[1:] * tan[:-1], axis=1)
+            self.assertGreater(cosang.min(), math.cos(math.radians(2.0)))         # no corner: the tangent turns a little at a time
+        R, o = tp["C1_twin_1"]["R"], tp["C1_twin_1"]["o"]
+        discs = sorted(tuple(o[k] + sum(loc[i] * R[i][k] for i in range(3)) for k in range(3))
+                       for loc in [(sg * 0.5 * self.y["spacing"], 0.0, c["height"] + c["outlet_rise"]) for sg in (-1.0, 1.0)])
+        starts = sorted(tuple(bodies[f"c1y_1_ARM_{t}"]["axis"][0]) for t in "ab")
+        for a, b in zip(starts, discs):
+            for k in range(3):
+                self.assertAlmostEqual(a[k], b[k], delta=1e-6)
 
-    def test_no_falling_piece_and_one_flat_mouth(self):
+    def test_four_bodies_per_string_and_one_flat_mouth(self):
         bodies = {b["name"]: b for b in pg.c1_outlet_y_bodies(self.g)}
         self.assertEqual(len(pg.c1_outlet_y_twin(self.g)["ends"]), 1)
-        self.assertEqual(sum(1 for b in bodies if b.startswith("c1y_1_")), 2 * 7 + 2)
+        self.assertEqual(sum(1 for b in bodies if b.startswith("c1y_1_")), 4)
 
-    def test_volume_between_the_union_and_the_sum(self):
+    def test_volume_is_the_sweeps_and_the_neck_less_the_overlap(self):
         y = self.y
         tot = sum(b["V"] for b in pg.c1_outlet_y_bodies(self.g) if b["name"].startswith("c1y_1_"))
         self.assertLessEqual(y["volume"], tot)

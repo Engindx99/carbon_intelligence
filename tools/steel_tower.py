@@ -133,6 +133,11 @@ def c1_outlet_y_axes(g):
         if b["kind"] == "mcyl":                              # a mitred piece: its axis between the two mitre planes
             a0, a1 = (np.array(q) for q in b["axis"])
             out.append(Flat((a0, a1, b["p"][6])))
+        elif b["kind"] == "sweep":                           # a swept arm: chords of about a metre along its dense path
+            dn = b["dense"]
+            idx = sorted(set(list(range(0, len(dn), 25)) + [len(dn) - 1]))
+            for i0, i1 in zip(idx[:-1], idx[1:]):
+                out.append(Flat((np.array(dn[i0]), np.array(dn[i1]), b["p"][-1] + 0.03)))
         elif b["kind"] == "cone":                            # the diffuser: a flat piece of its mean radius
             out.append(Flat((p, p + np.array(b["p"][3:6]) * b["p"][8], 0.5 * (b["p"][6] + b["p"][7]) + 0.1)))
         elif b["kind"] == "tbend":                           # a swept bend as two chords, with the arc's bulge as padding
