@@ -60,20 +60,21 @@ Const X_CO2                        As Double  = 0.13         ' [literature, calc
 Const U_THROAT                     As Double  = 29#          ' m/s [literature, calciner/calciner.md]
 Const THROAT_LEN_OVER_D            As Double  = 1#           ' [model, calciner/calciner.md]
 Const D_GOOSENECK_SRC              As Double  = 3.5          ' each leg [published, preheater/gooseneck.md]
-Const GN_OUTLET_AT_VESSEL_H        As Double  = 1.079740905621 ' the arms' level runs' axis, x H_VESSEL (C5's inlet axis, plant_geometry.py) [derived]
+Const GN_OUTLET_AT_VESSEL_H        As Double  = 0.946407572287 ' the arms' level runs' axis, x H_VESSEL (C5's inlet axis, plant_geometry.py) [derived]
 Const GN_ROOF_DEG                  As Double  = 50#          ' the roof cone's wall, to the horizontal [model, preheater/gooseneck.md]
 Const GN_NECK_OVER_D               As Double  = 0.5          ' the neck's length, x neck D [model, preheater/gooseneck.md]
-Const GN_ARM_DEG                   As Double  = 18#          ' each arm's angle to the vertical [model, preheater/gooseneck.md]
-Const GN_ARM_LEN                   As Double  = 8#           ' each arm's axis, from the neck's top centre to its first mitre node A [model, preheater/gooseneck.md]
-Const GN_LEVEL_LEN                 As Double  = 2.5          ' the level piece's axis, node A to node B [model, preheater/gooseneck.md]
-Const GN_DESC_DEG                  As Double  = 45#          ' the falling piece's angle below the horizontal, node B to the leg's top C [model, preheater/gooseneck.md]
+Const GN_ARM_DEG                   As Double  = 35#          ' each arm's angle to the vertical [model, preheater/gooseneck.md]
+Const GN_ARM_LEN                   As Double  = 7#           ' each arm's axis, from the neck's top centre to its first mitre node A [model, preheater/gooseneck.md]
+Const GN_LEVEL_LEN                 As Double  = 2#           ' the level piece's axis, node A to node B [model, preheater/gooseneck.md]
+Const GN_DESC_DEG                  As Double  = 55#          ' the falling piece's angle below the horizontal, node B to the leg's top C [model, preheater/gooseneck.md]
 Const GN_SETBACK_OVER_D            As Double  = 0.15         ' an arm's axis starts this far behind the neck's top centre, x leg D [model, preheater/gooseneck.md]
 Const GN_ELBOW_DEG                 As Double  = 45#          ' the elbow's lean from the vertical, away from the calciner [model, preheater/gooseneck.md]
-Const GN_ELBOW_LEN                 As Double  = 5#           ' the elbow's axis, the leg's mitre to the mouth's centre (the mouth is the horizontal cut at C5's roof) [model, preheater/gooseneck.md]
-Const GN_X_LEG                     As Double  = 6.1202       ' the legs' axes, x (over C5's axis, plant_geometry.tower_x5) [derived]
-Const GN_OVERLAP_NECK_ARM          As Double  = 5.074444     ' neck x one arm, m3 (grid, plant_geometry.py) [derived]
-Const GN_OVERLAP_ARMS              As Double  = 27.175407    ' arm x arm, m3 [derived]
-Const GN_OVERLAP_ALL               As Double  = 3.007333     ' neck x both arms, m3 [derived]
+Const GN_LEAN_Y                    As Double  = 1            ' the elbows' lean in the solid's y: back (plant -y), through the kiln line's turn (layout.kiln_turn_deg) [derived]
+Const GN_ELBOW_LEN                 As Double  = 3#           ' the elbow's axis, the leg's mitre to the mouth's centre (the mouth is the horizontal cut at C5's roof) [model, preheater/gooseneck.md]
+Const GN_X_LEG                     As Double  = 10.0302      ' the legs' axes, x (over C5's axis, plant_geometry.tower_x5) [derived]
+Const GN_OVERLAP_NECK_ARM          As Double  = 5.713519     ' neck x one arm, m3 (grid, plant_geometry.py) [derived]
+Const GN_OVERLAP_ARMS              As Double  = 15.889778    ' arm x arm, m3 [derived]
+Const GN_OVERLAP_ALL               As Double  = 2.00237      ' neck x both arms, m3 [derived]
 Const D_TA                         As Double  = 2.4393       ' tertiary air duct [derived_from_reference, calciner/calciner.md]
 Const TA_CONE_CLEARANCE            As Double  = 0.05         ' its lower edge over the cone's top [model, calciner/calciner.md]
 Const TA_WALL_RELIEF               As Double  = 0.05         ' its outer wall inside the vessel's [model, calciner/calciner.md]
@@ -484,7 +485,7 @@ Private Sub Derive()
     zLegTop = zNode - (xGnLeg - xLevEnd) * Tan(descAng)    ' node C, the falling piece / leg joint
     zGnOut = zThroatTop + GN_OUTLET_AT_VESSEL_H * H_VESSEL
     zElb = zGnOut + elbLen * Cos(elbAng)         ' the leg's foot: the mitre into the elbow
-    yMouth = -elbLen * Sin(elbAng)               ' the mouth's centre, y (the elbow leans back, -y), x = the leg's
+    yMouth = GN_LEAN_Y * elbLen * Sin(elbAng)    ' the mouth's centre, y (the elbow leans back: plant -y, the solid's GN_LEAN_Y), x = the leg's
     legLen = zLegTop - zElb
     eArm = rGn * Tan((PI / 2# - armAng) / 2#)    ' the mitre at A turns by 90 deg less the arm's angle
     eB = rGn * Tan(descAng / 2#)                 ' at B by the falling angle
@@ -501,7 +502,7 @@ Private Sub Derive()
     If apexMode Then zGnApex = zNode + rGn * (Sin(armAng) + Cos(descAng)) / (1# + Sin(armAng - descAng))   ' the apex's outer corner
     xBoxMax = xGnLeg + rGn
     yBoxMin = -R                                 ' the vessel's wall is the foremost part
-    If -yMouth + rGn / Cos(elbAng) > R Then yBoxMin = yMouth - rGn / Cos(elbAng)     ' unless the elbow's mouth reaches further back
+    If GN_LEAN_Y < 0 And -yMouth + rGn / Cos(elbAng) > R Then yBoxMin = yMouth - rGn / Cos(elbAng)     ' unless the elbow's mouth reaches further back
 
     vNeck = PI * rNeck * rNeck * gnNeck
     vVessel = vVessel + vRoofCone
@@ -718,7 +719,7 @@ Private Sub PreChecks()
     Note "gooseneck level piece: " & Fmt(levLen) & " m to x = +-" & Fmt(xLevEnd) & " m; falling piece: " & Fmt(descLen) & " m at " & Fmt(GN_DESC_DEG) & _
          " deg below the horizontal to the leg's top at x = +-" & Fmt(xGnLeg) & " m, z = " & Fmt(zLegTop) & " m"
     Note "gooseneck legs: vertical, " & Fmt(legLen) & " m, then the elbow " & Fmt(elbLen) & " m leaning " & Fmt(GN_ELBOW_DEG) & _
-         " deg back (-y) to the mouth's centre at x = +-" & Fmt(xGnLeg) & " m, y = " & Fmt(yMouth) & " m, z = " & Fmt(zGnOut) & " m (outlet faces, horizontal cut)"
+         " deg back to the mouth's centre at x = +-" & Fmt(xGnLeg) & " m, y = " & Fmt(yMouth) & " m, z = " & Fmt(zGnOut) & " m (outlet faces, horizontal cut)"
     Note "tertiary air: duct D " & Fmt(D_TA) & " m, tangential, axis at x = " & Fmt(xTA) & _
          " m, z = " & Fmt(zTA) & " m, face at y = " & Fmt(yTAEnd) & " m, " & Fmt(vTA) & _
          " m3 outside the vessel"
@@ -859,7 +860,7 @@ Private Sub Build()
         PutJointCut cuts, 1, jC, mC, -1#
         MitrePiece planeYoff, uSignO, vSignO, False, q0, q1, rGn, cuts, 2, PI * rGn * rGn * descLen, "3 falling piece"
         ' the leg: from above node C down to its mitre with the elbow
-        d4(0) = 0#: d4(1) = -Sin(elbAng): d4(2) = -Cos(elbAng)
+        d4(0) = 0#: d4(1) = GN_LEAN_Y * Sin(elbAng): d4(2) = -Cos(elbAng)
         jE(0) = sg * xGnLeg: jE(1) = 0#: jE(2) = zElb
         BisectorOf d3, d4, mjE
         q0(0) = jC(0) - eC * d3(0): q0(1) = 0#: q0(2) = jC(2) - eC * d3(2)
@@ -2143,6 +2144,7 @@ Private Sub CheckExtremes(body As SldWorks.Body2)
     want(3) = xBoxMax
     If yTAEnd < want(1) Then want(1) = yTAEnd                        ' the tertiary air duct's face may reach further
     want(4) = yFuelMax: want(5) = zGnApex
+    If GN_LEAN_Y > 0 And yMouth + rGn / Cos(elbAng) > want(4) Then want(4) = yMouth + rGn / Cos(elbAng)     ' the elbow's mouth reaches further
     For a = 0 To 5
         If Abs(b(a) - want(a)) > 0.01 Then
             Fail "the solid's " & nm(a) & " is " & Fmt(b(a)) & " m but should be " & Fmt(want(a)) & " m."

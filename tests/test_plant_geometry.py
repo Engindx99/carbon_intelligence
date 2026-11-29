@@ -85,9 +85,9 @@ class TheDerivedValuesAreTodaysTest(unittest.TestCase):
         self.near(gn["D_neck"], 4.950, 0.001)
         self.near(gn["neck"], 2.475, 0.001)          # 0.5 neck D (the ILC reference images, 28 Nov 2026)
         self.near(cal["h_roof"], 1.067, 0.001)       # 50 deg roof cone, R 3.370 -> r_neck 2.475
-        self.near(gn["x_leg"], 6.120, 0.001)         # R + r_leg + 1 m (leg_calciner_gap); 30 Nov 2026: the elbows lean back (-y), C5 stands behind, its barrel outboard
+        self.near(gn["x_leg"], 10.030, 0.001)         # R + r_leg + 4.91 m (leg_calciner_gap, 30 Nov 2026: the arm and the falling piece equal, 7 m, so the legs stand 10 m out); the elbows lean back (-y), C5 behind, barrel outboard
         self.near(gn["y_off"], 0.0, 1e-12)
-        self.near(gn["z_end"], 35.522, 0.001)        # the mouth centre: C5 roof plane (c5_over_tertiary_air 12.0 since 30 Nov 2026)
+        self.near(gn["z_end"], 31.522, 0.001)        # the mouth centre: C5 roof plane (c5_over_tertiary_air 8.0 since 30 Nov 2026, meal min_slope 45)
         self.near(gn["outlet_area"], 13.606, 0.001)  # pi r^2 / cos 45 deg
 
     def test_the_gooseneck_pieces(self):
@@ -434,9 +434,9 @@ class TheCalcinerSolidIsTheSourcesTest(unittest.TestCase):
             (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[7], gn["overlap_neck_arm"], "neck x arm"),
             (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[8], gn["overlap_arms"], "arm x arm"),
             (self.num(r"gooseneck arms: 2 arms D # m rising at # deg from the vertical, axis # m \(starting # m behind the neck\'s top centre\) to the mitre node at x = \+-# m, z = # m; crown z = # m \(neck x arm # m3, arms # m3, all # m3 shared\)")[9], gn["overlap_all"], "all three"),
-            (self.num(r"gooseneck legs: vertical, # m, then the elbow # m leaning # deg away from the calciner to the mouth\'s centre at x = \+-# m, z = # m \(outlet faces, horizontal cut\)")[0], gn["leg"], "leg length"),
-            (self.num(r"gooseneck legs: vertical, # m, then the elbow # m leaning # deg away from the calciner to the mouth\'s centre at x = \+-# m, z = # m \(outlet faces, horizontal cut\)")[2], gn["elbow_angle"], "elbow lean"),
-            (self.num(r"gooseneck legs: vertical, # m, then the elbow # m leaning # deg away from the calciner to the mouth\'s centre at x = \+-# m, z = # m \(outlet faces, horizontal cut\)")[4], gn["z_end"], "legs' end z"),
+            (self.num(r"gooseneck legs: vertical, # m, then the elbow # m leaning # deg back to the mouth\'s centre at x = \+-# m, y = # m, z = # m \(outlet faces, horizontal cut\)")[0], gn["leg"], "leg length"),
+            (self.num(r"gooseneck legs: vertical, # m, then the elbow # m leaning # deg back to the mouth\'s centre at x = \+-# m, y = # m, z = # m \(outlet faces, horizontal cut\)")[2], gn["elbow_angle"], "elbow lean"),
+            (self.num(r"gooseneck legs: vertical, # m, then the elbow # m leaning # deg back to the mouth\'s centre at x = \+-# m, y = # m, z = # m \(outlet faces, horizontal cut\)")[5], gn["z_end"], "legs' end z"),
             (x_ta, ta["x"], "tertiary air x"),
             (z_ta, ta["z"], "tertiary air z"),
             (y_ta, ta["y_end"], "tertiary air face y"),
@@ -1913,7 +1913,7 @@ class TheMealPipesFallInTheTowerTest(unittest.TestCase):
         # C4 and C5: were ~27 and ~30 deg with the tower past the gooseneck's arms
         s = {q["name"]: q["slopes"][-1] for q in self.r if q["string"] == 1}
         self.assertGreater(s["C4"], 60.0)
-        self.assertGreater(s["C5"], 55.0)
+        self.assertGreater(s["C5"], lo)
 
     def test_six_pipes_a_string_mirrored(self):
         one = [q for q in self.r if q["string"] == 1]

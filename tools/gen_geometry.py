@@ -215,6 +215,7 @@ def calciner_bas(g):
         src("GN_DESC_DEG", gn["descent_angle"], "the falling piece's angle below the horizontal, node B to the leg's top C"),
         src("GN_SETBACK_OVER_D", gn["arm_setback_over_D_leg"], "an arm's axis starts this far behind the neck's top centre, x leg D"),
         src("GN_ELBOW_DEG", gn["elbow_angle"], "the elbow's lean from the vertical, away from the calciner"),
+        der("GN_LEAN_Y", -round(math.cos(math.radians(pg.v(g["layout"]["kiln_turn_deg"])))), "the elbows' lean in the solid's y: back (plant -y), through the kiln line's turn (layout.kiln_turn_deg)", digits=0),
         src("GN_ELBOW_LEN", gn["elbow_length"], "the elbow's axis, the leg's mitre to the mouth's centre (the mouth is the horizontal cut at C5's roof)"),
         der("GN_X_LEG", pg.gooseneck(g)["x_leg"], "the legs' axes, x (over C5's axis, plant_geometry.tower_x5)"),
         der("GN_OVERLAP_NECK_ARM", pg.gooseneck(g)["overlap_neck_arm"], "neck x one arm, m3 (grid, plant_geometry.py)"),
