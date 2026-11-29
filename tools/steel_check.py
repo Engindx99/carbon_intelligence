@@ -237,6 +237,73 @@ def _match_ring_links(frame, short=2.0):
     return n
 
 
+def _unify_rings(frame, segs):
+    """One support ring, one section: the platform members that join up at a floor (a cyclone's ring, the twin
+    C1's two rings with the run between them) all take the largest section of the group that every member
+    still clears the equipment in. Sizing had given each side its own (HEB500, HEM600, BOX800 side by side:
+    the ring's top surface and depth stepped at every joint). Returns how many members changed."""
+    order, nodes = LADDER["platform"], frame["nodes"]
+    plat = [m for m in frame["members"] if m["role"] == "platform"]
+    par = {}
+
+    def find(x):
+        par.setdefault(x, x)
+        while par[x] != x:
+            par[x] = par[par[x]]
+            x = par[x]
+        return x
+    for m in plat:
+        par[find(m["n1"])] = find(m["n2"])
+    groups = {}
+    for m in plat:
+        groups.setdefault((m["id"][:2], find(m["n1"])), []).append(m)
+    n = 0
+    for ms in groups.values():
+        top = max(order.index(m["section"]) for m in ms)
+        for k in range(top, -1, -1):
+            if all(_fits(frame, m, order[k], segs) for m in ms):
+                for m in ms:
+                    if m["section"] != order[k]:
+                        m["section"] = order[k]
+                        n += 1
+                break
+    return n
+
+
+def _unify_lines(frame, segs):
+    """The beams on one straight line of a floor (a perimeter side, a grid line wall to wall) take one section,
+    the largest of them that all still clear the equipment in: a line is one run of one profile, not
+    IPE500, HEB500 and HEM600 end to end. Returns how many members changed."""
+    order, nodes = LADDER["beam"], frame["nodes"]
+    groups = {}
+    for m in frame["members"]:
+        if m["role"] != "beam":
+            continue
+        a, b = nodes[m["n1"]], nodes[m["n2"]]
+        if abs(a[2] - b[2]) > 1e-6:
+            continue
+        if abs(a[1] - b[1]) < 1e-6:                      # along x
+            key = (m["id"][:2], round(a[2], 3), "x", round(a[1], 1))
+        elif abs(a[0] - b[0]) < 1e-6:                    # along y
+            key = (m["id"][:2], round(a[2], 3), "y", round(a[0], 1))
+        else:
+            continue
+        groups.setdefault(key, []).append(m)
+    n = 0
+    for ms in groups.values():
+        if len(ms) < 2 or any(m["section"] not in order for m in ms):
+            continue
+        top = max(order.index(m["section"]) for m in ms)
+        for k in range(top, -1, -1):
+            if all(_fits(frame, m, order[k], segs) for m in ms):
+                for m in ms:
+                    if m["section"] != order[k]:
+                        m["section"] = order[k]
+                        n += 1
+                break
+    return n
+
+
 def _fits(frame, m, section, segs):
     """Does member m, in `section`, still clear the equipment? A section that grows into a pipe or a
     volute is not an option: the tower is geometry here, statics is out of scope (user, 29 Nov 2026),
@@ -262,6 +329,8 @@ def size_frame(frame, loads, g, limit=0.9, max_iter=25):
                     up += 1
         up += _match_x_pairs(frame, lambda m, sec: _fits(frame, m, sec, segs))
         up += _match_ring_links(frame)
+        up += _unify_rings(frame, segs)
+        up += _unify_lines(frame, segs)
         if not up:
             break
     return frame, check(frame, loads, g)

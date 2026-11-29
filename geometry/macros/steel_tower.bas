@@ -41,7 +41,7 @@ Const LINE_KEY As String = "2500"
 ' From geometry/plant_geometry.yaml through geometry/plant_geometry.py;
 ' change the source and run: python3 tools/gen_geometry.py
 Const N_MEMBERS                    As Double  = 496          ' members in the part [derived]
-Const V_TOTAL                      As Double  = 1435.4145    ' envelope volume of all members [m3] [derived]
+Const V_TOTAL                      As Double  = 1520.8882    ' envelope volume of all members [m3] [derived]
 ' END GENERATED
 
 Const OUT_ROOT As String = "C:\Users\engin\carbon_intelligence\geometry\output\"
