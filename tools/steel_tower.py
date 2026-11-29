@@ -41,12 +41,15 @@ def equipment_loads(g):
         x, y = cols[s]
         z = lay["z_dust"][s] + c["H_cone"]
         loads.append(("C%d" % s, (x, y, z), c))
-    # the twin C1 stands over C2's column, one d_c1 either side along x
+    # the twin C1: the twin part's origin (a dust-outlet level), the two C1 axes
+    # +-spacing/2 along the part's turned local axis (row 0 of its rotation)
     c1 = pg.cyclone(g, "C1")
-    x2, y2 = cols[2]
-    z1 = lay["z_dust"][1] + c1["H_cone"]
+    twin = next(q for q in pg.tower_placement(g)["parts"] if q["name"] == "C1_twin_1")
+    half = 0.5 * pg.c1_twin(g)["spacing"]
+    ux, uy = twin["R"][0][0], twin["R"][0][1]
+    z1 = twin["o"][2] + c1["H_cone"]
     for n, sgn in (("C1a", -1.0), ("C1b", 1.0)):
-        loads.append((n, (x2 + sgn * lay["d_c1"], y2, z1), c1))
+        loads.append((n, (twin["o"][0] + sgn * half * ux, twin["o"][1] + sgn * half * uy, z1), c1))
     out = []
     for s, sign in ((1, 1.0), (2, -1.0)):
         for name, (x, y, z), c in loads:

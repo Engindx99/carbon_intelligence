@@ -77,3 +77,15 @@ class FrameTest(unittest.TestCase):
     def test_each_load_sits_on_a_support_ring(self):
         rings = [m for m in self.f["members"] if m["role"] == "platform"]
         self.assertGreaterEqual(len(rings), 4 * len(st.equipment_loads(self.g)))
+
+
+class C1TwinPlacementTest(unittest.TestCase):
+
+    def test_c1_pair_is_centred_on_the_twin_part_and_one_spacing_apart(self):
+        g = pg.load()
+        twin = next(q for q in pg.tower_placement(g)["parts"] if q["name"] == "C1_twin_1")
+        by = {l["name"]: l for l in st.equipment_loads(g) if l["string"] == 1}
+        a, b = by["C1a"]["xyz"], by["C1b"]["xyz"]
+        self.assertAlmostEqual(0.5 * (a[0] + b[0]), twin["o"][0], places=6)
+        self.assertAlmostEqual(0.5 * (a[1] + b[1]), twin["o"][1], places=6)
+        self.assertAlmostEqual(((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5, pg.c1_twin(g)["spacing"], places=6)
