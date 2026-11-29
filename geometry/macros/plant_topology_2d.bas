@@ -121,7 +121,6 @@ Const C1_Y_JOIN                    As Double  = 7.096472     ' C1 outlet Y: the 
 Const C1_Y_NECK                    As Double  = 1.527351     ' C1 outlet Y: the neck, joint to bend [derived]
 Const C1_Y_R                       As Double  = 7.636753     ' C1 outlet Y: the bend's centreline R [derived]
 Const C1_Y_DN                      As Double  = 3.054701     ' C1 outlet Y: the neck's bore, D_x x sqrt 2 [derived]
-Const C1_Y_END_Z                   As Double  = 0#           ' C1 outlet Y: the down pipe's mouth (mill), over the ground [derived]
 Const STAGE_GAP                    As Double  = 1#           ' [schematic, plant_topology.md]
 Const ZIG_DX                       As Double  = 6.802848     ' outer column outboard of the inner: the widest riser's offset [derived]
 Const DUST_OVER_ROOF               As Double  = 0.5          ' C4..C2's dust outlet over the roof below [schematic, plant_topology.md]
@@ -1576,12 +1575,7 @@ Private Sub C1OutletY(ByVal side As String, ByVal xm As Double, ByVal k As Long)
     LineM xm + a, zj, xm + a, zc
     ArcM xm, zc, a, 0#, PI
     AwayMark xm, zc, 0.35 * a
-    ' the level run goes away behind the tower, a second bend turns it down: the down pipe ("at kuyrugu")
-    ' falls behind the tower from the bend's foot to the mill's mouth
-    LineM xm - a, zc - C1_Y_R, xm - a, C1_Y_END_Z
-    LineM xm + a, zc - C1_Y_R, xm + a, C1_Y_END_Z
-    LineM xm - a, C1_Y_END_Z, xm + a, C1_Y_END_Z
-    If k = 0 Then mill = "to Petrokok VRM (behind the tower)" Else mill = "to Hammadde VRM (behind the tower)"
+    If k = 0 Then mill = "to Petrokok VRM (behind)" Else mill = "to Hammadde VRM (behind)"
     LabelM xm + a + 0.6, zc + 0.6, mill, 0#
     Note "-- gas: C1 " & side & " outlet Y -> " & mill
 End Sub

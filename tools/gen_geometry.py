@@ -334,7 +334,6 @@ def drawing_bas(g):
         der("C1_Y_NECK", pg.c1_outlet_y(g)["neck_length"], "C1 outlet Y: the neck, joint to bend"),
         der("C1_Y_R", pg.c1_outlet_y(g)["elbow_R"], "C1 outlet Y: the bend's centreline R"),
         der("C1_Y_DN", pg.c1_outlet_y(g)["D_neck"], "C1 outlet Y: the neck's bore, D_x x sqrt 2"),
-        der("C1_Y_END_Z", pg.c1_outlet_y_drop(g)["z_end"], "C1 outlet Y: the down pipe's mouth (mill), over the ground"),
         src("STAGE_GAP", lay["stage_gap"]),
         der("ZIG_DX", L["column_offset"], "outer column outboard of the inner: the widest riser's offset"),
         src("DUST_OVER_ROOF", lay["dust_over_roof"], "C4..C2's dust outlet over the roof below"),
