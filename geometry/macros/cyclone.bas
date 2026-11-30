@@ -70,6 +70,7 @@ Const RISER_IN_STUB_OVER_D         As Double  = 1#           ' [model, preheater
 Const D_RISER_SRC                  As Double  = 3.15         ' R1 inner D = C2's D_x [derived]
 Const BOX_WIDTH_OVER_D             As Double  = 2.16         ' dispersion box width, x the feed pipe's D [model, calciner/calciner.md]
 Const BOX_DEPTH_OVER_D             As Double  = 1.25         ' its back face out past the wall, x D [model, calciner/calciner.md]
+Const BOX_WALL_T                   As Double  = 0.174        ' C1's riser branch wall (R1's stack) outside the bore: the depth counts from the casing's outer face (the pipe stands outside the steel) [derived]
 Const BOX_BACK_H_OVER_D            As Double  = 0#           ' its back face's height, x D [model, calciner/calciner.md]
 Const BOX_SLOPE_DEG                As Double  = 60#          ' its floor ramp to the horizontal [model, calciner/calciner.md]
 Const BOX_PIPE_RISE                As Double  = 1#           ' its vertical meal pipe over the box's top [model, calciner/calciner.md]
@@ -1199,7 +1200,7 @@ Private Sub Derive()
         Fail "the dispersion box (width " & Fmt(boxW) & " m) does not fit on the riser (D " & Fmt(2# * rRiser) & " m)."
     End If
     boxRin = Sqr(rRiser * rRiser - 0.25 * boxW * boxW)
-    boxRout = rRiser + BOX_DEPTH_OVER_D * FEED_W
+    boxRout = rRiser + BOX_WALL_T + BOX_DEPTH_OVER_D * FEED_W     ' the depth counts from the casing's outer face (R1's lining)
     boxRp = boxRout - 0.5 * BOX_DEPTH_OVER_D * FEED_W
     boxH = boxBackH + (boxRout - rRiser) * boxTan
     boxMidZ = zFeed
@@ -1703,7 +1704,7 @@ Private Sub RiserPreChecks()
     If RISER_ABOVE_FEED <= 0.5 * boxH Or RISER_BELOW_FEED <= 0.5 * boxH Then
         Fail "the dispersion box (" & Fmt(boxH) & " m high) does not fit between the riser's bend and its inlet face."
     End If
-    If boxRp - rFeedPipe <= rRiser Then Fail "the dispersion box's meal pipe reaches into the riser."
+    If boxRp - rFeedPipe <= rRiser + BOX_WALL_T Then Fail "the dispersion box's meal pipe reaches into the riser's wall."
     If BOX_WIDTH_OVER_D <= 0# Or BOX_DEPTH_OVER_D <= 0# Or BOX_BACK_H_OVER_D < 0# Or BOX_PIPE_RISE <= 0# Or _
        BOX_SLOPE_DEG <= 0# Or BOX_SLOPE_DEG >= 90# Then Fail "the BOX_* sizes have to be positive and the slope between 0 and 90 deg."
     If zRiserBot <= 0# Then

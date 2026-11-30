@@ -32,3 +32,21 @@ TBD (riser katısı yok).
 ## Derived Properties
 
 Ekipman hacmi ve duvar alanı Geometrik Ölçüler'deki tabloda (hat başına bir riser). Twin'in ön ısıtıcı kademesi bunları kullanır ([fluid_volumes.md](../fluid_volumes.md)).
+
+
+## Refrakter (30 Kasım 2026)
+
+R4, beslediği siklonun (C4) duvar yığınını taşır (kullanıcı kararı, 30 Kasım 2026; yaml `risers.R4.lining_of`, `plant_geometry.riser_lining`). Duvar, riser akış çapının (Ø3.250 m, sıcak yüz) dışına eklenir; kalınlıklar yaml `cyclones.C4.lining_*` alanlarından gelir.
+
+| Katman | Kalınlık | Malzeme |
+|---|---|---|
+| Sıcak yüz | 180 mm | alkaliye dayanıklı LCC (k 1.9) |
+| Kalsiyum silikat levha | 100 mm | k 0.13 W/(m K) |
+| Çelik gövde sacı | 10 mm | k 45 W/(m K) |
+| Toplam / çelik gövde dış çapı | 290 mm / 3.830 m | |
+
+- **Kaynak:** riser için kaynaklı kalınlık bulunamadı (`source: model`). RHI Magnesita çimento astar konsepti (EMEA 2019) riser kanalını castable + yalıtım levhası + keçe, ankrajlı (duvar 16/m², tavan 25/m²) gösterir, kalınlık vermez; katmanlar siklonunkiyle aynıdır. Riser'ın gazı C4'e giren gazdır; twin kademesi (riser + siklon) tek yığın kullanır.
+- **Açıklık:** C4 çelik gövdesi ile riser çelik gövdesi arası 1.448 m (kolon aralığı 6.803 m değişmedi; yalnızca rapor).
+- **Katı:** `riser_wall.bas` (`python3 tools/sw_run.py riser_wall_solid.r4`) → `geometry/output/2500/riser_wall_R4.SLDPRT/.step`, C4'in kendi çerçevesinde (C4 yuvasına oturur). Katman hacimleri castable 27.811, levha 16.698, çelik 1.719 m³ (SolidWorks'te doğrulandı). Alt uç C5'in çatı dış yüzü (z -0.160 m, C4 çerçevesi), üst uç seviye kanalın yüzü x = -2.000 m (C4'in cyclone_wall'u oradan başlar).
+- **Bilinen boşluk:** eğik tabanın yüzün önündeki gönye kaması astarlanmadı; cyclone_wall'un taban katmanları o akış hacminde duruyor (0.472 m³).
+- **Dışarıda:** ankrajlar, birikme, genleşme derzleri, geçişin ve eğik kanalın aşınma astarı.

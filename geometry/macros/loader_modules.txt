@@ -4,6 +4,7 @@ pid
 calciner calciner_solid
 calciner_wall calciner_wall_solid
 cyclone_wall cyclone_wall_solid
+riser_wall riser_wall_solid
 cyclone cyclone_solid
 c1_twin c1_twin_solid
 plant_topology_2d topology_drawing

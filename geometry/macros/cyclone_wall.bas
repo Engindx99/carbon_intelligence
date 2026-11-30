@@ -26,8 +26,8 @@ Attribute VB_Name = "cyclone_wall"
 ' the exported part. Each layer's volume, outer box and closedness are checked
 ' against the generated values.
 '
-' Not modelled: anchors, expansion joints, the riser's and the inclined
-' duct's linings (C4 / C5 CFD stubs), buildup on the hot face, the bull-nose's
+' Not modelled: anchors, expansion joints (the risers' and the inclined
+' ducts' linings are riser_wall.bas's), buildup on the hot face, the bull-nose's
 ' and the cone's thicker abrasion linings, the vortex finder.
 '
 ' SI ONLY. The SolidWorks API is always metres and radians.

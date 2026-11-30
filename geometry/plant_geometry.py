@@ -166,6 +166,18 @@ def _cyclone_lining(node, name, R):
             "D_outer": 2.0 * (R + t_ca + t_bd + t_sh)}
 
 
+def riser_lining(g, k, D=None):
+    """R(k)'s wall (yaml risers.R<k>.lining_of: the cyclone it feeds, C(k); user, 30 Nov 2026):
+    that cyclone's castable, board and steel casing, radii outward from the riser's bore D (its
+    hot face; default R2-R4 C(k+1)'s D_x, R1 C2's D_x; R1's twin branches pass their own D)."""
+    name = v(g["risers"][f"R{k}"]["lining_of"])
+    if D is None:
+        D = cyclone(g, f"C{k + 1}")["D_vortex"]
+    out = _cyclone_lining(g["cyclones"][name], name, 0.5 * D)
+    out["of"] = name
+    return out
+
+
 # ======================================================================
 # Calciner and gooseneck
 # ======================================================================
@@ -548,6 +560,213 @@ def cyclone_wall_solids(g, name):
         layers.append({"name": name_k, "volume": vols[k] - vols[k - 1] - v_cut, "t_in": ts[k - 1], "t_out": ts[k]})
     return {"lining": ln, "solids": solids, "layers": layers, "footprint": fp, "r_vortex_outer": r_vf,
             "z_roof": z_roof, "H_inlet": H, "volume_flow": vols[0]}
+
+
+def riser_wall_solids(g, k):
+    """R(k)'s wall (k = 2, 3, 4; riser_wall.bas) in C(k)'s own frame (cyclone.bas's: z up from the dust
+    outlet, the level duct's face at x = -L, its middle at y = y_mid), the stack of the cyclone it feeds
+    (riser_lining, yaml risers.R<k>.lining_of), as nested solids S_0 (the flow volume) .. S_3 (offset
+    outward, mitred, by the castable, + board, + steel) and the layers L_k = S_k - S_(k-1).
+
+    S_t is the riser's cylinder (radius r + t, from z_bot up to the inclined roof offset by t) united with
+    the inclined duct: its side outline in the plane y = y_mid (the riser's axis, up to the roof, the
+    roofs' mitre, the level roof, down the duct's face x = -L, the inclined floor back), every line moved
+    t outward, intersected with its plan outline (the riser's width, the taper, the duct's W; the side
+    lines moved t outward). Two joints are cut square:
+      top     x = -L, the face C(k)'s cyclone_wall leaves open (its level duct is that wall's): the
+              inclined floor's mitre wedge in front of the face (flow under the level floor) is NOT
+              lined here, and cyclone_wall's floor layers stand in it (overlap_front, reported);
+      bottom  z_bot = C(k+1)'s roof outer face (its roof z + its stack), so the riser's layers stand on
+              that cyclone's roof layers; through the roof the vortex finder (cast steel) carries on.
+    Volumes are exact (piecewise-linear width x height, Simpson per piece; the cylinder's part under the
+    roof plane is its axis height times the disc by symmetry)."""
+    c, cb = cyclone(g, f"C{k}"), cyclone(g, f"C{k + 1}")
+    D = cb["D_vortex"]
+    L = layout(g)
+    ri = riser_inlet(g, f"C{k}", D, L["column_offset"])
+    ln = riser_lining(g, k, D)
+    if abs(ln["thickness"] - c["lining"]["thickness"]) > 1e-12:
+        raise ValueError(f"R{k} is lined as {ln['of']}, its cyclone is C{k}: riser_wall_solids builds the fed cyclone's stack")
+    a = math.radians(v(g["cyclone_domain"]["riser_duct_slope_deg"]))
+    ta, ca = math.tan(a), math.cos(a)
+    z_roof, H, W, Lf = c["height"], c["H_inlet"], c["W_inlet"], ri["level"]
+    xr, ym, r = ri["x"], ri["y"], 0.5 * D
+    w0 = max(D, W)
+    z_seam = z_roof - ri["drop"]                                  # the inclined floor on the riser's axis
+    z_bot = z_seam - L["riser_vertical"][k] + cb["lining"]["thickness"]
+    ts = [0.0, ln["castable_t"], ln["castable_t"] + ln["board_t"], ln["thickness"]]
+    x_face = -Lf
+
+    def floor(x, t):
+        return z_roof - 0.5 * H + (x + Lf) * ta - 0.5 * H / ca - t / ca
+
+    def roof(x, t):
+        return z_roof - 0.5 * H + (x + Lf) * ta + 0.5 * H / ca + t / ca
+
+    # the flow's plan: half-width w0/2 to the riser's front, the taper to W/2 at the roofs' mitre
+    x_rm0 = -Lf - 0.5 * H * math.tan(0.5 * a)
+    x1, y1, x2, y2 = xr + r, 0.5 * w0, x_rm0, 0.5 * W
+    solids = []
+    for t in ts:
+        rho = r + t
+        x_rm = -Lf + (0.5 * H + t) * (1.0 - 1.0 / ca) / ta       # roof_t meets the level roof z_roof + t
+        side = [(xr, floor(xr, t)), (xr, roof(xr, t)), (x_rm, z_roof + t), (x_face, z_roof + t), (x_face, floor(x_face, t))]
+        h0, h1 = y1 + t, y2 + t
+        if w0 > W + 1e-12:
+            dx, dy = x2 - x1, y2 - y1
+            n = (-dy / math.hypot(dx, dy), dx / math.hypot(dx, dy))   # outward (+y side)
+            px, py = x1 + t * n[0], y1 + t * n[1]                     # a point of the moved taper line
+            xa = px + (h0 - py) * dx / dy                             # where it meets y = h0
+            xb = px + (h1 - py) * dx / dy                             # and y = h1
+        else:
+            xa = xb = xr
+        if not (xr <= xa <= xb <= x_face):
+            raise ValueError(f"R{k}, t = {t}: the plan's corners {xa:.3f}, {xb:.3f} are out of order")
+        if xr + rho > x_rm or roof(xr + rho, t) > z_roof + t + 1e-9:
+            raise ValueError(f"R{k}, t = {t}: the riser's front reaches past the roofs' mitre")
+        plan = [(xr, h0), (xa, h0), (xb, h1), (x_face, h1), (x_face, -h1), (xb, -h1), (xa, -h0), (xr, -h0)]
+
+        def hw(x):
+            if x <= xa:
+                return h0
+            if x >= xb:
+                return h1
+            return h0 + (h1 - h0) * (x - xa) / (xb - xa)
+
+        def depth(x):
+            return min(roof(x, t), z_roof + t) - floor(x, t)
+
+        br = sorted({xr, xa, xb, x_rm, x_face})
+        duct = 0.0
+        for lo, hi in zip(br[:-1], br[1:]):
+            if hi > lo:
+                f = [2.0 * hw(x) * depth(x) for x in (lo + 1e-12, 0.5 * (lo + hi), hi - 1e-12)]
+                duct += (hi - lo) / 6.0 * (f[0] + 4.0 * f[1] + f[2])
+        vol = (math.pi * rho * rho * (roof(xr, t) - z_bot) + duct
+               - 0.5 * math.pi * rho * rho * (H + 2.0 * t) / ca)
+        solids.append({
+            "t": t, "rho": rho, "side": side, "plan": [(x, ym + y) for x, y in plan],
+            # the roof plane (offset t): three points of it, on the riser's axis and D/2 aside / back
+            "roof_pts": [(xr + rho, ym, roof(xr + rho, t)), (xr - rho, ym, roof(xr - rho, t)), (xr, ym + rho, roof(xr, t))],
+            "z_top": z_roof + t,
+            "box": (xr - rho, ym - max(rho, h0), z_bot, x_face, ym + max(rho, h0), z_roof + t),
+            "volume": vol,
+        })
+    layers = [{"name": nm, "volume": solids[i]["volume"] - solids[i - 1]["volume"], "t_in": ts[i - 1], "t_out": ts[i]}
+              for i, nm in enumerate(("castable", "board", "steel_shell"), start=1)]
+    # cyclone_wall's floor layers in the flow's mitre wedge in front of the face (x = -L .. the floors'
+    # corner, W wide): the inclined floor under the level floor, at most the cyclone's whole stack deep
+    T3 = c["lining"]["thickness"]
+    x_fm0 = -Lf + 0.5 * H * math.tan(0.5 * a)
+    xs = np.linspace(x_face, x_fm0, 2001)
+    over = np.clip((z_roof - H) - np.array([floor(x, 0.0) for x in xs]), 0.0, T3)
+    overlap_front = float(W * np.trapz(over, xs))
+    return {"k": k, "of": ln["of"], "lining": ln, "D": D, "x_r": xr, "y_mid": ym, "x_face": x_face,
+            "z_bot": z_bot, "z_seam": z_seam, "slope_deg": math.degrees(a), "solids": solids, "layers": layers,
+            "overlap_front": overlap_front, "volume_flow": solids[0]["volume"]}
+
+
+def c1_feed_box(g, z_bottom=0.0):
+    """C1's riser branch's dispersion box (cyclone.bas RISER_ON): on the branch's bore, for the c1_feed_width
+    pipe, its depth counted from the casing's outer face (wall_t = R1's stack, C1's: user, 30 Nov 2026, so the
+    meal pipe stands outside the steel, as the calciner's since d11a302)."""
+    br = c1_branch(g)
+    return dispersion_box(g, 0.5 * br["D"], v(g["cyclone_domain"]["c1_feed_width"]), z_bottom,
+                          wall_t=riser_lining(g, 1, br["D"])["thickness"])
+
+
+def riser_wall_r1_solids(g):
+    """R1's wall (riser_wall.bas r1; user, 30 Nov 2026) in the twin's frame (c1_twin.bas: z from the C1 dust
+    outlets, x across the pair, mirror plane x = 0, y the inlet ducts' direction), C1's stack (riser_lining 1).
+    R1's flow S_0 as pieces whose union it is: the trunk (C2's outlet pipe and R1's stub, from C2's roof up to
+    the Y), the Y's two legs (ruled lofts, R1's top to each branch's floor), and per C1 (A at +x, B its mirror)
+    the straight branch, its 90 deg bend, the transition loft (round -> the duct's rectangle) and a stub past
+    the inlet face. S_k = the union of the pieces each offset outward by T_k (the offset of a union is the union of
+    the offsets, so the Y's crotch is never offset as a concave edge), cut by two planes: z_cut, C2's roof outer
+    face (its roof + its stack), and y_face, C1's inlet face, where C1's cyclone_wall starts. In SolidWorks
+    (30 Nov 2026) Body2.MakeOffset gives nothing on a solid and the outward shell of the whole union is refused,
+    so each piece is offset as itself + its outward shell, kept in its own slab (between its joint planes; the
+    stubs are not offset), and a torus of tube 0.99 T_k round each kinked joint (R1's top, the branches' floors,
+    the transitions' round ends) fills the offset's round there. The shell is mitred where the true offset is
+    round: kept in the slabs, the mitre stands at most T (1 / cos(theta) - 1) past it on a ring at those joints
+    (theta the kink: 29 deg at the legs' tops, 0.155 T measured), and the rectangle's corners stay mitred, as
+    cyclone_wall's are. The dispersion boxes and their meal pipes are cut out of the layers
+    (box): the box's wedge from the branch's axis out, the pipe from the box's top up.
+
+    S_0's volume: closed form but for the transitions (a loft between a circle and a rectangle: between the two
+    end prisms); the legs' union by z, the two circles' union area (lens) at each level."""
+    tw, br, L = c1_twin(g), c1_branch(g), layout(g)
+    c1, c2 = cyclone(g, "C1"), cyclone(g, "C2")
+    duct = cyclone_duct_inlet(g, "C1")
+    if abs(duct["slope_deg"]) > 1e-9:
+        raise ValueError("riser_wall_r1_solids: C1's inlet duct is not level; the bend is built at 90 deg")
+    ln = riser_lining(g, 1)
+    r1, rb, Rb = 0.5 * r1_D(g), 0.5 * br["D"], br["bend_R"]
+    b, yb = tw["branch_half"], tw["y_branch"]
+    z_split, z_branch, z_bend = tw["z_split"], tw["z_branch"], br["z_bend"]
+    z_roof2 = L["z_dust"][2] + c2["height"] - L["z_dust"][1]
+    z_cut = z_roof2 + c2["lining"]["thickness"]
+    S2 = tw["spacing"] / 2.0
+    ce_x, ce_y, ce_z = duct["face_centre"]                  # C1 frame; C1 A -> twin: (S/2 - y, x)
+    y_face = ce_x
+    x_c = S2 - ce_y                                          # the duct's middle, twin x (= b)
+    W, H = c1["W_inlet"], c1["H_inlet"]
+    y_trans = y_face - br["transition"]                      # the bend's end / the transition's round end
+    y_axis = y_trans                                         # the bend's axis: along x through (y_axis, z_bend)
+    if abs(x_c - b) > 1e-9 or abs(yb + Rb - y_axis) > 1e-9 or abs(z_bend + Rb - ce_z) > 1e-9:
+        raise ValueError("riser_wall_r1_solids: the branch, bend and duct do not line up")
+    ts = [0.0, ln["castable_t"], ln["castable_t"] + ln["board_t"], ln["thickness"]]
+    ext = 0.5                                                # pieces run past the cut planes by more than T_3
+
+    # the dispersion box (cyclone.bas, wall_t 0) on each branch's -y side (C1 frame -x), mid height at z_feed
+    bx = c1_feed_box(g)
+    z0 = br["z_feed"] - 0.5 * bx["height"]
+    z1 = br["z_feed"] + 0.5 * bx["height"]
+    box_side = [(yb, z0), (yb - rb, z0), (yb - bx["rho_out"], z1 - bx["back_h"])]
+    if bx["back_h"] > 1e-4:
+        box_side.append((yb - bx["rho_out"], z1))
+    box_side.append((yb, z1))
+    pipe_y = yb - bx["rho_pipe"]
+    pipe_in = bx["rho_pipe"] - 0.5 * bx["D"] - (rb + ln["thickness"])   # < 0: the pipe stands in the wall
+
+    # S_0's volume, the cut flow (z >= z_cut, y <= y_face)
+    v_trunk = math.pi * r1 * r1 * (z_split - z_cut)
+    zs = np.linspace(0.0, 1.0, 4001)
+    def union2(s):
+        r = r1 + (rb - r1) * s
+        dc = 2.0 * b * s                                     # the two centres apart
+        if dc >= 2.0 * r:
+            return 2.0 * math.pi * r * r
+        a = 2.0 * r * r * math.acos(dc / (2.0 * r)) - 0.5 * dc * math.sqrt(4.0 * r * r - dc * dc)
+        return 2.0 * math.pi * r * r - a
+    v_legs = (z_branch - z_split) * float(np.trapz([union2(q) for q in zs], zs))
+    v_branch = 2.0 * math.pi * rb * rb * (z_bend - z_branch)
+    v_bend = 2.0 * math.pi * rb * rb * 0.5 * math.pi * Rb
+    v_tr = (2.0 * br["transition"] * min(math.pi * rb * rb, W * H), 2.0 * br["transition"] * max(math.pi * rb * rb, W * H))
+    v0 = v_trunk + v_legs + v_branch + v_bend
+    # the layers, a thin-shell estimate: the tubes exact (annuli, Pappus), the lofts their mean perimeter x length
+    def ann(r, t0, t1):
+        return math.pi * ((r + t1) ** 2 - (r + t0) ** 2)
+    per_tr = 0.5 * (2.0 * math.pi * rb + 2.0 * (W + H))
+    est = []
+    for k in (1, 2, 3):
+        t0, t1 = ts[k - 1], ts[k]
+        legs = 2.0 * math.hypot(z_branch - z_split, b) * math.pi * (r1 + rb) * (t1 - t0)
+        e = (ann(r1, t0, t1) * (z_split - z_cut) + legs + 2.0 * ann(rb, t0, t1) * (z_bend - z_branch + 0.5 * math.pi * Rb)
+             + 2.0 * per_tr * br["transition"] * (t1 - t0))
+        est.append(e)
+    T3 = ts[3]
+    box = (-(b + rb + T3), yb - r1 - T3, z_cut, b + rb + T3, y_face, ce_z + 0.5 * H + T3)
+    return {
+        "lining": ln, "ts": ts, "r1": r1, "rb": rb, "Rb": Rb, "b": b, "yb": yb,
+        "z_split": z_split, "z_branch": z_branch, "z_bend": z_bend, "z_roof2": z_roof2, "z_cut": z_cut,
+        "z_lo": z_cut - ext, "y_face": y_face, "y_hi": y_face + ext, "y_trans": y_trans,
+        "duct": {"x0": x_c - 0.5 * W, "x1": x_c + 0.5 * W, "z0": ce_z - 0.5 * H, "z1": ce_z + 0.5 * H, "zc": ce_z},
+        "feed_box": {"side": box_side, "width": bx["width"], "z_top": z1, "pipe_y": pipe_y, "pipe_r": 0.5 * bx["D"],
+                     "pipe_rise": bx["pipe_rise"], "pipe_in_wall": pipe_in},
+        "volume_flow": v0 + 0.5 * (v_tr[0] + v_tr[1]), "volume_flow_lo": v0 + v_tr[0], "volume_flow_hi": v0 + v_tr[1],
+        "layer_estimate": est, "box": box,
+    }
 
 
 def chord_integral(r, R, centre=0.0, n=400):
@@ -3971,6 +4190,11 @@ def riser_inlet(g, name, D_riser=None, offset=None):
     if off < least - 1e-9:
         raise ValueError(f"{name}: a riser {off:.3f} m off its axis is closer than its elbow or the barrel allow "
                          f"(needs {least:.3f})")
+    # casing to casing (report only): C(name)'s lining and its riser's, which takes the stack of the cyclone it feeds,
+    # C(name); None for C5's leg (the gooseneck, not a riser R<k>)
+    rk = f"R{name[1:]}"
+    clear_outer = (off - R - 0.5 * D - c["lining"]["thickness"] - riser_lining(g, int(name[1:]), D)["thickness"]
+                   if rk in g["risers"] else None)
     x_j = math.sqrt(off * off - y_d * y_d)       # the riser axis back from x = 0
     run = x_j - s["length"]                       # riser axis back from the duct face
     el = riser_elbow(run, D, W, H, slope, taper)
@@ -3980,6 +4204,7 @@ def riser_inlet(g, name, D_riser=None, offset=None):
         "D": D,
         "offset": off,
         "clearance": off - R - 0.5 * D,
+        "clearance_outer": clear_outer,
         "x": -x_j,
         "y": y_d,
         "run": run,
@@ -5115,6 +5340,7 @@ def stage_riser(g, k):
     duct = {"length": r["level"], "volume": r["duct_volume"], "wall_area": r["duct_wall_area"]}
     out = _sum(_pipe(c["D_vortex"], L["riser_vertical"][k]), trans, duct)
     out["riser"] = r
+    out["lining"] = riser_lining(g, k, c["D_vortex"])
     return out
 
 
@@ -5143,6 +5369,8 @@ def r1_path(g):
     )
     out["branch"] = branch
     out["branches"] = n
+    out["lining"] = riser_lining(g, 1, D1)                 # the trunk (C2's outlet rise: D2 = D1, no reducer)
+    out["branch_lining"] = riser_lining(g, 1, br["D"])
     return out
 
 
@@ -5207,6 +5435,7 @@ def twin_sections(g=None):
             "riser_volume": r["volume"],
             "riser_wall_area": r["wall_area"],
             "riser_height": h,
+            "riser_lining_of": r["lining"]["of"],                   # yaml risers.R<k>.lining_of
         })
 
     c5 = cyclone(g, "C5")

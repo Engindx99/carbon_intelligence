@@ -165,6 +165,7 @@ def cyclone_bas(g):
     out += [
         src("BOX_WIDTH_OVER_D", b["width_over_D_feed"], "dispersion box width, x the feed pipe's D"),
         src("BOX_DEPTH_OVER_D", b["depth_over_D_feed"], "its back face out past the wall, x D"),
+        der("BOX_WALL_T", pg.c1_feed_box(g)["wall_t"], "C1's riser branch wall (R1's stack) outside the bore: the depth counts from the casing's outer face (the pipe stands outside the steel)"),
         src("BOX_BACK_H_OVER_D", b["back_height_over_D_feed"], "its back face's height, x D"),
         src("BOX_SLOPE_DEG", b["floor_slope_deg"], "its floor ramp to the horizontal"),
         src("BOX_PIPE_RISE", b["pipe_rise"], "its vertical meal pipe over the box's top"),
@@ -903,7 +904,7 @@ def c1_twin_bas(g):
     L = pg.layout(g)
     rb = 0.5 * br["D"]
     # the dispersion box's back face, out along -x of the C1 frame (cyclone.bas: its width is D = c1_feed_width)
-    tip = -(br["x"] + pg.dispersion_box(g, rb, pg.v(d["c1_feed_width"]), 0.0)["rho_out"])
+    tip = -(br["x"] + pg.c1_feed_box(g)["rho_out"])
     return [
         der("R1_D", pg.r1_D(g), "R1 bore = C2's D_x"),
         src("TWIN_GAP", lay["c1_twin_gap"], "the branches' walls apart"),
@@ -1458,6 +1459,91 @@ def steel_tower_bas(g):
             der("V_TOTAL", sum(float(r[16]) for r in recs), "envelope volume of all members [m3]", digits=4)]
 
 
+def riser_wall_bas(g):
+    """riser_wall.bas: for R2, R3 and R4 the nested solids S_0 .. S_3 of
+    plant_geometry.riser_wall_solids() in C(k)'s frame -- per solid the cylinder's radius, the side outline
+    (x, z in the plane y = y_mid), the roof cap's outline (the cylinder clipped by the inclined roof), the plan
+    outline (x, y on the plane z = z_bot) -- the layers' volumes and the outer boxes."""
+    out = []
+    for k in (2, 3, 4):
+        w = pg.riser_wall_solids(g, k)
+        n = f"R{k}"
+        ln = w["lining"]
+        out += [
+            der(f"{n}_XR", w["x_r"], f"the riser's axis, x (C{k}'s frame) [m]"),
+            der(f"{n}_YM", w["y_mid"], "the riser's axis and the duct's middle, y [m]"),
+            der(f"{n}_XFACE", w["x_face"], f"the level duct's face: the joint with C{k}'s cyclone_wall [m]"),
+            der(f"{n}_ZBOT", w["z_bot"], f"the layers' foot: C{k + 1}'s roof outer face [m]"),
+            der(f"{n}_T1", ln["castable_t"], f"castable ({w['of']}'s stack) [m]"),
+            der(f"{n}_T2", ln["castable_t"] + ln["board_t"], "castable + board [m]"),
+            der(f"{n}_T3", ln["thickness"], "castable + board + steel casing [m]"),
+        ]
+        for i, S in enumerate(w["solids"]):
+            xr, rho = w["x_r"], S["rho"]
+            m = rho + 1.0
+            zr = [q[2] for q in S["roof_pts"][:2]]                   # roof at xr + rho, xr - rho
+            slope = (zr[0] - zr[1]) / (2.0 * rho)
+            cap = [(xr - m, w["z_bot"] - 1.0), (xr + m, w["z_bot"] - 1.0),
+                   (xr + m, zr[0] + slope * (m - rho)), (xr - m, zr[1] - slope * (m - rho))]
+            out += [
+                der(f"{n}_RHO{i}", rho, f"S_{i}: the cylinder's radius [m]"),
+                der(f"{n}_ZTOP{i}", S["z_top"], f"S_{i}: the level roof, offset [m]"),
+                Const(f"{n}_SIDE{i}", ",".join(_fx6(q) for pt in S["side"] for q in pt),
+                      f"S_{i}: the side outline x, z (plane y = y_mid)", kind="String"),
+                Const(f"{n}_CAP{i}", ",".join(_fx6(q) for pt in cap for q in pt),
+                      f"S_{i}: the roof cap x, z (the cylinder under the inclined roof)", kind="String"),
+                Const(f"{n}_PLAN{i}", ",".join(_fx6(q) for pt in S["plan"] for q in pt),
+                      f"S_{i}: the plan outline x, y (plane z = z_bot)", kind="String"),
+                Const(f"{n}_BOX{i}", ",".join(_fx6(q) for q in S["box"]),
+                      f"S_{i}: outer box x0, y0, z0, x1, y1, z1", kind="String"),
+            ]
+        for L, key in zip(w["layers"], ("CASTABLE", "BOARD", "STEEL")):
+            out.append(der(f"{n}_V_{key}", L["volume"], f"{L['name']}: S_k - S_(k-1) [m3]"))
+    # R1 (plant_geometry.riser_wall_r1_solids): pieces offset by Body2.MakeOffset, in the twin's frame
+    w = pg.riser_wall_r1_solids(g)
+    ts, d, fb = w["ts"], w["duct"], w["feed_box"]
+    out += [
+        der("R1_T1", ts[1], "castable (C1's stack) [m]"),
+        der("R1_T2", ts[2], "castable + board [m]"),
+        der("R1_T3", ts[3], "castable + board + steel casing [m]"),
+        der("R1_RT", w["r1"], "the trunk's (R1's) bore radius [m]"),
+        der("R1_RB", w["rb"], "a branch's bore radius [m]"),
+        der("R1_RBEND", w["Rb"], "the branch bend's centreline radius [m]"),
+        der("R1_B", w["b"], "each branch from the mirror plane, x [m]"),
+        der("R1_YB", w["yb"], "the trunk's and the branches' axes, y [m]"),
+        der("R1_ZLO", w["z_lo"], "the trunk's sketch, past the cut [m]"),
+        der("R1_ZCUT", w["z_cut"], "the foot: C2's roof outer face [m]"),
+        der("R1_ZSPLIT", w["z_split"], "R1's top: the Y starts [m]"),
+        der("R1_ZBRANCH", w["z_branch"], "the branches' floor: the Y ends [m]"),
+        der("R1_ZBEND", w["z_bend"], "the bends start [m]"),
+        der("R1_YTRANS", w["y_trans"], "the bends end, the transitions start (the bend's axis), y [m]"),
+        der("R1_YFACE", w["y_face"], "C1's inlet face: the joint with its cyclone_wall, y [m]"),
+        der("R1_YHI", w["y_hi"], "the stubs past the face, y [m]"),
+        der("R1_DX0", d["x0"], "C1 A's duct: x min [m]"),
+        der("R1_DX1", d["x1"], "x max [m]"),
+        der("R1_DZ0", d["z0"], "z min [m]"),
+        der("R1_DZ1", d["z1"], "z max [m]"),
+        der("R1_DZC", d["zc"], "its centre, z [m]"),
+        Const("R1_BOX_SIDE", ",".join(_fx6(q) for pt in fb["side"] for q in pt),
+              "the dispersion box's hole tool y, z (plane x = +-b), from the branch's axis out", kind="String"),
+        der("R1_BOX_W", fb["width"], "its width across, x [m]"),
+        der("R1_BOX_ZTOP", fb["z_top"], "its top: the meal pipe stands on it [m]"),
+        der("R1_PIPE_Y", fb["pipe_y"], "the meal pipe's axis, y [m]"),
+        der("R1_PIPE_R", fb["pipe_r"], "its radius [m]"),
+        der("R1_PIPE_RISE", fb["pipe_rise"], "its rise over the box [m]"),
+        der("R1_V0_LO", w["volume_flow_lo"], "S_0 (cut) at least: the transitions as their smaller end prism [m3]"),
+        der("R1_V0_HI", w["volume_flow_hi"], "S_0 (cut) at most: the larger end prism [m3]"),
+    ]
+    for key, e in zip(("CASTABLE", "BOARD", "STEEL"), w["layer_estimate"]):
+        out.append(der(f"R1_EST_{key}", e, "thin-shell estimate of the layer, before the feed holes [m3]"))
+    x0, y0, z0, x1, y1, z1 = w["box"]
+    for i, t in enumerate(ts):
+        dt = ts[3] - t
+        out.append(Const(f"R1_BOX{i}", ",".join(_fx6(q) for q in (x0 + dt, y0 + dt, z0, x1 - dt, y1, z1 - dt)),
+                         f"S_{i}: outer box x0, y0, z0, x1, y1, z1", kind="String"))
+    return out
+
+
 TARGETS = {
     "steel_tower.bas": steel_tower_bas,
     "cooler.bas": cooler_bas,
@@ -1465,6 +1551,7 @@ TARGETS = {
     "kiln_wall.bas": kiln_wall_bas,
     "calciner_wall.bas": calciner_wall_bas,
     "cyclone_wall.bas": cyclone_wall_bas,
+    "riser_wall.bas": riser_wall_bas,
     "kiln_rotax.bas": kiln_rotax_bas,
     "cooler_body.bas": cooler_body_bas,
     "meal_pipes.bas": meal_pipes_bas,

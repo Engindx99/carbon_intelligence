@@ -1075,8 +1075,10 @@ DEFAULT_WALL_STACKS = {
     #       lower stages: HWI, Calderys).
     #   calcium-silicate board 0.13 W/(m K): as the calciner's / TAD's.
     #   steel casing 45 W/(m K).
-    # The stage's riser takes its cyclone's stack (the risers' own
-    # linings are not sourced; their gas is the stage's). Excluded:
+    # The stage's riser takes its cyclone's stack: yaml risers.R<k>.
+    # lining_of = C<k>, the cyclone it feeds (user, 30 Nov 2026; no
+    # source gives a riser lining, its gas is the stage's; plant_
+    # geometry.riser_lining). Excluded:
     # anchors, build-up, the bull-nose's and the cone's thicker abrasion
     # linings, the vortex finder (cast steel segments, not lined).
     "preheater_C1": {

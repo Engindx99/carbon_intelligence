@@ -36,7 +36,8 @@ plant:
 # castable on anchors (fireclay upper stages; alkali-resistant LCC in C4/C5, Calderys / HWI), a calcium-silicate board
 # behind it (Hoganas: 38-76 mm upper stages, 40-150 mm in thick designs; chosen for a shell <= 100 C, Vesuvius preheater
 # case), the steel casing. Not lined: the vortex finder (heat-resistant cast steel or ceramic segments, its 0.08 m wall
-# stays). Not in the stack: anchors, buildup, the bull-nose's and the cone's thicker abrasion linings, the risers' linings.
+# stays). Not in the stack: anchors, buildup, the bull-nose's and the cone's thicker abrasion linings. The risers carry
+# the stack of the cyclone they feed (risers.R<k>.lining_of below).
 cyclones:
   C1:
     per_string:        {value: 2,    unit: "-",   source: published,    doc: preheater/cyclone_C1.md}
@@ -171,6 +172,20 @@ cyclone_domain:
 # risers are not this plant's). No riser bore is written here; the
 # paths are derived: plant_geometry.stage_riser / r1_path.
 # ---------------------------------------------------------------------
+# The risers' wall (user, 30 Nov 2026: refractory in the risers; R(k) takes the stack of the cyclone it FEEDS, C(k)):
+# outward from the riser's flow bore (its hot face; R2-R4 C(k+1)'s D_x, R1 C2's D_x and the twin branches' D), the
+# castable, board and steel casing of cyclones.C<k>.lining_* (plant_geometry.riser_lining). No source gives a riser
+# lining: the vendor figures found (150-200 mm, ifactoryapp) are not reliable, and the RHI Magnesita cement lining
+# concept (EMEA 2019) shows the riser duct as castable + insulation board + felt on anchors (16 / m2 walls, 25 / m2
+# roof) without thicknesses, the same layers as the cyclones'. The riser's gas is the gas entering C(k), so the twin
+# stage (riser + cyclone) has one stack. Not in the stack: anchors, build-up, expansion joints, the transition's and
+# inclined duct's abrasion linings.
+risers:
+  R1: {lining_of: {value: C1, unit: "-", source: model, doc: preheater/riser_R1.md}}
+  R2: {lining_of: {value: C2, unit: "-", source: model, doc: preheater/riser_R2.md}}
+  R3: {lining_of: {value: C3, unit: "-", source: model, doc: preheater/riser_R3.md}}
+  R4: {lining_of: {value: C4, unit: "-", source: model, doc: preheater/riser_R4.md}}
+
 
 # ---------------------------------------------------------------------
 # Calciner (ILC), PF5000, and its Y gooseneck

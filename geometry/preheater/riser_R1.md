@@ -109,3 +109,21 @@ CFD domenindeki riser hacmi (volütlü C1): dirsek 12.62 m³ (90°) + düz riser
 (loft, makro log'u) + oluk 0.370 m³ ≈ 45.5 m³. C1 + riser domeni **265.10 m³** (riser'sız C1
 219.59 m³). Eski yarıklı domen 250.2 m³ idi (95°'lik dirsek 13.32 m³, geçiş ~4.2 m³); yatay stub ve
 2.5 m'lik besleme altıyla 242.65 m³.
+
+
+## Refrakter (30 Kasım 2026)
+
+R1, beslediği siklonun (C1) duvar yığınını taşır (kullanıcı kararı, 30 Kasım 2026; yaml `risers.R1.lining_of`, `plant_geometry.riser_lining`). Duvar, riser akış çapının (Ø3.150 m, sıcak yüz) dışına eklenir; kalınlıklar yaml `cyclones.C1.lining_*` alanlarından gelir.
+
+| Katman | Kalınlık | Malzeme |
+|---|---|---|
+| Sıcak yüz | 114 mm | şamot castable (k 1.2) |
+| Kalsiyum silikat levha | 50 mm | k 0.13 W/(m K) |
+| Çelik gövde sacı | 10 mm | k 45 W/(m K) |
+| Toplam / çelik gövde dış çapı | 174 mm / 3.498 m | |
+
+- **Kaynak:** riser için kaynaklı kalınlık bulunamadı (`source: model`). RHI Magnesita çimento astar konsepti (EMEA 2019) riser kanalını castable + yalıtım levhası + keçe, ankrajlı (duvar 16/m², tavan 25/m²) gösterir, kalınlık vermez; katmanlar siklonunkiyle aynıdır. Riser'ın gazı C1'e giren gazdır; twin kademesi (riser + siklon) tek yığın kullanır. Twin C1 kollarında (Ø2.227 m) aynı yığın: çelik dış çapı 2.575 m.
+- **Katı:** `riser_wall.bas r1` (`python3 tools/sw_run.py riser_wall_solid.r1`) → `geometry/output/2500/riser_wall_R1.SLDPRT/.step`, twin çerçevesinde (C1_twin ile aynı). Gövde (C2 çatısının dış yüzünden Y'ye), Y'nin iki bacağı, iki kol, iki 90° dirsek ve iki geçiş; her parça kendisi + dışa kabuğu olarak ofsetlendi ve kendi dilimiyle kırpıldı, kırık bağlantılara (R1 tepesi, kol tabanları, geçişlerin yuvarlak uçları) tor eklendi; C1 giriş yüzünde (C1'in cyclone_wall'u oradan başlar) kesildi. Farin kutusu ve borusu katmanlardan delindi. Katman hacimleri (hat başına, delikler çıkmış): castable 30.533, levha 14.253, çelik 2.916 m³; S_0 158.32 m³ (kapalı form aralığı 156.42–160.36).
+- **Yaklaşıklık:** SolidWorks kabuğu keskin kenarda gönyeli, gerçek ofset yuvarlak: kırık bağlantılarda bir halka boyunca en çok ~0.155 T fazla (bacak tepesinde 29° kırık; çelik dış yüzde ~2.7 cm). Dikdörtgen uçta köşeler gönyeli (cyclone_wall'unki gibi).
+- **Farin kutusu (30 Kasım 2026):** derinlik çelik gövdenin dış yüzünden sayılır (`plant_geometry.c1_feed_box`, `wall_t` = R1 yığını 0.174 m; cyclone.bas `BOX_WALL_T`), kalsinatördeki gibi (d11a302): boru iç kenarı çeliğin 0.075 m dışında, kutu 1.30 → 1.60 m yüksek, arka yüz kol ekseninden 2.038 m. CFD C1_riser, C1_twin (ve C1_twin_m) yeniden kuruldu; C1 CFD'si sonda yeniden çözülecek.
+- **Dışarıda:** ankrajlar, birikme, genleşme derzleri, geçişin aşınma astarı.

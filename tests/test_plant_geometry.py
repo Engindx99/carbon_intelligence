@@ -2252,3 +2252,74 @@ class TheCycloneWallSolidIsTheSourcesTest(unittest.TestCase):
                 box = [float(x) for x in m.group(1).split(",")]
                 self.assertAlmostEqual(box[3], max(S["rev"][-3][0], max(x for x, _ in S["prism"])), places=5)
                 self.assertAlmostEqual(box[5], S["z_hi"], places=5)
+
+
+class TheRiserWallIsItsFedCyclonesStackTest(unittest.TestCase):
+    """riser_wall.bas (user, 30 Nov 2026): R(k) lined with C(k)'s stack, nested solids S_0 .. S_3."""
+
+    @staticmethod
+    def _inside(poly, a, b):
+        """points (a, b) inside the polygon: even-odd ray casting (the plan's taper corner is reflex)"""
+        P = np.asarray(poly)
+        inside = np.zeros(np.shape(a), dtype=bool)
+        for (x0, y0), (x1, y1) in zip(P, np.roll(P, -1, axis=0)):
+            if y0 == y1:
+                continue
+            cross = (b >= min(y0, y1)) & (b < max(y0, y1))
+            xi = x0 + (b - y0) * (x1 - x0) / (y1 - y0)
+            inside ^= cross & (a < xi)
+        return inside
+
+    def test_volumes_are_the_solids(self):
+        """the closed-form S_t volume against a Monte Carlo count of its definition"""
+        g = pg.load()
+        rng = np.random.default_rng(7)
+        for k in (2, 4):
+            w = pg.riser_wall_solids(g, k)
+            c = pg.cyclone(g, f"C{k}")
+            a = math.radians(w["slope_deg"])
+            zr, H, Lf = c["height"], c["H_inlet"], -w["x_face"]
+            for S in (w["solids"][0], w["solids"][3]):
+                x0, y0, z0, x1, y1, z1 = S["box"]
+                P = rng.uniform((x0, y0, z0), (x1, y1, z1), (400_000, 3))
+                x, y, z = P.T
+                t = S["t"]
+                roof = zr - 0.5 * H + (x + Lf) * math.tan(a) + 0.5 * H / math.cos(a) + t / math.cos(a)
+                cyl = ((x - w["x_r"]) ** 2 + (y - w["y_mid"]) ** 2 <= S["rho"] ** 2) & (z <= roof)
+                duct = self._inside(S["plan"], x, y) & self._inside(S["side"], x, z)
+                got = (x1 - x0) * (y1 - y0) * (z1 - z0) * float(np.mean(cyl | duct))
+                with self.subTest(riser=k, t=t):
+                    self.assertAlmostEqual(got / S["volume"], 1.0, delta=0.01)
+
+    def test_layers_are_the_fed_cyclones_and_stand_on_the_roof_below(self):
+        g = pg.load()
+        lay = pg.layout(g)
+        for k in (2, 3, 4):
+            w = pg.riser_wall_solids(g, k)
+            c, cb = pg.cyclone(g, f"C{k}"), pg.cyclone(g, f"C{k + 1}")
+            with self.subTest(riser=k):
+                self.assertEqual(w["of"], f"C{k}")
+                self.assertAlmostEqual(w["lining"]["thickness"], c["lining"]["thickness"], places=12)
+                self.assertAlmostEqual(w["z_bot"], w["z_seam"] - lay["riser_vertical"][k] + cb["lining"]["thickness"], places=9)
+                self.assertTrue(all(L["volume"] > 0.0 for L in w["layers"]))
+                self.assertAlmostEqual(sum(L["volume"] for L in w["layers"]),
+                                       w["solids"][3]["volume"] - w["solids"][0]["volume"], places=9)
+
+
+class TheR1WallIsC1sStackOnR1sPiecesTest(unittest.TestCase):
+    """riser_wall.bas r1: R1's pieces line up with the twin solid, C1's stack, S_0's bounds."""
+
+    def test_pieces_and_stack(self):
+        g = pg.load()
+        w = pg.riser_wall_r1_solids(g)
+        tw, br = pg.c1_twin(g), pg.c1_branch(g)
+        self.assertEqual(w["lining"]["of"], "C1")
+        self.assertAlmostEqual(w["ts"][3], pg.cyclone(g, "C1")["lining"]["thickness"], places=12)
+        self.assertAlmostEqual(w["b"], tw["branch_half"], places=9)
+        self.assertAlmostEqual(w["z_split"], tw["z_split"], places=9)
+        self.assertAlmostEqual(w["z_bend"] + w["Rb"], w["duct"]["zc"], places=9)
+        self.assertAlmostEqual(w["y_face"] - w["y_trans"], br["transition"], places=9)
+        # the foot on C2's roof layers: C2's roof (twin frame) + its stack
+        self.assertAlmostEqual(w["z_cut"] - w["z_roof2"], pg.cyclone(g, "C2")["lining"]["thickness"], places=9)
+        self.assertLess(w["volume_flow_lo"], w["volume_flow_hi"])
+        self.assertTrue(all(e > 0.0 for e in w["layer_estimate"]))

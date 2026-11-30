@@ -184,6 +184,17 @@ class Preheater:
             A += float(st["riser_wall_area"])
             H = max(H, float(st["riser_height"]))
 
+            # The riser's wall shares the stage's one stack (below):
+            # the yaml must give it the stage cyclone's lining
+            # (risers.R<k>.lining_of; user, 30 Nov 2026).
+            of = st.get("riser_lining_of")
+            if of is not None and str(of) != str(st["cyclone"]):
+                raise ValueError(
+                    f"preheater stage {i + 1}: its riser is lined as "
+                    f"{of}, its cyclone is {st['cyclone']}; the stage "
+                    "has one wall stack"
+                )
+
             V_stage[i] = strings * V
             A_stage[i] = strings * A
             H_stage[i] = H
@@ -236,7 +247,8 @@ class Preheater:
         #
         # One stack per stage, its cyclone's (physics/shell.py
         # "preheater_C1".."preheater_C4", thicknesses from the yaml:
-        # user, 30 Nov 2026); the stage's riser takes the same stack.
+        # user, 30 Nov 2026); the stage's riser takes the same stack
+        # (yaml risers.R<k>.lining_of = C<k>, checked above).
         self.stage_cyclone = stage_cyclone
         self.stage_stacks = [
             wall_stack(self.plant_cfg, f"{self.zone}_{c}")
