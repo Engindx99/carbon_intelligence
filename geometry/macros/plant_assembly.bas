@@ -404,6 +404,51 @@ Sub clash()
     swApp.CloseDoc doc.GetTitle
 End Sub
 
+' SolidWorks interference detection of the saved assembly, the tertiary air duct (the flow bore, its lining and shell, the bands, the
+' trestles) against every other part: python3 tools/sw_run.py plant_assembly.clash_ta. Writes plant_assembly_clash_ta.log: one line per
+' interfering pair with its volume, then the total. The duct's own bodies touch at faces (coincidence is not interference) and the part's
+' multibody interferences are left out; the trestle members overlap at their joints inside the part.
+Sub clash_ta()
+    Dim swApp As SldWorks.SldWorks, doc As SldWorks.ModelDoc2, asm As SldWorks.AssemblyDoc
+    Dim mgr As SldWorks.InterferenceDetectionMgr, ints As Variant, it As Object, cs As Variant
+    Dim e As Long, w As Long, i As Long, n As Long, fn As Integer
+    Dim outDir As String, a As String, b As String, tot As Double, txt As String
+    Set swApp = Application.SldWorks
+    outDir = OUT_ROOT & LINE_KEY & "\"
+    Set doc = swApp.OpenDoc6(outDir & "plant_assembly.SLDASM", swDocASSEMBLY, swOpenDocOptions_Silent, "", e, w)
+    If doc Is Nothing Then Exit Sub
+    Set asm = doc
+    Set mgr = asm.InterferenceDetectionManager
+    mgr.TreatCoincidenceAsInterference = False
+    mgr.TreatSubAssembliesAsComponents = True
+    mgr.IncludeMultibodyPartInterferences = False
+    mgr.MakeInterferingPartsTransparent = False
+    mgr.CreateFastenersFolder = False
+    mgr.IgnoreHiddenBodies = True
+    mgr.ShowIgnoredInterferences = False
+    mgr.UseTransform = True
+    ints = mgr.GetInterferences
+    If Not IsEmpty(ints) Then
+        For i = 0 To UBound(ints)
+            Set it = ints(i)
+            cs = it.Components
+            a = cs(0).Name2: b = cs(1).Name2
+            If InStr(a, "ta_duct") > 0 Or InStr(b, "ta_duct") > 0 Then
+                txt = txt & a & " x " & b & ": " & Format(it.Volume, "0.####") & " m3" & vbLf
+                tot = tot + it.Volume
+                n = n + 1
+            End If
+        Next i
+    End If
+    mgr.Done
+    fn = FreeFile
+    Open outDir & "plant_assembly_clash_ta.log" For Output As #fn
+    Print #fn, "ta_duct clashes: " & n & " pair(s), " & Format(tot, "0.####") & " m3" & vbLf & txt;
+    Close #fn
+    swApp.CloseDoc doc.GetTitle
+End Sub
+
+
 
 ' Close-up of the top of the tower round the twin C1 (SW frame x +-26, y 88..114, z -22..2 m): python3
 ' tools/sw_run.py plant_assembly.closeup_c1. Writes plant_assembly_closeup_c1_<view>.jpg next to the assembly.
