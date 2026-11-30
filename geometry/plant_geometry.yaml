@@ -153,6 +153,18 @@ calciner:
   # the effective bore: the shell x FLS calciner_eff_over_shell 3.08 / 3.29
   # (catalog.md) = 6.740426, set at 0.1 mm as the CFD solid was built
   D:                   {value: 6.7404, unit: m,   source: derived_from_reference, doc: calciner/calciner.md}
+  # The vessel's wall (user, 30 Nov 2026: refractory in the calciner), outward from the flow bore D (its hot face), one
+  # stack over the whole vessel (throat, cone, ring, cylinders, roof; no zone joint, as the kiln's): an alkali-resistant
+  # low-cement castable on anchors, a calcium-silicate board behind it, the steel casing. The 3.08 / 3.29 above IS a lining:
+  # Svensen et al. 2024 (arXiv 2405.03208, sec. 4), an FLS-size calciner of inner radius 3.08 m, 0.21 m alumina refractory
+  # and a 0.01 m shell (3.08 + 0.21 = 3.29); so D_shell is the refractory's cold face, (D_shell - D) / 2 = 0.2298 m the
+  # refractory, the steel outside it. Hoganas Borgestad cement brochure: calciner upper and lower sections 230 mm, shell
+  # ~135 C; insulation 64-150 mm (calcium-silicate / vermiculite board, insulating firebrick) behind a dense hot face.
+  # Refratechnik / Calderys: alkali-resistant LCC (40-60 % Al2O3) for the calciner. The board is what is left (derived),
+  # 0.0798 m, inside Hoganas' 64-150 mm. Not in the solid: anchors, expansion joints, the gooseneck's and the inlets' own linings
+  # (the twin's calciner zone takes in the gooseneck and gives its wall this same stack).
+  lining_castable_t:   {value: 0.150, unit: m,    source: model,        doc: calciner/calciner.md}   # the split of Hoganas' 230 mm: no source gives the castable alone
+  shell_t:             {value: 0.010, unit: m,    source: literature,   doc: calciner/calciner.md}   # Svensen et al. 2024
   # user, 29 Nov 2026: both straight cylinders 2 m longer each (PF5000's 30 m + 4 m);
   # the ring's fraction below is moved so each cylinder grows by exactly 2 m
   H:                   {value: 34.0, unit: m,     source: model,        doc: calciner/calciner.md}

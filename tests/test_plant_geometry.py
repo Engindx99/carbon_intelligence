@@ -2063,3 +2063,49 @@ class TheTertiaryDuctWallTest(unittest.TestCase):
             sd = b[f"ta_tower_{n}_saddle"]["box"]
             za = float(np.interp(0.5 * (sd[1] + sd[4]), ys, zs))
             self.assertLess(sd[5], za - lw["r_shell"])                                 # under the shell, not into it
+
+
+class TheCalcinerWallTest(unittest.TestCase):
+    """The calciner's wall (user, 30 Nov 2026): castable, board and steel shell outward from the flow bore D; D_shell is the
+    refractory's cold face (Svensen et al. 2024: 3.08 + 0.21 = 3.29), so the board is what is left between them."""
+
+    def setUp(self):
+        self.g = pg.load()
+        self.cal = pg.calciner(self.g)
+        self.w = pg.calciner_wall(self.g)
+
+    def test_the_layers_fill_the_shell_bore_gap(self):
+        ln, c = self.cal["lining"], self.g["calciner"]
+        self.assertAlmostEqual(ln["r_hot"], 0.5 * pg.v(c["D"]))
+        self.assertAlmostEqual(ln["castable_t"] + ln["board_t"], 0.5 * (pg.v(c["D_shell"]) - pg.v(c["D"])))
+        self.assertAlmostEqual(ln["r_shell_in"], 0.5 * pg.v(c["D_shell"]))
+        self.assertAlmostEqual(ln["r_shell"] - ln["r_shell_in"], pg.v(c["shell_t"]))
+        # Hoganas Borgestad: 64-150 mm of insulation behind a calciner's hot face
+        self.assertTrue(0.064 <= ln["board_t"] <= 0.150, ln["board_t"])
+
+    def test_the_layers_touch_and_the_cylinders_are_annuli(self):
+        L = self.w["layers"]
+        for a, b in zip(L[:-1], L[1:]):
+            self.assertEqual(a["outer"], b["inner"])                 # no gap, no overlap between layers
+        R, ln = self.cal["R"], self.cal["lining"]
+        for layer in L:
+            radii = {round(r, 9) for r, z in layer["outer"]}
+            self.assertIn(round(R + layer["t_out"], 9), radii)      # the straight cylinders: R + t
+        self.assertAlmostEqual(L[1]["r_max"], ln["r_shell_in"])
+        self.assertAlmostEqual(L[2]["r_max"], ln["r_shell"])
+
+    def test_the_volumes_against_a_dense_integral(self):
+        # pi (r_out^2 - r_in^2) dz on a fine z grid, independent of the frusta
+        z_top = self.w["z_top"]
+        z = np.linspace(0.0, z_top, 400001)
+        for layer in self.w["layers"]:
+            ro = np.interp(z, [p[1] for p in layer["outer"]], [p[0] for p in layer["outer"]])
+            ri = np.interp(z, [p[1] for p in layer["inner"]], [p[0] for p in layer["inner"]])
+            self.assertAlmostEqual(np.trapz(math.pi * (ro * ro - ri * ri), z), layer["volume"], delta=1e-4 * layer["volume"])
+            self.assertEqual(layer["section"][0][1], 0.0)
+            self.assertAlmostEqual(max(p[1] for p in layer["section"]), z_top)
+
+    def test_the_macro_block_is_the_geometry(self):
+        consts = _consts((MACROS / "calciner_wall.bas").read_text(encoding="latin-1"))
+        for layer in self.w["layers"]:
+            self.assertAlmostEqual(float(consts[f"V_{layer['name'].upper()}"]), layer["volume"], places=5)

@@ -743,6 +743,48 @@ class PlantWallStackTest(unittest.TestCase):
 
         self.assertAlmostEqual(cylinder.R_cond / planar.R_cond, 1.0, places=4)
 
+    def test_calciner_stack_is_the_yaml_lining(self):
+        """
+        The calciner's layers come from plant_geometry.calciner()
+        ["lining"] (cal: keys): castable + board fill (D_shell - D)/2
+        (Svensen et al. 2024), the steel outside.
+        """
+        from geometry import plant_geometry as pg
+
+        g = pg.load()
+        c = g["calciner"]
+        stack = wall_stack(None, "calciner")
+        self.assertEqual(
+            [layer.name for layer in stack.layers],
+            ["alkali-resistant LCC", "calcium-silicate board", "steel casing"],
+        )
+        self.assertAlmostEqual(
+            stack.thickness,
+            0.5 * (pg.v(c["D_shell"]) - pg.v(c["D"])) + pg.v(c["shell_t"]),
+        )
+
+    def test_calciner_skin_at_operating_temperature(self):
+        """
+        At a 900 C hot face (the calciner's gas) the lagged vessel's
+        skin lands near Hoganas Borgestad's ~135 C for a 230 mm
+        calciner lining, and the board's hot face stays inside a
+        1000 C class calcium-silicate board.
+        """
+        from geometry import plant_geometry as pg
+
+        R = pg.calciner(pg.load())["R"]
+        stack = wall_stack(None, "calciner")
+        geom = stack.geometry(r_inner=R, L_cell=34.0 / 20, L_char=34.0)
+        T_hf = 1173.15
+        R_total, T_s, _ = shell_closure(T_hf, geom, 300.0)
+        self.assertTrue(363.15 <= T_s <= 423.15, f"skin {T_s - 273.15:.1f} C")
+        castable = stack.layers[0]
+        R_castable = math.log((R + castable.thickness) / R) / (
+            2 * math.pi * castable.conductivity * geom.L_cell
+        )
+        T_board = T_hf - (T_hf - 300.0) / R_total * R_castable
+        self.assertLess(T_board, 1273.15, f"board hot face {T_board - 273.15:.0f} C")
+
     def test_config_can_override_a_stack(self):
 
         cfg = {

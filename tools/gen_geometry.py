@@ -1064,6 +1064,31 @@ def kiln_wall_bas(g):
     ]
 
 
+
+def calciner_wall_bas(g):
+    """calciner_wall.bas: the calciner's wall layers (plant_geometry.calciner_wall()): the
+    thicknesses, and per layer its closed (r, z) section "r,z,r,z,..." (revolved about z by
+    the macro), its outer radius, top and volume before the inlets' holes."""
+    c, w = g["calciner"], pg.calciner_wall(g)
+    ln = w["lining"]
+    out = [
+        src("CAL_D", c["D"], "the flow bore: the castable's hot face (calciner.bas D_VESSEL)"),
+        src("CAL_D_SHELL", c["D_shell"], "the refractory's cold face (Svensen et al. 2024)"),
+        src("CAL_CASTABLE_T", c["lining_castable_t"], "alkali-resistant LCC, hot face"),
+        der("CAL_BOARD_T", ln["board_t"], "calcium-silicate board: (D_shell - D) / 2 - castable"),
+        src("CAL_SHELL_T", c["shell_t"], "steel casing"),
+        der("CAL_Z_TOP", w["z_top"], "the wall's top: the neck's base (the gooseneck above, its wall not modelled) [m]"),
+    ]
+    for L in w["layers"]:
+        key = L["name"].upper()
+        out += [
+            der(f"V_{key}", L["volume"], f"{L['name']}, before the inlets' holes [m3]"),
+            der(f"R_{key}", L["r_max"], f"{L['name']}'s outer radius, max [m]"),
+            Const(f"SEC_{key}", ",".join(_fixed(q) for pt in L["section"] for q in pt),
+                  f"{L['name']}'s closed (r, z) section, outer up then inner down", kind="String"),
+        ]
+    return out
+
 KRX_CHUNKS = 20
 
 
@@ -1379,6 +1404,7 @@ TARGETS = {
     "cooler.bas": cooler_bas,
     "kiln.bas": kiln_bas,
     "kiln_wall.bas": kiln_wall_bas,
+    "calciner_wall.bas": calciner_wall_bas,
     "kiln_rotax.bas": kiln_rotax_bas,
     "cooler_body.bas": cooler_body_bas,
     "meal_pipes.bas": meal_pipes_bas,
@@ -1588,6 +1614,10 @@ def _calciner_rows(g):
     return [
         row_src("Gövde (shell) çapı", c["D_shell"]),
         row_src("Efektif iç çap", c["D"], note="7.20 × 3.08 / 3.29"),
+        row_src("Refrakter: alkaliye dayanıklı LCC (sıcak yüz)", c["lining_castable_t"]),
+        row_der("Refrakter: kalsiyum silikat levha", cal["lining"]["board_t"], "m", 4, "(gövde çapı − iç çap) / 2 − LCC"),
+        row_src("Çelik gövde sacı", c["shell_t"]),
+        row_der("Çelik gövde dış çapı", 2.0 * cal["lining"]["r_shell"], "m", 3, "gövde çapı + 2 × sac"),
         row_src("Gövde boyu (koni + silindir)", c["H"]),
         row_src("Alt koni duvar açısı (yatayla)", c["cone_angle"]),
         row_der("Boğaz çapı", cal["D_throat"], "m", 3, "literatür akışı / literatür hızı"),

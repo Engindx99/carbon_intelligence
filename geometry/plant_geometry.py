@@ -201,7 +201,19 @@ def calciner(g):
     a_ring_wall = 2.0 * math.pi * (R + r_c) * math.hypot(a_ring, R - r_c)
     a_roof = math.pi * (R + r_neck) * math.hypot(h_roof, R - r_neck)
 
+    # the wall (yaml lining_castable_t, shell_t): radii outward from the bore; D_shell is the
+    # refractory's cold face (Svensen et al. 2024), so the board is what is left between them
+    D_shell = v(c["D_shell"])
+    t_ca, t_sh = v(c["lining_castable_t"]), v(c["shell_t"])
+    t_bd = 0.5 * (D_shell - D) - t_ca
+    if t_bd <= 0.0:
+        raise ValueError(f"calciner: the castable ({t_ca} m) fills the whole refractory (D_shell - D) / 2 = {0.5 * (D_shell - D):.4f} m")
+    lining = {"r_hot": R, "r_board": R + t_ca, "r_shell_in": 0.5 * D_shell, "r_shell": 0.5 * D_shell + t_sh,
+              "castable_t": t_ca, "board_t": t_bd, "shell_t": t_sh}
+
     return {
+        "D_shell": D_shell,
+        "lining": lining,
         "h_roof": h_roof,
         "v_roof": v_roof,
         "z_neck_base": z_throat_top + H + roof_extra + h_roof,
@@ -232,6 +244,80 @@ def calciner(g):
         "D_tertiary_air": v(c["D_tertiary_air"]),
         "D_feed": v(c["D_feed"]),
     }
+
+
+def _offset_polyline(pts, t):
+    """A polyline in (r, z), z rising along it, offset t along its outward normal
+    (+r side: for a direction (dr, dz) the normal (dz, -dr)); each corner the two
+    offset lines' intersection (a mitre), the ends offset square."""
+    seg = []
+    for (r0, z0), (r1, z1) in zip(pts[:-1], pts[1:]):
+        L = math.hypot(r1 - r0, z1 - z0)
+        dr, dz = (r1 - r0) / L, (z1 - z0) / L
+        seg.append(((r0 + t * dz, z0 - t * dr), (dr, dz)))
+    out = [seg[0][0]]
+    for (p, d), (q, e) in zip(seg[:-1], seg[1:]):
+        den = d[0] * e[1] - d[1] * e[0]
+        s = ((q[0] - p[0]) * e[1] - (q[1] - p[1]) * e[0]) / den
+        out.append((p[0] + s * d[0], p[1] + s * d[1]))
+    (r0, z0), (r1, z1) = pts[-2], pts[-1]
+    L = math.hypot(r1 - r0, z1 - z0)
+    out.append((r1 + t * (z1 - z0) / L, z1 - t * (r1 - r0) / L))
+    return out
+
+
+def _clip_polyline(pts, z_lo, z_hi):
+    """The part of a z-rising polyline between z_lo and z_hi (the ends interpolated)."""
+    for (_, za), (_, zb) in zip(pts[:-1], pts[1:]):
+        if zb <= za:
+            raise ValueError("calciner wall: an offset profile does not rise monotonically in z")
+    if not pts[0][1] <= z_lo < z_hi <= pts[-1][1]:
+        raise ValueError(f"calciner wall: clip {z_lo}..{z_hi} outside the profile {pts[0][1]}..{pts[-1][1]}")
+
+    def r_at(z):
+        for (ra, za), (rb, zb) in zip(pts[:-1], pts[1:]):
+            if za <= z <= zb:
+                return ra + (rb - ra) * (z - za) / (zb - za)
+
+    return [(r_at(z_lo), z_lo)] + [p for p in pts if z_lo < p[1] < z_hi] + [(r_at(z_hi), z_hi)]
+
+
+def _revolved_volume(pts):
+    """The volume between the axis and a z-rising polyline (r, z) turned about it: its frusta."""
+    return sum(math.pi * (zb - za) / 3.0 * (ra * ra + ra * rb + rb * rb)
+               for (ra, za), (rb, zb) in zip(pts[:-1], pts[1:]))
+
+
+def calciner_wall(g):
+    """The vessel's wall as calciner_wall.bas builds it (yaml calciner.lining_castable_t,
+    shell_t; calciner()["lining"]): three layers of revolution, castable, board and
+    steel shell, each the region between the fluid profile (calciner.bas's revolve:
+    throat, cone, lower cylinder, ring, upper cylinder, roof cone, neck) offset
+    outward by its inner and its outer radius (mitred at the corners), from the
+    throat's foot (z = 0) to the neck's base, where the gooseneck (its own wall not
+    modelled) starts. Each layer: its closed (r, z) section (the outer
+    profile up, the inner down), which the macro revolves, and its volume
+    before the inlets' holes; the macro cuts those with the calciner's
+    fluid solid."""
+    cal = calciner(g)
+    ln = cal["lining"]
+    r_neck = gooseneck_neck_radius(g)
+    z_top = cal["z_neck_base"]
+    profile = [(cal["r_throat"], 0.0), (cal["r_throat"], cal["z_throat_top"]), (cal["R"], cal["z_cone_top"]),
+               (cal["R"], cal["z_ring"] - cal["h_ring"]), (cal["r_constriction"], cal["z_ring"]),
+               (cal["R"], cal["z_ring"] + cal["h_ring"]), (cal["R"], cal["z_roof"]), (r_neck, z_top),
+               (r_neck, z_top + 1.0)]
+    bounds = [0.0, ln["castable_t"], ln["castable_t"] + ln["board_t"],
+              ln["castable_t"] + ln["board_t"] + ln["shell_t"]]
+    layers = []
+    for name, t_in, t_out in zip(("castable", "board", "steel_shell"), bounds[:-1], bounds[1:]):
+        outer = _clip_polyline(_offset_polyline(profile, t_out), 0.0, z_top)
+        inner = _clip_polyline(_offset_polyline(profile, t_in), 0.0, z_top)
+        layers.append({"name": name, "t_in": t_in, "t_out": t_out, "outer": outer, "inner": inner,
+                       "section": outer + inner[::-1],
+                       "r_max": max(r for r, _ in outer),
+                       "volume": _revolved_volume(outer) - _revolved_volume(inner)})
+    return {"lining": ln, "profile": profile, "z_top": z_top, "layers": layers}
 
 
 def chord_integral(r, R, centre=0.0, n=400):

@@ -990,15 +990,39 @@ def shell_temperature_from_resistance(
 # wool or ceramic fibre, then a thin steel casing. That is why
 # their skin runs near 370-400 K while a kiln shell runs near
 # 550 K, and why they lose about a tenth of the flux per unit
-# area. Their thicknesses and k are NOT sourced yet, and they carry
-# no rho cp: those zones keep their lumped 3000 kg/m^3 x
-# 1000 J/(kg K) wall mass.
+# area. The preheater's and cooler's thicknesses and k are NOT
+# sourced yet; the calciner's are (below, and yaml calciner). None
+# of them carries rho cp: those zones keep their lumped
+# 3000 kg/m^3 x 1000 J/(kg K) wall mass.
 #
-# NOTE (Faz 3 / Faz 6 items 2-4): the calciner, preheater and
-# cooler still carry rotary-cylinder GEOMETRY (D = 4.2 m,
-# L = 25 m). Their stacks below are correct for what those
-# vessels are made of, but the area they are applied over is the
-# placeholder geometry. When those zones get their real geometry
+# CALCINER (user, 30 Nov 2026), hot face = the flow bore D. A
+# thickness "cal:<key>" is a key into plant_geometry.calciner()
+# ["lining"]: castable lining_castable_t, board = (D_shell - D)/2
+# minus the castable (D_shell the refractory's cold face: Svensen
+# et al. 2024, arXiv 2405.03208, 0.21 m refractory + 0.01 m shell
+# on R 3.08 m, the FLS 3.08/3.29), steel shell_t. Conductivities (a
+# constant over the layer, as the kiln's):
+#   alkali-resistant LCC 1.9 W/(m K): SIAM C 60 A/XF data sheet
+#       (60 % Al2O3 low-cement castable, alkali resistant), 1.9 at
+#       every temperature 400-1200 C.
+#   calcium-silicate board 0.13 W/(m K): as the TAD's (Promasil
+#       0.105 at 400 C, 0.145 at 600 C; Nichias SUPERTEMP 0.110 at
+#       500 C); the board's hot face runs near 800 C, inside a
+#       1000 C class board.
+#   steel casing 45 W/(m K): as the kiln shell.
+# Check: a 900 C hot face gives a skin near 100-110 C (plane wall,
+# still air); Hoganas Borgestad give ~135 C for a 230 mm calciner
+# lining. The twin's calciner zone takes in the gooseneck and gives
+# its wall this same stack (the solid, calciner_wall.bas, stops at the
+# neck's base). Excluded: anchors (metal bridges through the board),
+# the inlets' own linings, buildup on the hot face.
+#
+# NOTE (Faz 3 / Faz 6 items 2-4): the preheater and cooler still
+# carry rotary-cylinder GEOMETRY (D = 4.2 m, L = 25 m); the
+# calciner's D comes from the yaml (plant_geometry.twin_sections).
+# Their stacks below are correct for what those vessels are made
+# of, but the area they are applied over is the placeholder
+# geometry. When those zones get their real geometry
 # the r_inner and L_char passed into geometry() move with them;
 # nothing in this table has to change.
 # ======================================================
@@ -1026,9 +1050,9 @@ DEFAULT_WALL_STACKS = {
         "orientation": "vertical",
         "shell_emissivity": 0.85,       # painted casing
         "layers": [
-            ("castable refractory", 0.150, 1.20),
-            ("ceramic fibre", 0.100, 0.12),
-            ("steel casing", 0.012, 45.0),
+            ("alkali-resistant LCC", "cal:castable_t", 1.90),
+            ("calcium-silicate board", "cal:board_t", 0.13),
+            ("steel casing", "cal:shell_t", 45.0),
         ],
     },
 
@@ -1118,19 +1142,24 @@ def _kiln_wall(cfg):
 
 
 def _thickness(cfg, zone, thickness):
-    """A layer thickness: a number, or a key into the kiln lining."""
+    """A layer thickness: a number, a "tad:" / "cal:" key into the
+    tertiary duct's / calciner's lining, or a key into the kiln lining."""
 
     if not isinstance(thickness, str):
         return thickness
 
-    if thickness.startswith("tad:"):
+    if thickness.startswith(("tad:", "cal:")):
         from geometry import plant_geometry
 
-        lining = plant_geometry.tertiary_air_duct(plant_geometry.load())["lining"]
+        g = plant_geometry.load()
+        if thickness.startswith("tad:"):
+            what, lining = "tertiary duct", plant_geometry.tertiary_air_duct(g)["lining"]
+        else:
+            what, lining = "calciner", plant_geometry.calciner(g)["lining"]
         key = thickness[4:]
         if key not in lining:
             raise KeyError(
-                f"wall_stack.{zone}: no tertiary duct lining entry "
+                f"wall_stack.{zone}: no {what} lining entry "
                 f"{key!r}; known are {sorted(lining)}"
             )
         return lining[key]

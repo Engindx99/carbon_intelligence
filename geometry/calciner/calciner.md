@@ -11,6 +11,10 @@ Kaynak: Jiangsu Pengfei 5000 t/d hattı (PF5000, kendisi de çift hatlı); efekt
 |---|---|---|
 | Gövde (shell) çapı | 7.2 m | yayınlanmış |
 | Efektif iç çap | 6.7404 m | FLS oranıyla türetilmiş; 7.20 × 3.08 / 3.29 |
+| Refrakter: alkaliye dayanıklı LCC (sıcak yüz) | 0.15 m | modelleme |
+| Refrakter: kalsiyum silikat levha | 0.0798 m | (gövde çapı − iç çap) / 2 − LCC |
+| Çelik gövde sacı | 0.01 m | literatür |
+| Çelik gövde dış çapı | 7.220 m | gövde çapı + 2 × sac |
 | Gövde boyu (koni + silindir) | 34 m | modelleme |
 | Alt koni duvar açısı (yatayla) | 65 ° | literatür |
 | Boğaz çapı | 3.130 m | literatür akışı / literatür hızı |
