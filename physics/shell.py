@@ -990,8 +990,8 @@ def shell_temperature_from_resistance(
 # wool or ceramic fibre, then a thin steel casing. That is why
 # their skin runs near 370-400 K while a kiln shell runs near
 # 550 K, and why they lose about a tenth of the flux per unit
-# area. The preheater's and cooler's thicknesses and k are NOT
-# sourced yet; the calciner's are (below, and yaml calciner). None
+# area. The cooler's thicknesses and k are NOT sourced yet; the
+# calciner's and the preheater stages' are (below, and the yaml). None
 # of them carries rho cp: those zones keep their lumped
 # 3000 kg/m^3 x 1000 J/(kg K) wall mass.
 #
@@ -1056,13 +1056,63 @@ DEFAULT_WALL_STACKS = {
         ],
     },
 
-    "preheater": {
+    # PREHEATER (user, 30 Nov 2026): one stack per cyclone stage, hot
+    # face = the cyclone's flow bore. A thickness "cyc:<C>:<key>" is a
+    # key into plant_geometry.cyclone(g, C)["lining"] (yaml cyclones.
+    # <C>.lining_castable_t, lining_board_t, shell_t: Hoganas Borgestad
+    # hot faces 114 / 114 / 146 / 180 mm for stages 1-4, seen only as a
+    # search summary, the PDF unverified; the boards chosen inside
+    # Hoganas' insulation range for a casing <= 100 C). The twin's
+    # Stage 1 is C4 ... Stage 4 is C1 (plant_geometry.twin_sections);
+    # C5 sits in the calciner zone and takes its stack. Conductivities
+    # (a constant over the layer, as the kiln's):
+    #   dense fireclay castable 1.2 W/(m K), C1-C3: handbook order of
+    #       magnitude, as the TAD's fireclay (ESTIMATED, no datasheet);
+    #       the upper stages see no alkali attack (Calderys: fireclay
+    #       or andalusite for the preheater).
+    #   alkali-resistant LCC 1.9 W/(m K), C4: SIAM C 60 A/XF, as the
+    #       calciner's (alkali / Cl / S condensation and build-up in the
+    #       lower stages: HWI, Calderys).
+    #   calcium-silicate board 0.13 W/(m K): as the calciner's / TAD's.
+    #   steel casing 45 W/(m K).
+    # The stage's riser takes its cyclone's stack (the risers' own
+    # linings are not sourced; their gas is the stage's). Excluded:
+    # anchors, build-up, the bull-nose's and the cone's thicker abrasion
+    # linings, the vortex finder (cast steel segments, not lined).
+    "preheater_C1": {
         "orientation": "vertical",
         "shell_emissivity": 0.85,
         "layers": [
-            ("castable refractory", 0.100, 1.10),
-            ("mineral wool", 0.100, 0.12),
-            ("steel casing", 0.010, 45.0),
+            ("dense fireclay castable", "cyc:C1:castable_t", 1.20),
+            ("calcium-silicate board", "cyc:C1:board_t", 0.13),
+            ("steel casing", "cyc:C1:shell_t", 45.0),
+        ],
+    },
+    "preheater_C2": {
+        "orientation": "vertical",
+        "shell_emissivity": 0.85,
+        "layers": [
+            ("dense fireclay castable", "cyc:C2:castable_t", 1.20),
+            ("calcium-silicate board", "cyc:C2:board_t", 0.13),
+            ("steel casing", "cyc:C2:shell_t", 45.0),
+        ],
+    },
+    "preheater_C3": {
+        "orientation": "vertical",
+        "shell_emissivity": 0.85,
+        "layers": [
+            ("dense fireclay castable", "cyc:C3:castable_t", 1.20),
+            ("calcium-silicate board", "cyc:C3:board_t", 0.13),
+            ("steel casing", "cyc:C3:shell_t", 45.0),
+        ],
+    },
+    "preheater_C4": {
+        "orientation": "vertical",
+        "shell_emissivity": 0.85,
+        "layers": [
+            ("alkali-resistant LCC", "cyc:C4:castable_t", 1.90),
+            ("calcium-silicate board", "cyc:C4:board_t", 0.13),
+            ("steel casing", "cyc:C4:shell_t", 45.0),
         ],
     },
 
@@ -1142,21 +1192,26 @@ def _kiln_wall(cfg):
 
 
 def _thickness(cfg, zone, thickness):
-    """A layer thickness: a number, a "tad:" / "cal:" key into the
-    tertiary duct's / calciner's lining, or a key into the kiln lining."""
+    """A layer thickness: a number, a "tad:" / "cal:" / "cyc:<C>:" key
+    into the tertiary duct's / calciner's / cyclone C's lining, or a key
+    into the kiln lining."""
 
     if not isinstance(thickness, str):
         return thickness
 
-    if thickness.startswith(("tad:", "cal:")):
+    if thickness.startswith(("tad:", "cal:", "cyc:")):
         from geometry import plant_geometry
 
         g = plant_geometry.load()
         if thickness.startswith("tad:"):
             what, lining = "tertiary duct", plant_geometry.tertiary_air_duct(g)["lining"]
-        else:
+            key = thickness[4:]
+        elif thickness.startswith("cal:"):
             what, lining = "calciner", plant_geometry.calciner(g)["lining"]
-        key = thickness[4:]
+            key = thickness[4:]
+        else:
+            name, _, key = thickness[4:].partition(":")
+            what, lining = f"cyclone {name}", plant_geometry.cyclone(g, name)["lining"]
         if key not in lining:
             raise KeyError(
                 f"wall_stack.{zone}: no {what} lining entry "

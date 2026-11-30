@@ -1032,7 +1032,7 @@ def solve_stage_node(
     # Resolved once per node rather than per residual evaluation:
     # nothing in it moves while the wall temperature is solved.
     # ==========================================================
-    node_shell = model.wall_stack.geometry(
+    node_shell = stage_shell.stack.geometry(
         r_inner=stage_shell.r_inner,
         L_cell=stage_shell.L_cell * volume_fraction,
         L_char=stage_shell.L_char,
@@ -1112,7 +1112,7 @@ def solve_stage_node(
     else:
         C_w_dt = (
             A_wall_cell
-            * model.refractory_thickness
+            * float(model.refractory_thickness[i_stage])
             * model.rho_wall
             * model.Cp_wall
             / transient_dt

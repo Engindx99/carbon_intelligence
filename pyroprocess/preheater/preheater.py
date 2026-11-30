@@ -163,8 +163,11 @@ class Preheater:
         A_stage = np.empty(N)
         A_cyclone = np.empty(N)
         H_stage = np.empty(N)
+        stage_cyclone = []
 
         for i, st in enumerate(stage_cfg):
+
+            stage_cyclone.append(str(st["cyclone"]))
 
             n_cyc = int(st["cyclones_per_string"])
             V = n_cyc * float(st["cyclone_volume"])
@@ -230,9 +233,19 @@ class Preheater:
         # h_ext = 12 described a bare kiln shell instead, and the
         # 0.27 insulation factor in physics.wall_losses was what
         # kept the resulting flux from being absurd.
-        self.wall_stack = wall_stack(self.plant_cfg, self.zone)
+        #
+        # One stack per stage, its cyclone's (physics/shell.py
+        # "preheater_C1".."preheater_C4", thicknesses from the yaml:
+        # user, 30 Nov 2026); the stage's riser takes the same stack.
+        self.stage_cyclone = stage_cyclone
+        self.stage_stacks = [
+            wall_stack(self.plant_cfg, f"{self.zone}_{c}")
+            for c in stage_cyclone
+        ]
 
-        self.refractory_thickness = self.wall_stack.thickness
+        self.refractory_thickness = np.array(
+            [stack.thickness for stack in self.stage_stacks]
+        )
 
         # One shell per stage, on the cylinder with the stage's own
         # volume AND wall area: r = 2 V / A, length A / (2 pi r).
@@ -245,7 +258,7 @@ class Preheater:
         r_stage = 2.0 * V_stage / A_stage
 
         self.stage_shells = [
-            self.wall_stack.geometry(
+            self.stage_stacks[i].geometry(
                 r_inner=float(r_stage[i]),
                 L_cell=float(A_stage[i] / (2.0 * np.pi * r_stage[i])),
                 L_char=float(H_stage[i]),

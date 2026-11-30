@@ -538,7 +538,10 @@ class PlantWallStackTest(unittest.TestCase):
         "burning": (2.1, 60.0, 20),
         "transition": (2.1, 25.0, 20),
         "calciner": (2.1, 25.0, 20),
-        "preheater": (2.1, 25.0, 20),
+        "preheater_C1": (2.16, 25.0, 20),
+        "preheater_C2": (3.15, 25.0, 20),
+        "preheater_C3": (3.15, 25.0, 20),
+        "preheater_C4": (3.15, 25.0, 20),
         "cooler": (2.1, 25.0, 20),
     }
 
@@ -560,7 +563,11 @@ class PlantWallStackTest(unittest.TestCase):
     CASES = {
         "transition": (1620.0, 463.15, 670.0),
         "calciner": (1600.0, 310.0, 420.0),
-        "preheater": (1500.0, 310.0, 420.0),
+        # the stages' gas (exhaust ~330 C at C1 up to ~820 C at C4)
+        "preheater_C1": (603.0, 310.0, 420.0),
+        "preheater_C2": (800.0, 310.0, 420.0),
+        "preheater_C3": (960.0, 310.0, 420.0),
+        "preheater_C4": (1090.0, 310.0, 420.0),
         "cooler": (1100.0, 310.0, 420.0),
     }
 
@@ -597,8 +604,13 @@ class PlantWallStackTest(unittest.TestCase):
                 "burning",
                 "transition",
                 "calciner",
-                "preheater",
+                "preheater_C1",
+                "preheater_C2",
+                "preheater_C3",
+                "preheater_C4",
                 "cooler",
+                "tad_straight",
+                "tad_bends",
             },
         )
 
@@ -702,8 +714,8 @@ class PlantWallStackTest(unittest.TestCase):
 
         # Only the certain direction is checked: a bare kiln shell
         # loses more per unit area than a lagged casing. The tower
-        # stacks (calciner, preheater, cooler) are not sourced yet,
-        # so no ratio threshold is set until they are.
+        # stacks are not all sourced yet (the cooler's is not), so no
+        # ratio threshold is set until they are.
         self.assertGreater(q_kiln, q_tower)
 
     def test_horizontal_zones_stay_inside_the_correlation(self):
@@ -784,6 +796,60 @@ class PlantWallStackTest(unittest.TestCase):
         )
         T_board = T_hf - (T_hf - 300.0) / R_total * R_castable
         self.assertLess(T_board, 1273.15, f"board hot face {T_board - 273.15:.0f} C")
+
+    def test_preheater_stacks_are_the_cyclones_linings(self):
+        """
+        Each preheater stage's layers come from its cyclone's
+        plant_geometry.cyclone()["lining"] (cyc:<C>: keys), C2 and C3
+        their own, not C4's; the resistance per unit inner area is the
+        hand-computed cylindrical one.
+        """
+        from geometry import plant_geometry as pg
+
+        g = pg.load()
+        for c in ("C1", "C2", "C3", "C4"):
+            with self.subTest(cyclone=c):
+                ln = pg.cyclone(g, c)["lining"]
+                stack = wall_stack(None, f"preheater_{c}")
+                self.assertEqual(
+                    [layer.thickness for layer in stack.layers],
+                    [ln["castable_t"], ln["board_t"], ln["shell_t"]],
+                )
+                R, L = ln["r_hot"], 1.0
+                geom = stack.geometry(r_inner=R, L_cell=L, L_char=10.0)
+                r, R_hand = R, 0.0
+                for layer in stack.layers:
+                    R_hand += math.log((r + layer.thickness) / r) / (
+                        2 * math.pi * layer.conductivity * L
+                    )
+                    r += layer.thickness
+                self.assertAlmostEqual(geom.R_cond, R_hand, places=10)
+
+    def test_preheater_casing_under_100_c(self):
+        """
+        The boards were chosen for a casing at or under 100 C at each
+        stage's gas temperature (Vesuvius preheater case), on the
+        cyclone's own bore; the board's hot face stays inside a 1000 C
+        class calcium-silicate board.
+        """
+        from geometry import plant_geometry as pg
+
+        g = pg.load()
+        T_gas = {"C1": 603.0, "C2": 800.0, "C3": 960.0, "C4": 1090.0}
+        for c, T_hf in T_gas.items():
+            with self.subTest(cyclone=c):
+                cyc = pg.cyclone(g, c)
+                stack = wall_stack(None, f"preheater_{c}")
+                geom = stack.geometry(
+                    r_inner=cyc["lining"]["r_hot"], L_cell=1.0, L_char=cyc["height"]
+                )
+                R_total, T_s, _ = shell_closure(T_hf, geom, 300.0)
+                self.assertLessEqual(T_s, 373.15 + 5.0, f"skin {T_s - 273.15:.1f} C")
+                R_castable = math.log(
+                    cyc["lining"]["r_board"] / cyc["lining"]["r_hot"]
+                ) / (2 * math.pi * stack.layers[0].conductivity * geom.L_cell)
+                T_board = T_hf - (T_hf - 300.0) / R_total * R_castable
+                self.assertLess(T_board, 1273.15)
 
     def test_config_can_override_a_stack(self):
 
