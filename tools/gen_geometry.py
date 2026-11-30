@@ -1146,6 +1146,10 @@ def cyclone_wall_bas(g):
                              f"S_{k}: outer box x0, y0, z0, x1, y1, z1", kind="String"))
         for L, key in zip(w["layers"], ("CASTABLE", "BOARD", "STEEL")):
             out.append(der(f"{name}_V_{key}", L["volume"], f"{L['name']}: S_k - S_(k-1) less the vortex finder's tube and bore [m3]"))
+        rc = w["riser_cut"]
+        out.append(Const(f"{name}_RCUT", ",".join(_fx6(q) for q in rc["box"]) if rc else "",
+                         "the riser's zone under the level floor in front of the face, cut out (x0, y0, z0, x1, y1, z1; '' none)",
+                         kind="String"))
     return out
 
 
@@ -1499,6 +1503,12 @@ def riser_wall_bas(g):
             ]
         for L, key in zip(w["layers"], ("CASTABLE", "BOARD", "STEEL")):
             out.append(der(f"{n}_V_{key}", L["volume"], f"{L['name']}: S_k - S_(k-1) [m3]"))
+        fb = w["feed_box"]
+        out += [
+            Const(f"{n}_FB_SIDE", ",".join(_fx6(q) for pt in fb["side"] for q in pt),
+                  "the meal's dispersion box hole tool y, z (plane x = the riser's axis)", kind="String"),
+            der(f"{n}_FB_W", fb["width"], "its width across, x [m]"),
+        ]
     # R1 (plant_geometry.riser_wall_r1_solids): pieces offset by Body2.MakeOffset, in the twin's frame
     w = pg.riser_wall_r1_solids(g)
     ts, d, fb = w["ts"], w["duct"], w["feed_box"]

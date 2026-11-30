@@ -554,12 +554,18 @@ def cyclone_wall_solids(g, name):
         return total
 
     vols = [volume(S) for S in solids]
+    # the riser R<k> feeding this cyclone owns the wall under the level floor in front of the inlet face (its
+    # inclined floor's wedge; riser_wall_solids cyc_cut, user 30 Nov 2026): that box is cut out of the layers
+    rk = int(name[1:])
+    riser_cut = riser_wall_solids(g, rk)["cyc_cut"] if (c["inlet_riser"] and f"R{rk}" in g.get("risers", {})) else None
     layers = []
     for k, name_k in enumerate(("castable", "board", "steel_shell"), start=1):
         v_cut = math.pi * r_vf * r_vf * (ts[k] - ts[k - 1])          # the roof slab over the finder's bore and tube
+        if riser_cut is not None:
+            v_cut += riser_cut["volumes"][k - 1]
         layers.append({"name": name_k, "volume": vols[k] - vols[k - 1] - v_cut, "t_in": ts[k - 1], "t_out": ts[k]})
     return {"lining": ln, "solids": solids, "layers": layers, "footprint": fp, "r_vortex_outer": r_vf,
-            "z_roof": z_roof, "H_inlet": H, "volume_flow": vols[0]}
+            "z_roof": z_roof, "H_inlet": H, "volume_flow": vols[0], "riser_cut": riser_cut}
 
 
 def riser_wall_solids(g, k):
@@ -606,11 +612,27 @@ def riser_wall_solids(g, k):
     # the flow's plan: half-width w0/2 to the riser's front, the taper to W/2 at the roofs' mitre
     x_rm0 = -Lf - 0.5 * H * math.tan(0.5 * a)
     x1, y1, x2, y2 = xr + r, 0.5 * w0, x_rm0, 0.5 * W
+    z_lf = z_roof - H                                         # the level duct's floor (its hot face)
+
+    def x_fm(t):                                              # floor_t meets the level floor's offset z_lf - t
+        return x_face + (0.5 * H + t) * (1.0 / ca - 1.0) / ta
+
+    # in front of the face (user, 30 Nov 2026: the wedge is lined): the inclined floor runs under the level
+    # floor to the floors' corner; the riser owns all below z_lf from the face to the outermost corner x_end
+    # (S_3's), cyclone_wall's floor there is cut (cyc_cut)
+    x_end = x_fm(ts[3])
     solids = []
     for t in ts:
         rho = r + t
         x_rm = -Lf + (0.5 * H + t) * (1.0 - 1.0 / ca) / ta       # roof_t meets the level roof z_roof + t
-        side = [(xr, floor(xr, t)), (xr, roof(xr, t)), (x_rm, z_roof + t), (x_face, z_roof + t), (x_face, floor(x_face, t))]
+        xf = x_fm(t)
+        side = [(xr, floor(xr, t)), (xr, roof(xr, t)), (x_rm, z_roof + t), (x_face, z_roof + t), (x_face, z_lf)]
+        if t == 0.0:
+            side += [(xf, z_lf)]                              # the flow: the wedge ends at its floors' corner
+        elif xf < x_end - 1e-9:
+            side += [(x_end, z_lf), (x_end, z_lf - t), (xf, z_lf - t)]
+        else:
+            side += [(x_end, z_lf), (x_end, z_lf - t)]
         h0, h1 = y1 + t, y2 + t
         if w0 > W + 1e-12:
             dx, dy = x2 - x1, y2 - y1
@@ -624,7 +646,7 @@ def riser_wall_solids(g, k):
             raise ValueError(f"R{k}, t = {t}: the plan's corners {xa:.3f}, {xb:.3f} are out of order")
         if xr + rho > x_rm or roof(xr + rho, t) > z_roof + t + 1e-9:
             raise ValueError(f"R{k}, t = {t}: the riser's front reaches past the roofs' mitre")
-        plan = [(xr, h0), (xa, h0), (xb, h1), (x_face, h1), (x_face, -h1), (xb, -h1), (xa, -h0), (xr, -h0)]
+        plan = [(xr, h0), (xa, h0), (xb, h1), (x_end, h1), (x_end, -h1), (xb, -h1), (xa, -h0), (xr, -h0)]
 
         def hw(x):
             if x <= xa:
@@ -634,9 +656,11 @@ def riser_wall_solids(g, k):
             return h0 + (h1 - h0) * (x - xa) / (xb - xa)
 
         def depth(x):
-            return min(roof(x, t), z_roof + t) - floor(x, t)
+            if x <= x_face:
+                return min(roof(x, t), z_roof + t) - floor(x, t)
+            return z_lf - min(floor(x, t), z_lf - t)          # the inclined floor, then the level floor's offset
 
-        br = sorted({xr, xa, xb, x_rm, x_face})
+        br = sorted({xr, xa, xb, x_rm, x_face, xf, x_end})
         duct = 0.0
         for lo, hi in zip(br[:-1], br[1:]):
             if hi > lo:
@@ -649,21 +673,44 @@ def riser_wall_solids(g, k):
             # the roof plane (offset t): three points of it, on the riser's axis and D/2 aside / back
             "roof_pts": [(xr + rho, ym, roof(xr + rho, t)), (xr - rho, ym, roof(xr - rho, t)), (xr, ym + rho, roof(xr, t))],
             "z_top": z_roof + t,
-            "box": (xr - rho, ym - max(rho, h0), z_bot, x_face, ym + max(rho, h0), z_roof + t),
+            "box": (xr - rho, ym - max(rho, h0), z_bot, x_end, ym + max(rho, h0), z_roof + t),
             "volume": vol,
         })
     layers = [{"name": nm, "volume": solids[i]["volume"] - solids[i - 1]["volume"], "t_in": ts[i - 1], "t_out": ts[i]}
               for i, nm in enumerate(("castable", "board", "steel_shell"), start=1)]
-    # cyclone_wall's floor layers in the flow's mitre wedge in front of the face (x = -L .. the floors'
-    # corner, W wide): the inclined floor under the level floor, at most the cyclone's whole stack deep
-    T3 = c["lining"]["thickness"]
-    x_fm0 = -Lf + 0.5 * H * math.tan(0.5 * a)
-    xs = np.linspace(x_face, x_fm0, 2001)
-    over = np.clip((z_roof - H) - np.array([floor(x, 0.0) for x in xs]), 0.0, T3)
-    overlap_front = float(W * np.trapz(over, xs))
+    # the meal's dispersion box on this riser (meal_routes: C(k-1)'s pipe), cut out of the layers: brought into
+    # C(k)'s frame (tower_placement part C<k>_1: local = R (plant - o)); it stands on the riser's side, +-y here
+    part = next(q for q in tower_placement(g)["parts"] if q["name"] == f"C{k}_1")
+    Rm, o = part["R"], part["o"]
+    ent = next(q["entry"] for q in meal_routes(g) if q["name"] == f"C{k - 1}" and q.get("entry"))
+    def loc(vx, vy):
+        return tuple(sum(Rm[i][j] * (vx, vy, 0.0)[j] for j in range(3)) for i in range(2))
+    ax_l = loc(ent["A"][0] - o[0], ent["A"][1] - o[1])
+    aw_l = loc(*ent["away"])
+    if math.hypot(ax_l[0] - xr, ax_l[1] - ym) > 1e-6 or abs(aw_l[0]) > 1e-9 or abs(abs(aw_l[1]) - 1.0) > 1e-9:
+        raise ValueError(f"R{k}: the meal box is not on this riser's side (+-y) in C{k}'s frame")
+    bx, sgn = ent["box"], math.copysign(1.0, aw_l[1])
+    if abs(bx["wall_t"] - ln["thickness"]) > 1e-12:
+        raise ValueError(f"R{k}: the meal box's wall_t {bx['wall_t']} is not this riser's stack {ln['thickness']}")
+    z0b = bx["z_bottom"] - o[2]
+    if z0b < z_bot - 1e-9:
+        raise ValueError(f"R{k}: the meal box's bottom z {z0b:.3f} is under the riser's foot {z_bot:.3f} (C{k + 1}'s roof casing)")
+    z1b = bx["z_top"] - o[2]
+    side = [(ym, z0b), (ym + sgn * r, z0b), (ym + sgn * bx["rho_out"], z1b - bx["back_h"])]
+    if bx["back_h"] > 1e-4:
+        side.append((ym + sgn * bx["rho_out"], z1b))
+    side.append((ym, z1b))
+    feed_box = {"x": xr, "side": side, "width": bx["width"],
+                "pipe_clear": bx["rho_pipe"] - 0.5 * bx["D"] - (r + ln["thickness"])}
+    # cyclone_wall's floor (and the side layers' feet) in the riser's zone in front of the face, cut out of C(k)'s
+    # cyclone_wall: x from the face to x_end, z under the level floor, the duct's width + its stack each side;
+    # removed from cyclone_wall's layer k: (W + 2 t_k) t_k - (W + 2 t_(k-1)) t_(k-1), times the zone's length
+    T3 = ts[3]
+    cyc_cut = {"box": (x_face, ym - 0.5 * W - T3, z_lf - T3, x_end, ym + 0.5 * W + T3, z_lf),
+               "volumes": [((W + 2.0 * ts[i]) * ts[i] - (W + 2.0 * ts[i - 1]) * ts[i - 1]) * (x_end - x_face) for i in (1, 2, 3)]}
     return {"k": k, "of": ln["of"], "lining": ln, "D": D, "x_r": xr, "y_mid": ym, "x_face": x_face,
             "z_bot": z_bot, "z_seam": z_seam, "slope_deg": math.degrees(a), "solids": solids, "layers": layers,
-            "overlap_front": overlap_front, "volume_flow": solids[0]["volume"]}
+            "x_end": x_end, "cyc_cut": cyc_cut, "volume_flow": solids[0]["volume"], "feed_box": feed_box}
 
 
 def c1_feed_box(g, z_bottom=0.0):
@@ -3179,9 +3226,14 @@ def meal_routes(g):
         toward = (away[0] * (p0[0] - A[0]) + away[1] * (p0[1] - A[1])) if want_x is None else (away[0] * ex[0] + away[1] * ex[1]) * want_x
         if toward < 0.0:
             away = (-away[0], -away[1])
-        z_in = lay["z_roof"][below] + v(mr["entry_up"])
-        box = dispersion_box(g, rp, D, 0.0)
-        box = dispersion_box(g, rp, D, z_in - 0.5 * box["height"])
+        # entry_up over the roof's casing (its outer face: the cyclone below's stack; user, 30 Nov 2026: the box
+        # stood in C5's roof steel once its depth counted from the riser's casing), not its hot face
+        z_in = lay["z_roof"][below] + c[below]["lining"]["thickness"] + v(mr["entry_up"])
+        # the depth counts from the riser's casing (R(below-1)'s stack, the cyclone it feeds: user, 30 Nov
+        # 2026), so the pipe stands outside the steel, as the calciner's (d11a302) and R1's
+        wt = riser_lining(g, below - 1, 2.0 * rp)["thickness"]
+        box = dispersion_box(g, rp, D, 0.0, wall_t=wt)
+        box = dispersion_box(g, rp, D, z_in - 0.5 * box["height"], wall_t=wt)
         pipe = (A[0] + away[0] * box["rho_pipe"], A[1] + away[1] * box["rho_pipe"])
         # the elbow of the riser R(below-1) above the pipe (its sides D / width0 wide, down to its seam
         # `drop` under the roof of C(below-1)): the meal pipe comes down outboard of it by riser_clear

@@ -59,31 +59,33 @@ Const R2_T2                        As Double  = 0.178        ' castable + board 
 Const R2_T3                        As Double  = 0.188        ' castable + board + steel casing [m] [derived]
 Const R2_RHO0                      As Double  = 1.575        ' S_0: the cylinder's radius [m] [derived]
 Const R2_ZTOP0                     As Double  = 13.6         ' S_0: the level roof, offset [m] [derived]
-Const R2_SIDE0                     As String  = "-4.95988,6.535957,-4.95988,11.344283,-2.704163,13.6,-2,13.6,-2,9.495837" ' S_0: the side outline x, z (plane y = y_mid)
+Const R2_SIDE0                     As String  = "-4.95988,6.535957,-4.95988,11.344283,-2.704163,13.6,-2,13.6,-2,10.2,-1.295837,10.2" ' S_0: the side outline x, z (plane y = y_mid)
 Const R2_CAP0                      As String  = "-7.53488,-1.268,-2.38488,-1.268,-2.38488,13.919283,-7.53488,8.769283" ' S_0: the roof cap x, z (the cylinder under the inclined roof)
-Const R2_PLAN0                     As String  = "-4.95988,6.231,-3.38488,6.231,-2.704163,6.112,-2,6.112,-2,3.2,-2.704163,3.2,-3.38488,3.081,-4.95988,3.081" ' S_0: the plan outline x, y (plane z = z_bot)
-Const R2_BOX0                      As String  = "-6.53488,3.081,-0.268,-2,6.231,13.6" ' S_0: outer box x0, y0, z0, x1, y1, z1
+Const R2_PLAN0                     As String  = "-4.95988,6.231,-3.38488,6.231,-2.704163,6.112,-1.217965,6.112,-1.217965,3.2,-2.704163,3.2,-3.38488,3.081,-4.95988,3.081" ' S_0: the plan outline x, y (plane z = z_bot)
+Const R2_BOX0                      As String  = "-6.53488,3.081,-0.268,-1.217965,6.231,13.6" ' S_0: outer box x0, y0, z0, x1, y1, z1
 Const R2_RHO1                      As Double  = 1.689        ' S_1: the cylinder's radius [m] [derived]
 Const R2_ZTOP1                     As Double  = 13.714       ' S_1: the level roof, offset [m] [derived]
-Const R2_SIDE1                     As String  = "-4.95988,6.374737,-4.95988,11.505504,-2.751383,13.714,-2,13.714,-2,9.334617" ' S_1: the side outline x, z (plane y = y_mid)
+Const R2_SIDE1                     As String  = "-4.95988,6.374737,-4.95988,11.505504,-2.751383,13.714,-2,13.714,-2,10.2,-1.217965,10.2,-1.217965,10.086,-1.248617,10.086" ' S_1: the side outline x, z (plane y = y_mid)
 Const R2_CAP1                      As String  = "-7.64888,-1.268,-2.27088,-1.268,-2.27088,14.194504,-7.64888,8.816504" ' S_1: the roof cap x, z (the cylinder under the inclined roof)
-Const R2_PLAN1                     As String  = "-4.95988,6.345,-3.37499,6.345,-2.694274,6.226,-2,6.226,-2,3.086,-2.694274,3.086,-3.37499,2.967,-4.95988,2.967" ' S_1: the plan outline x, y (plane z = z_bot)
-Const R2_BOX1                      As String  = "-6.64888,2.967,-0.268,-2,6.345,13.714" ' S_1: outer box x0, y0, z0, x1, y1, z1
+Const R2_PLAN1                     As String  = "-4.95988,6.345,-3.37499,6.345,-2.694274,6.226,-1.217965,6.226,-1.217965,3.086,-2.694274,3.086,-3.37499,2.967,-4.95988,2.967" ' S_1: the plan outline x, y (plane z = z_bot)
+Const R2_BOX1                      As String  = "-6.64888,2.967,-0.268,-1.217965,6.345,13.714" ' S_1: outer box x0, y0, z0, x1, y1, z1
 Const R2_RHO2                      As Double  = 1.753        ' S_2: the cylinder's radius [m] [derived]
 Const R2_ZTOP2                     As Double  = 13.778       ' S_2: the level roof, offset [m] [derived]
-Const R2_SIDE2                     As String  = "-4.95988,6.284227,-4.95988,11.596013,-2.777893,13.778,-2,13.778,-2,9.244107" ' S_2: the side outline x, z (plane y = y_mid)
+Const R2_SIDE2                     As String  = "-4.95988,6.284227,-4.95988,11.596013,-2.777893,13.778,-2,13.778,-2,10.2,-1.217965,10.2,-1.217965,10.022,-1.222107,10.022" ' S_2: the side outline x, z (plane y = y_mid)
 Const R2_CAP2                      As String  = "-7.71288,-1.268,-2.20688,-1.268,-2.20688,14.349013,-7.71288,8.843013" ' S_2: the roof cap x, z (the cylinder under the inclined roof)
-Const R2_PLAN2                     As String  = "-4.95988,6.409,-3.369438,6.409,-2.688722,6.29,-2,6.29,-2,3.022,-2.688722,3.022,-3.369438,2.903,-4.95988,2.903" ' S_2: the plan outline x, y (plane z = z_bot)
-Const R2_BOX2                      As String  = "-6.71288,2.903,-0.268,-2,6.409,13.778" ' S_2: outer box x0, y0, z0, x1, y1, z1
+Const R2_PLAN2                     As String  = "-4.95988,6.409,-3.369438,6.409,-2.688722,6.29,-1.217965,6.29,-1.217965,3.022,-2.688722,3.022,-3.369438,2.903,-4.95988,2.903" ' S_2: the plan outline x, y (plane z = z_bot)
+Const R2_BOX2                      As String  = "-6.71288,2.903,-0.268,-1.217965,6.409,13.778" ' S_2: outer box x0, y0, z0, x1, y1, z1
 Const R2_RHO3                      As Double  = 1.763        ' S_3: the cylinder's radius [m] [derived]
 Const R2_ZTOP3                     As Double  = 13.788       ' S_3: the level roof, offset [m] [derived]
-Const R2_SIDE3                     As String  = "-4.95988,6.270085,-4.95988,11.610156,-2.782035,13.788,-2,13.788,-2,9.229965" ' S_3: the side outline x, z (plane y = y_mid)
+Const R2_SIDE3                     As String  = "-4.95988,6.270085,-4.95988,11.610156,-2.782035,13.788,-2,13.788,-2,10.2,-1.217965,10.2,-1.217965,10.012" ' S_3: the side outline x, z (plane y = y_mid)
 Const R2_CAP3                      As String  = "-7.72288,-1.268,-2.19688,-1.268,-2.19688,14.373156,-7.72288,8.847156" ' S_3: the roof cap x, z (the cylinder under the inclined roof)
-Const R2_PLAN3                     As String  = "-4.95988,6.419,-3.368571,6.419,-2.687854,6.3,-2,6.3,-2,3.012,-2.687854,3.012,-3.368571,2.893,-4.95988,2.893" ' S_3: the plan outline x, y (plane z = z_bot)
-Const R2_BOX3                      As String  = "-6.72288,2.893,-0.268,-2,6.419,13.788" ' S_3: outer box x0, y0, z0, x1, y1, z1
-Const R2_V_CASTABLE                As Double  = 17.000353    ' castable: S_k - S_(k-1) [m3] [derived]
-Const R2_V_BOARD                   As Double  = 10.054929    ' board: S_k - S_(k-1) [m3] [derived]
-Const R2_V_STEEL                   As Double  = 1.604243     ' steel_shell: S_k - S_(k-1) [m3] [derived]
+Const R2_PLAN3                     As String  = "-4.95988,6.419,-3.368571,6.419,-2.687854,6.3,-1.217965,6.3,-1.217965,3.012,-2.687854,3.012,-3.368571,2.893,-4.95988,2.893" ' S_3: the plan outline x, y (plane z = z_bot)
+Const R2_BOX3                      As String  = "-6.72288,2.893,-0.268,-1.217965,6.419,13.788" ' S_3: outer box x0, y0, z0, x1, y1, z1
+Const R2_V_CASTABLE                As Double  = 17.444725    ' castable: S_k - S_(k-1) [m3] [derived]
+Const R2_V_BOARD                   As Double  = 10.332281    ' board: S_k - S_(k-1) [m3] [derived]
+Const R2_V_STEEL                   As Double  = 1.649414     ' steel_shell: S_k - S_(k-1) [m3] [derived]
+Const R2_FB_SIDE                   As String  = "4.656,0.150659,3.081,0.150659,1.832375,2.313341,4.656,2.313341" ' the meal's dispersion box hole tool y, z (plane x = the riser's axis)
+Const R2_FB_W                      As Double  = 1.83276      ' its width across, x [m] [derived]
 Const R3_XR                        As Double  = -4.95988     ' the riser's axis, x (C3's frame) [m] [derived]
 Const R3_YM                        As Double  = 4.656        ' the riser's axis and the duct's middle, y [m] [derived]
 Const R3_XFACE                     As Double  = -2#          ' the level duct's face: the joint with C3's cyclone_wall [m] [derived]
@@ -93,31 +95,33 @@ Const R3_T2                        As Double  = 0.222        ' castable + board 
 Const R3_T3                        As Double  = 0.232        ' castable + board + steel casing [m] [derived]
 Const R3_RHO0                      As Double  = 1.575        ' S_0: the cylinder's radius [m] [derived]
 Const R3_ZTOP0                     As Double  = 13.6         ' S_0: the level roof, offset [m] [derived]
-Const R3_SIDE0                     As String  = "-4.95988,6.535957,-4.95988,11.344283,-2.704163,13.6,-2,13.6,-2,9.495837" ' S_0: the side outline x, z (plane y = y_mid)
+Const R3_SIDE0                     As String  = "-4.95988,6.535957,-4.95988,11.344283,-2.704163,13.6,-2,13.6,-2,10.2,-1.295837,10.2" ' S_0: the side outline x, z (plane y = y_mid)
 Const R3_CAP0                      As String  = "-7.53488,-1.21,-2.38488,-1.21,-2.38488,13.919283,-7.53488,8.769283" ' S_0: the roof cap x, z (the cylinder under the inclined roof)
-Const R3_PLAN0                     As String  = "-4.95988,6.231,-3.38488,6.231,-2.704163,6.112,-2,6.112,-2,3.2,-2.704163,3.2,-3.38488,3.081,-4.95988,3.081" ' S_0: the plan outline x, y (plane z = z_bot)
-Const R3_BOX0                      As String  = "-6.53488,3.081,-0.21,-2,6.231,13.6" ' S_0: outer box x0, y0, z0, x1, y1, z1
+Const R3_PLAN0                     As String  = "-4.95988,6.231,-3.38488,6.231,-2.704163,6.112,-1.199739,6.112,-1.199739,3.2,-2.704163,3.2,-3.38488,3.081,-4.95988,3.081" ' S_0: the plan outline x, y (plane z = z_bot)
+Const R3_BOX0                      As String  = "-6.53488,3.081,-0.21,-1.199739,6.231,13.6" ' S_0: outer box x0, y0, z0, x1, y1, z1
 Const R3_RHO1                      As Double  = 1.721        ' S_1: the cylinder's radius [m] [derived]
 Const R3_ZTOP1                     As Double  = 13.746       ' S_1: the level roof, offset [m] [derived]
-Const R3_SIDE1                     As String  = "-4.95988,6.329482,-4.95988,11.550759,-2.764638,13.746,-2,13.746,-2,9.289362" ' S_1: the side outline x, z (plane y = y_mid)
+Const R3_SIDE1                     As String  = "-4.95988,6.329482,-4.95988,11.550759,-2.764638,13.746,-2,13.746,-2,10.2,-1.199739,10.2,-1.199739,10.054,-1.235362,10.054" ' S_1: the side outline x, z (plane y = y_mid)
 Const R3_CAP1                      As String  = "-7.68088,-1.21,-2.23888,-1.21,-2.23888,14.271759,-7.68088,8.829759" ' S_1: the roof cap x, z (the cylinder under the inclined roof)
-Const R3_PLAN1                     As String  = "-4.95988,6.377,-3.372214,6.377,-2.691498,6.258,-2,6.258,-2,3.054,-2.691498,3.054,-3.372214,2.935,-4.95988,2.935" ' S_1: the plan outline x, y (plane z = z_bot)
-Const R3_BOX1                      As String  = "-6.68088,2.935,-0.21,-2,6.377,13.746" ' S_1: outer box x0, y0, z0, x1, y1, z1
+Const R3_PLAN1                     As String  = "-4.95988,6.377,-3.372214,6.377,-2.691498,6.258,-1.199739,6.258,-1.199739,3.054,-2.691498,3.054,-3.372214,2.935,-4.95988,2.935" ' S_1: the plan outline x, y (plane z = z_bot)
+Const R3_BOX1                      As String  = "-6.68088,2.935,-0.21,-1.199739,6.377,13.746" ' S_1: outer box x0, y0, z0, x1, y1, z1
 Const R3_RHO2                      As Double  = 1.797        ' S_2: the cylinder's radius [m] [derived]
 Const R3_ZTOP2                     As Double  = 13.822       ' S_2: the level roof, offset [m] [derived]
-Const R3_SIDE2                     As String  = "-4.95988,6.222002,-4.95988,11.658239,-2.796118,13.822,-2,13.822,-2,9.181882" ' S_2: the side outline x, z (plane y = y_mid)
+Const R3_SIDE2                     As String  = "-4.95988,6.222002,-4.95988,11.658239,-2.796118,13.822,-2,13.822,-2,10.2,-1.199739,10.2,-1.199739,9.978,-1.203882,9.978" ' S_2: the side outline x, z (plane y = y_mid)
 Const R3_CAP2                      As String  = "-7.75688,-1.21,-2.16288,-1.21,-2.16288,14.455239,-7.75688,8.861239" ' S_2: the roof cap x, z (the cylinder under the inclined roof)
-Const R3_PLAN2                     As String  = "-4.95988,6.453,-3.365621,6.453,-2.684905,6.334,-2,6.334,-2,2.978,-2.684905,2.978,-3.365621,2.859,-4.95988,2.859" ' S_2: the plan outline x, y (plane z = z_bot)
-Const R3_BOX2                      As String  = "-6.75688,2.859,-0.21,-2,6.453,13.822" ' S_2: outer box x0, y0, z0, x1, y1, z1
+Const R3_PLAN2                     As String  = "-4.95988,6.453,-3.365621,6.453,-2.684905,6.334,-1.199739,6.334,-1.199739,2.978,-2.684905,2.978,-3.365621,2.859,-4.95988,2.859" ' S_2: the plan outline x, y (plane z = z_bot)
+Const R3_BOX2                      As String  = "-6.75688,2.859,-0.21,-1.199739,6.453,13.822" ' S_2: outer box x0, y0, z0, x1, y1, z1
 Const R3_RHO3                      As Double  = 1.807        ' S_3: the cylinder's radius [m] [derived]
 Const R3_ZTOP3                     As Double  = 13.832       ' S_3: the level roof, offset [m] [derived]
-Const R3_SIDE3                     As String  = "-4.95988,6.20786,-4.95988,11.672381,-2.800261,13.832,-2,13.832,-2,9.167739" ' S_3: the side outline x, z (plane y = y_mid)
+Const R3_SIDE3                     As String  = "-4.95988,6.20786,-4.95988,11.672381,-2.800261,13.832,-2,13.832,-2,10.2,-1.199739,10.2,-1.199739,9.968" ' S_3: the side outline x, z (plane y = y_mid)
 Const R3_CAP3                      As String  = "-7.76688,-1.21,-2.15288,-1.21,-2.15288,14.479381,-7.76688,8.865381" ' S_3: the roof cap x, z (the cylinder under the inclined roof)
-Const R3_PLAN3                     As String  = "-4.95988,6.463,-3.364754,6.463,-2.684037,6.344,-2,6.344,-2,2.968,-2.684037,2.968,-3.364754,2.849,-4.95988,2.849" ' S_3: the plan outline x, y (plane z = z_bot)
-Const R3_BOX3                      As String  = "-6.76688,2.849,-0.21,-2,6.463,13.832" ' S_3: outer box x0, y0, z0, x1, y1, z1
-Const R3_V_CASTABLE                As Double  = 21.89424     ' castable: S_k - S_(k-1) [m3] [derived]
-Const R3_V_BOARD                   As Double  = 12.150319    ' board: S_k - S_(k-1) [m3] [derived]
-Const R3_V_STEEL                   As Double  = 1.637089     ' steel_shell: S_k - S_(k-1) [m3] [derived]
+Const R3_PLAN3                     As String  = "-4.95988,6.463,-3.364754,6.463,-2.684037,6.344,-1.199739,6.344,-1.199739,2.968,-2.684037,2.968,-3.364754,2.849,-4.95988,2.849" ' S_3: the plan outline x, y (plane z = z_bot)
+Const R3_BOX3                      As String  = "-6.76688,2.849,-0.21,-1.199739,6.463,13.832" ' S_3: outer box x0, y0, z0, x1, y1, z1
+Const R3_V_CASTABLE                As Double  = 22.483282    ' castable: S_k - S_(k-1) [m3] [derived]
+Const R3_V_BOARD                   As Double  = 12.49907     ' board: S_k - S_(k-1) [m3] [derived]
+Const R3_V_STEEL                   As Double  = 1.685158     ' steel_shell: S_k - S_(k-1) [m3] [derived]
+Const R3_FB_SIDE                   As String  = "4.656,0.170554,3.081,0.170554,1.788375,2.409446,4.656,2.409446" ' the meal's dispersion box hole tool y, z (plane x = the riser's axis)
+Const R3_FB_W                      As Double  = 1.83276      ' its width across, x [m] [derived]
 Const R4_XR                        As Double  = -4.95988     ' the riser's axis, x (C4's frame) [m] [derived]
 Const R4_YM                        As Double  = 4.656        ' the riser's axis and the duct's middle, y [m] [derived]
 Const R4_XFACE                     As Double  = -2#          ' the level duct's face: the joint with C4's cyclone_wall [m] [derived]
@@ -127,31 +131,33 @@ Const R4_T2                        As Double  = 0.28         ' castable + board 
 Const R4_T3                        As Double  = 0.29         ' castable + board + steel casing [m] [derived]
 Const R4_RHO0                      As Double  = 1.625        ' S_0: the cylinder's radius [m] [derived]
 Const R4_ZTOP0                     As Double  = 13.6         ' S_0: the level roof, offset [m] [derived]
-Const R4_SIDE0                     As String  = "-4.95988,6.535957,-4.95988,11.344283,-2.704163,13.6,-2,13.6,-2,9.495837" ' S_0: the side outline x, z (plane y = y_mid)
+Const R4_SIDE0                     As String  = "-4.95988,6.535957,-4.95988,11.344283,-2.704163,13.6,-2,13.6,-2,10.2,-1.295837,10.2" ' S_0: the side outline x, z (plane y = y_mid)
 Const R4_CAP0                      As String  = "-7.58488,-1.16,-2.33488,-1.16,-2.33488,13.969283,-7.58488,8.719283" ' S_0: the roof cap x, z (the cylinder under the inclined roof)
-Const R4_PLAN0                     As String  = "-4.95988,6.281,-3.33488,6.281,-2.704163,6.112,-2,6.112,-2,3.2,-2.704163,3.2,-3.33488,3.031,-4.95988,3.031" ' S_0: the plan outline x, y (plane z = z_bot)
-Const R4_BOX0                      As String  = "-6.58488,3.031,-0.16,-2,6.281,13.6" ' S_0: outer box x0, y0, z0, x1, y1, z1
+Const R4_PLAN0                     As String  = "-4.95988,6.281,-3.33488,6.281,-2.704163,6.112,-1.175715,6.112,-1.175715,3.2,-2.704163,3.2,-3.33488,3.031,-4.95988,3.031" ' S_0: the plan outline x, y (plane z = z_bot)
+Const R4_BOX0                      As String  = "-6.58488,3.031,-0.16,-1.175715,6.281,13.6" ' S_0: outer box x0, y0, z0, x1, y1, z1
 Const R4_RHO1                      As Double  = 1.805        ' S_1: the cylinder's radius [m] [derived]
 Const R4_ZTOP1                     As Double  = 13.78        ' S_1: the level roof, offset [m] [derived]
-Const R4_SIDE1                     As String  = "-4.95988,6.281399,-4.95988,11.598842,-2.778721,13.78,-2,13.78,-2,9.241279" ' S_1: the side outline x, z (plane y = y_mid)
+Const R4_SIDE1                     As String  = "-4.95988,6.281399,-4.95988,11.598842,-2.778721,13.78,-2,13.78,-2,10.2,-1.175715,10.2,-1.175715,10.02,-1.221279,10.02" ' S_1: the side outline x, z (plane y = y_mid)
 Const R4_CAP1                      As String  = "-7.76488,-1.16,-2.15488,-1.16,-2.15488,14.403842,-7.76488,8.793842" ' S_1: the roof cap x, z (the cylinder under the inclined roof)
-Const R4_PLAN1                     As String  = "-4.95988,6.461,-3.311182,6.461,-2.680466,6.292,-2,6.292,-2,3.02,-2.680466,3.02,-3.311182,2.851,-4.95988,2.851" ' S_1: the plan outline x, y (plane z = z_bot)
-Const R4_BOX1                      As String  = "-6.76488,2.851,-0.16,-2,6.461,13.78" ' S_1: outer box x0, y0, z0, x1, y1, z1
+Const R4_PLAN1                     As String  = "-4.95988,6.461,-3.311182,6.461,-2.680466,6.292,-1.175715,6.292,-1.175715,3.02,-2.680466,3.02,-3.311182,2.851,-4.95988,2.851" ' S_1: the plan outline x, y (plane z = z_bot)
+Const R4_BOX1                      As String  = "-6.76488,2.851,-0.16,-1.175715,6.461,13.78" ' S_1: outer box x0, y0, z0, x1, y1, z1
 Const R4_RHO2                      As Double  = 1.905        ' S_2: the cylinder's radius [m] [derived]
 Const R4_ZTOP2                     As Double  = 13.88        ' S_2: the level roof, offset [m] [derived]
-Const R4_SIDE2                     As String  = "-4.95988,6.139978,-4.95988,11.740263,-2.820143,13.88,-2,13.88,-2,9.099857" ' S_2: the side outline x, z (plane y = y_mid)
+Const R4_SIDE2                     As String  = "-4.95988,6.139978,-4.95988,11.740263,-2.820143,13.88,-2,13.88,-2,10.2,-1.175715,10.2,-1.175715,9.92,-1.179857,9.92" ' S_2: the side outline x, z (plane y = y_mid)
 Const R4_CAP2                      As String  = "-7.86488,-1.16,-2.05488,-1.16,-2.05488,14.645263,-7.86488,8.835263" ' S_2: the roof cap x, z (the cylinder under the inclined roof)
-Const R4_PLAN2                     As String  = "-4.95988,6.561,-3.298017,6.561,-2.6673,6.392,-2,6.392,-2,2.92,-2.6673,2.92,-3.298017,2.751,-4.95988,2.751" ' S_2: the plan outline x, y (plane z = z_bot)
-Const R4_BOX2                      As String  = "-6.86488,2.751,-0.16,-2,6.561,13.88" ' S_2: outer box x0, y0, z0, x1, y1, z1
+Const R4_PLAN2                     As String  = "-4.95988,6.561,-3.298017,6.561,-2.6673,6.392,-1.175715,6.392,-1.175715,2.92,-2.6673,2.92,-3.298017,2.751,-4.95988,2.751" ' S_2: the plan outline x, y (plane z = z_bot)
+Const R4_BOX2                      As String  = "-6.86488,2.751,-0.16,-1.175715,6.561,13.88" ' S_2: outer box x0, y0, z0, x1, y1, z1
 Const R4_RHO3                      As Double  = 1.915        ' S_3: the cylinder's radius [m] [derived]
 Const R4_ZTOP3                     As Double  = 13.89        ' S_3: the level roof, offset [m] [derived]
-Const R4_SIDE3                     As String  = "-4.95988,6.125835,-4.95988,11.754405,-2.824285,13.89,-2,13.89,-2,9.085715" ' S_3: the side outline x, z (plane y = y_mid)
+Const R4_SIDE3                     As String  = "-4.95988,6.125835,-4.95988,11.754405,-2.824285,13.89,-2,13.89,-2,10.2,-1.175715,10.2,-1.175715,9.91" ' S_3: the side outline x, z (plane y = y_mid)
 Const R4_CAP3                      As String  = "-7.87488,-1.16,-2.04488,-1.16,-2.04488,14.669405,-7.87488,8.839405" ' S_3: the roof cap x, z (the cylinder under the inclined roof)
-Const R4_PLAN3                     As String  = "-4.95988,6.571,-3.2967,6.571,-2.665984,6.402,-2,6.402,-2,2.91,-2.665984,2.91,-3.2967,2.741,-4.95988,2.741" ' S_3: the plan outline x, y (plane z = z_bot)
-Const R4_BOX3                      As String  = "-6.87488,2.741,-0.16,-2,6.571,13.89" ' S_3: outer box x0, y0, z0, x1, y1, z1
-Const R4_V_CASTABLE                As Double  = 27.811246    ' castable: S_k - S_(k-1) [m3] [derived]
-Const R4_V_BOARD                   As Double  = 16.6978      ' board: S_k - S_(k-1) [m3] [derived]
-Const R4_V_STEEL                   As Double  = 1.718714     ' steel_shell: S_k - S_(k-1) [m3] [derived]
+Const R4_PLAN3                     As String  = "-4.95988,6.571,-3.2967,6.571,-2.665984,6.402,-1.175715,6.402,-1.175715,2.91,-2.665984,2.91,-3.2967,2.741,-4.95988,2.741" ' S_3: the plan outline x, y (plane z = z_bot)
+Const R4_BOX3                      As String  = "-6.87488,2.741,-0.16,-1.175715,6.571,13.89" ' S_3: outer box x0, y0, z0, x1, y1, z1
+Const R4_V_CASTABLE                As Double  = 28.566848    ' castable: S_k - S_(k-1) [m3] [derived]
+Const R4_V_BOARD                   As Double  = 17.189277    ' board: S_k - S_(k-1) [m3] [derived]
+Const R4_V_STEEL                   As Double  = 1.770733     ' steel_shell: S_k - S_(k-1) [m3] [derived]
+Const R4_FB_SIDE                   As String  = "4.656,0.170324,6.281,0.170324,7.631625,2.509676,4.656,2.509676" ' the meal's dispersion box hole tool y, z (plane x = the riser's axis)
+Const R4_FB_W                      As Double  = 1.83276      ' its width across, x [m] [derived]
 Const R1_T1                        As Double  = 0.114        ' castable (C1's stack) [m] [derived]
 Const R1_T2                        As Double  = 0.164        ' castable + board [m] [derived]
 Const R1_T3                        As Double  = 0.174        ' castable + board + steel casing [m] [derived]
@@ -222,6 +228,7 @@ Dim cXr As Double, cYm As Double, cXFace As Double, cZBot As Double, cT(3) As Do
 Dim cRho(3) As Double, cZTop(3) As Double
 Dim cSide(3) As String, cCap(3) As String, cPlan(3) As String, cBox(3) As String
 Dim cV(2) As Double
+Dim cFbSide As String, cFbW As Double            ' R2-R4: the meal's dispersion box hole
 Dim volTol As Double                        ' R2-R4: VOL_TOL (exact); R1: against a thin-shell estimate
 
 ' the layers, as they end up
@@ -314,6 +321,7 @@ Private Sub SelectCase()
         cPlan(0) = R2_PLAN0: cPlan(1) = R2_PLAN1: cPlan(2) = R2_PLAN2: cPlan(3) = R2_PLAN3
         cBox(0) = R2_BOX0: cBox(1) = R2_BOX1: cBox(2) = R2_BOX2: cBox(3) = R2_BOX3
         cV(0) = R2_V_CASTABLE: cV(1) = R2_V_BOARD: cV(2) = R2_V_STEEL
+        cFbSide = R2_FB_SIDE: cFbW = R2_FB_W
     Case "R3"
         cXr = R3_XR: cYm = R3_YM: cXFace = R3_XFACE: cZBot = R3_ZBOT
         cT(0) = 0#: cT(1) = R3_T1: cT(2) = R3_T2: cT(3) = R3_T3
@@ -324,6 +332,7 @@ Private Sub SelectCase()
         cPlan(0) = R3_PLAN0: cPlan(1) = R3_PLAN1: cPlan(2) = R3_PLAN2: cPlan(3) = R3_PLAN3
         cBox(0) = R3_BOX0: cBox(1) = R3_BOX1: cBox(2) = R3_BOX2: cBox(3) = R3_BOX3
         cV(0) = R3_V_CASTABLE: cV(1) = R3_V_BOARD: cV(2) = R3_V_STEEL
+        cFbSide = R3_FB_SIDE: cFbW = R3_FB_W
     Case "R4"
         cXr = R4_XR: cYm = R4_YM: cXFace = R4_XFACE: cZBot = R4_ZBOT
         cT(0) = 0#: cT(1) = R4_T1: cT(2) = R4_T2: cT(3) = R4_T3
@@ -334,6 +343,7 @@ Private Sub SelectCase()
         cPlan(0) = R4_PLAN0: cPlan(1) = R4_PLAN1: cPlan(2) = R4_PLAN2: cPlan(3) = R4_PLAN3
         cBox(0) = R4_BOX0: cBox(1) = R4_BOX1: cBox(2) = R4_BOX2: cBox(3) = R4_BOX3
         cV(0) = R4_V_CASTABLE: cV(1) = R4_V_BOARD: cV(2) = R4_V_STEEL
+        cFbSide = R4_FB_SIDE: cFbW = R4_FB_W
     Case Else
         Fail "no case " & cName & " (R1, R2, R3, R4)."
     End Select
@@ -366,7 +376,8 @@ End Function
 '==================================================================
 Private Sub Build()
     Dim planeY0 As SldWorks.Feature, planeZ0 As SldWorks.Feature
-    Dim planeYm As SldWorks.Feature, planeZb As SldWorks.Feature
+    Dim planeYm As SldWorks.Feature, planeZb As SldWorks.Feature, planeX0 As SldWorks.Feature, planeXr As SldWorks.Feature
+    Dim uSignXr As Double, vSignXr As Double
     Dim i As Long, n As Long, h As Double, wd As Double, pl() As Double, j As Long
 
     Set swModel = swApp.NewPart
@@ -390,6 +401,9 @@ Private Sub Build()
     If planeZ0 Is Nothing Then Fail "could not find the default plane whose normal is Z."
     Set planeYm = OffsetPlane(planeY0, 0#, cYm, 0#, uSignY, vSignY)
     Set planeZb = OffsetPlane(planeZ0, 0#, 0#, cZBot, uSignZ, vSignZ)
+    Set planeX0 = FindPlaneWithNormal(1#, 0#, 0#)
+    If planeX0 Is Nothing Then Fail "could not find the default plane whose normal is X."
+    Set planeXr = OffsetPlane(planeX0, cXr, 0#, 0#, uSignXr, vSignXr)
     Note "build: planes measured"
 
     For i = 0 To 3
@@ -417,6 +431,9 @@ Private Sub Build()
         UpExtrude planeZb, cPlan(i), 0#, h, n + 4
         NameNewBody "plan" & i, n + 4
     Next i
+    ' the meal's dispersion box (meal_routes), cut out of the layers
+    uSign = uSignXr: vSign = vSignXr
+    BoxTool planeXr, cXr, cFbSide, cFbW, 17, "fbox"
 
     swSkMgr.AddToDB = False
     swSkMgr.DisplayWhenAdded = True
@@ -558,6 +575,11 @@ Private Sub MakeLayers()
     For k = 1 To 3
         res = S(k).Copy.Operations2(SWBODYCUT, S(k - 1).Copy, e)
         Set lay(k - 1) = OneBody(res, e, "layer " & lName(k - 1) & ": S_k - S_(k-1)")
+        CheckBody lay(k - 1), k - 1
+        res = lay(k - 1).Operations2(SWBODYCUT, BodyNamed("fbox").Copy, e)
+        Set lay(k - 1) = OneBody(res, e, "layer " & lName(k - 1) & ": - the meal box")
+        mp = lay(k - 1).GetMassProperties(1#)
+        Note "layer " & lName(k - 1) & " less the meal box: " & Fmt(mp(3)) & " m3"
     Next k
 
     swApp.CloseDoc swModel.GetTitle
@@ -579,7 +601,14 @@ End Sub
 
 Private Function OneBody(res As Variant, ByVal e As Long, ByVal what As String) As SldWorks.Body2
     If e <> swBodyOperationNoError Or IsEmpty(res) Then Fail what & " failed (" & e & ")."
-    If UBound(res) <> 0 Then Fail what & " gave " & (UBound(res) + 1) & " bodies, not one."
+    If UBound(res) <> 0 Then
+        Dim i As Long, msg As String, mp As Variant, bb As Variant
+        For i = 0 To UBound(res)
+            mp = res(i).GetMassProperties(1#): bb = res(i).GetBodyBox
+            msg = msg & " [" & Fmt(mp(3)) & " m3, box " & Fmt(bb(0)) & ".." & Fmt(bb(3)) & ", " & Fmt(bb(1)) & ".." & Fmt(bb(4)) & ", " & Fmt(bb(2)) & ".." & Fmt(bb(5)) & "]"
+        Next i
+        Fail what & " gave " & (UBound(res) + 1) & " bodies, not one:" & msg
+    End If
     Set OneBody = res(0)
 End Function
 
@@ -696,9 +725,9 @@ Private Sub BuildR1()
     Next k
     ' the feed holes: the box's wedge (plane x = +-b, mid-plane), the meal pipe from the box's top up
     uSign = usXa: vSign = vsXa
-    n = n + 1: BoxTool pXa, R1_B, n, "boxA"
+    n = n + 1: BoxTool pXa, R1_B, R1_BOX_SIDE, R1_BOX_W, n, "boxA"
     uSign = usXb: vSign = vsXb
-    n = n + 1: BoxTool pXb, -R1_B, n, "boxB"
+    n = n + 1: BoxTool pXb, -R1_B, R1_BOX_SIDE, R1_BOX_W, n, "boxB"
     uSign = usZbox: vSign = vsZbox
     n = n + 1: ExtrudeZ pZbox, R1_BOX_ZTOP, "c", R1_B, R1_PIPE_Y, R1_PIPE_R, 0#, R1_PIPE_RISE, n, "pipeA"
     uSign = usZbox: vSign = vsZbox
@@ -900,12 +929,13 @@ Private Sub Torus(plane As SldWorks.Feature, ByVal cx As Double, ByVal cy As Dou
 End Sub
 
 
-' The dispersion box's hole tool on the plane x = xc: R1_BOX_SIDE (y, z) extruded mid-plane R1_BOX_W.
-Private Sub BoxTool(plane As SldWorks.Feature, ByVal xc As Double, ByVal nExpected As Long, ByVal nm As String)
+' A dispersion box's hole tool on the plane x = xc: sideStr (y, z pairs) extruded mid-plane `width`.
+Private Sub BoxTool(plane As SldWorks.Feature, ByVal xc As Double, ByVal sideStr As String, ByVal width As Double, _
+                    ByVal nExpected As Long, ByVal nm As String)
     Dim sk As SldWorks.Sketch, skFeat As SldWorks.Feature, f As SldWorks.Feature
     Dim p() As Double, m As Long, j As Long, q As Long, u0 As Double, v0 As Double, u1 As Double, v1 As Double
     Dim bodies As Variant
-    p = Nums(R1_BOX_SIDE)
+    p = Nums(sideStr)
     m = (UBound(p) + 1) \ 2
     swModel.ClearSelection2 True
     plane.Select2 False, 0
@@ -923,7 +953,7 @@ Private Sub BoxTool(plane As SldWorks.Feature, ByVal xc As Double, ByVal nExpect
     Set skFeat = LastFeature("ProfileFeature")
     swModel.ClearSelection2 True
     skFeat.Select2 False, 0
-    Set f = swFeat.FeatureExtrusion3(True, False, False, swEndCondMidPlane, swEndCondBlind, R1_BOX_W, 0.01, _
+    Set f = swFeat.FeatureExtrusion3(True, False, False, swEndCondMidPlane, swEndCondBlind, width, 0.01, _
                                      False, False, False, False, 0#, 0#, False, False, False, False, _
                                      False, True, True, swStartSketchPlane, 0#, False)
     swModel.ClearSelection2 True
@@ -1148,15 +1178,10 @@ End Sub
 ' Checks: each layer closed, its generated volume, its outer box (S_k's)
 '==================================================================
 Private Sub CheckAll()
+    ' the volumes were checked before the feed holes (MakeLayers / MakeLayersR1); here closed and the box
     Dim k As Long
-    If cName = "R1" Then
-        For k = 0 To 2
-            CheckClosed BodyNamed(lName(k)), k
-        Next k
-        Exit Sub
-    End If
     For k = 0 To 2
-        CheckBody BodyNamed(lName(k)), k
+        CheckClosed BodyNamed(lName(k)), k
     Next k
 End Sub
 

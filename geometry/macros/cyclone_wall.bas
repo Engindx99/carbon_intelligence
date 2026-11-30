@@ -27,7 +27,8 @@ Attribute VB_Name = "cyclone_wall"
 ' against the generated values.
 '
 ' Not modelled: anchors, expansion joints (the risers' and the inclined
-' ducts' linings are riser_wall.bas's), buildup on the hot face, the bull-nose's
+' ducts' linings are riser_wall.bas's; the riser's zone under the level floor
+' in front of the inlet face, C<k>_RCUT, is cut out: the riser owns it), buildup on the hot face, the bull-nose's
 ' and the cone's thicker abrasion linings, the vortex finder.
 '
 ' SI ONLY. The SolidWorks API is always metres and radians.
@@ -76,6 +77,7 @@ Const C1_BOX3                      As String  = "-3,-2.400708,0,2.828057,3.244,1
 Const C1_V_CASTABLE                As Double  = 20.52046     ' castable: S_k - S_(k-1) less the vortex finder's tube and bore [m3] [derived]
 Const C1_V_BOARD                   As Double  = 9.359699     ' board: S_k - S_(k-1) less the vortex finder's tube and bore [m3] [derived]
 Const C1_V_STEEL                   As Double  = 1.901797     ' steel_shell: S_k - S_(k-1) less the vortex finder's tube and bore [m3] [derived]
+Const C1_RCUT                      As String  = ""           ' the riser's zone under the level floor in front of the face, cut out (x0, y0, z0, x1, y1, z1; '' none)
 Const C4_R                         As Double  = 3.15         ' the flow bore's radius: the castable's hot face [m] [derived]
 Const C4_T1                        As Double  = 0.18         ' castable [m] [derived]
 Const C4_T2                        As Double  = 0.28         ' castable + board [m] [derived]
@@ -104,9 +106,10 @@ Const C4_LEAD3                     As String  = "-0.29,2.91,-2,2.91,-2,6.402" ' 
 Const C4_SPL3                      As String  = "0.022451,6.402,0.831317,6.227028,1.577045,5.960571,2.269563,5.607154,2.899053,5.175839,3.457118,4.676748,3.936888,4.120859,4.333102,3.519774,4.642153,2.885502,4.862101,2.230221,4.992662,1.56606,5.035157,0.904874,4.992443,0.258038,4.868811,-0.363745,4.669858,-0.950623,4.402348,-1.493752,4.074044,-1.985422,3.693533,-2.419171,3.270034,-2.789865,2.813209,-3.093748,2.332956,-3.328472,1.839222,-3.493095,1.3418,-3.588049,0.85015,-3.615088,0.373226,-3.577209,-0.079832,-3.478796,-0.118271,-3.468052,-0.155293,-3.458497,-0.19183,-3.44987,-0.227968,-3.442152,-0.263797,-3.435323,-0.299413,-3.429366,-0.334915,-3.424263,-0.658644,-3.388104" ' S_3: the prism's spiral spline points
 Const C4_TAIL3                     As String  = "-0.586332,-2.720431,1.159781,-2.50438,2.284794,-1.548137,2.755879,-0.148802,2.438207,1.29312,1.422698,2.364941,-0.29,2.767748" ' S_3: the prism's overlap arc chord points
 Const C4_BOX3                      As String  = "-3.44,-3.615337,0,5.035157,6.402,13.89" ' S_3: outer box x0, y0, z0, x1, y1, z1
-Const C4_V_CASTABLE                As Double  = 58.490271    ' castable: S_k - S_(k-1) less the vortex finder's tube and bore [m3] [derived]
-Const C4_V_BOARD                   As Double  = 34.131652    ' board: S_k - S_(k-1) less the vortex finder's tube and bore [m3] [derived]
-Const C4_V_STEEL                   As Double  = 3.483065     ' steel_shell: S_k - S_(k-1) less the vortex finder's tube and bore [m3] [derived]
+Const C4_V_CASTABLE                As Double  = 58.0048      ' castable: S_k - S_(k-1) less the vortex finder's tube and bore [m3] [derived]
+Const C4_V_BOARD                   As Double  = 33.815786    ' board: S_k - S_(k-1) less the vortex finder's tube and bore [m3] [derived]
+Const C4_V_STEEL                   As Double  = 3.449665     ' steel_shell: S_k - S_(k-1) less the vortex finder's tube and bore [m3] [derived]
+Const C4_RCUT                      As String  = "-2,2.91,9.91,-1.175715,6.402,10.2" ' the riser's zone under the level floor in front of the face, cut out (x0, y0, z0, x1, y1, z1; '' none)
 Const C5_R                         As Double  = 3.25         ' the flow bore's radius: the castable's hot face [m] [derived]
 Const C5_T1                        As Double  = 0.23         ' castable [m] [derived]
 Const C5_T2                        As Double  = 0.33         ' castable + board [m] [derived]
@@ -138,6 +141,7 @@ Const C5_BOX3                      As String  = "-3.59,-3.769368,0,5.234238,6.64
 Const C5_V_CASTABLE                As Double  = 80.140025    ' castable: S_k - S_(k-1) less the vortex finder's tube and bore [m3] [derived]
 Const C5_V_BOARD                   As Double  = 36.885398    ' board: S_k - S_(k-1) less the vortex finder's tube and bore [m3] [derived]
 Const C5_V_STEEL                   As Double  = 3.761314     ' steel_shell: S_k - S_(k-1) less the vortex finder's tube and bore [m3] [derived]
+Const C5_RCUT                      As String  = ""           ' the riser's zone under the level floor in front of the face, cut out (x0, y0, z0, x1, y1, z1; '' none)
 ' END GENERATED
 
 Const OUT_ROOT As String = "C:\Users\engin\carbon_intelligence\geometry\output\"
@@ -171,12 +175,13 @@ Dim cName As String
 Dim cR As Double, cT(3) As Double, cZRoof As Double, cH As Double, cRvf As Double, cL As Double
 Dim cRev(3) As String, cLead(3) As String, cSpl(3) As String, cTail(3) As String, cBox(3) As String
 Dim cV(2) As Double
+Dim cRcut As String                         ' the riser's zone in front of the inlet face (riser_wall owns it); "" none
 
 ' the layers, as they end up
 Dim lName(2) As String
 Dim lRGB(2, 2) As Double
 
-Dim usedName(7) As String
+Dim usedName(9) As String
 Dim nUsed As Long
 
 Dim buildLog As String
@@ -253,6 +258,7 @@ Private Sub SelectCase()
         cTail(0) = C1_TAIL0: cTail(1) = C1_TAIL1: cTail(2) = C1_TAIL2: cTail(3) = C1_TAIL3
         cBox(0) = C1_BOX0: cBox(1) = C1_BOX1: cBox(2) = C1_BOX2: cBox(3) = C1_BOX3
         cV(0) = C1_V_CASTABLE: cV(1) = C1_V_BOARD: cV(2) = C1_V_STEEL
+        cRcut = C1_RCUT
     Case "C4"
         cR = C4_R: cT(0) = 0#: cT(1) = C4_T1: cT(2) = C4_T2: cT(3) = C4_T3
         cZRoof = C4_Z_ROOF: cH = C4_H_INLET: cRvf = C4_R_VF: cL = C4_L_INLET
@@ -262,6 +268,7 @@ Private Sub SelectCase()
         cTail(0) = C4_TAIL0: cTail(1) = C4_TAIL1: cTail(2) = C4_TAIL2: cTail(3) = C4_TAIL3
         cBox(0) = C4_BOX0: cBox(1) = C4_BOX1: cBox(2) = C4_BOX2: cBox(3) = C4_BOX3
         cV(0) = C4_V_CASTABLE: cV(1) = C4_V_BOARD: cV(2) = C4_V_STEEL
+        cRcut = C4_RCUT
     Case "C5"
         cR = C5_R: cT(0) = 0#: cT(1) = C5_T1: cT(2) = C5_T2: cT(3) = C5_T3
         cZRoof = C5_Z_ROOF: cH = C5_H_INLET: cRvf = C5_R_VF: cL = C5_L_INLET
@@ -271,6 +278,7 @@ Private Sub SelectCase()
         cTail(0) = C5_TAIL0: cTail(1) = C5_TAIL1: cTail(2) = C5_TAIL2: cTail(3) = C5_TAIL3
         cBox(0) = C5_BOX0: cBox(1) = C5_BOX1: cBox(2) = C5_BOX2: cBox(3) = C5_BOX3
         cV(0) = C5_V_CASTABLE: cV(1) = C5_V_BOARD: cV(2) = C5_V_STEEL
+        cRcut = C5_RCUT
     Case Else
         Fail "no case " & cName & " (C1, C4, C5)."
     End Select
@@ -301,6 +309,7 @@ Private Sub Build()
     Dim planeK(3) As SldWorks.Feature
     Dim f As SldWorks.Feature
     Dim k As Long
+    Dim planeCut As SldWorks.Feature, uSignC As Double, vSignC As Double, rc() As Double
 
     Set swModel = swApp.NewPart
     If swModel Is Nothing Then Fail "could not create a new part. Check the default part template."
@@ -325,6 +334,10 @@ Private Sub Build()
         Set planeK(k) = OffsetPlane(planeZ0, 0#, 0#, cZRoof + cT(k), uSignZ(k), vSignZ(k))
     Next k
     CalibrateSketchAxes planeX0, 0#, 0#, 0#, uSignX, vSignX
+    If cRcut <> "" Then
+        rc = Nums(cRcut)
+        Set planeCut = OffsetPlane(planeZ0, 0#, 0#, rc(2), uSignC, vSignC)
+    End If
     Note "build: planes measured"
 
     For k = 0 To 3
@@ -337,6 +350,11 @@ Private Sub Build()
         ExtrudePrism planeK(k), k
         NameNewBody "prism" & k, 2 * k + 2
     Next k
+    If cRcut <> "" Then
+        Note "build: the riser's zone in front of the face"
+        uSign = uSignC: vSign = vSignC
+        RcutTool planeCut, rc
+    End If
 
     swSkMgr.AddToDB = False
     swSkMgr.DisplayWhenAdded = True
@@ -422,6 +440,52 @@ Private Sub ExtrudePrism(plane As SldWorks.Feature, ByVal k As Long)
         End If
     Next flip
     Fail "the prism of S_" & k & " could not be extruded down to z " & Fmt(cZRoof - cH - cT(k)) & " as one more body, either way."
+End Sub
+
+
+' The riser's zone in front of the inlet face (riser_wall_solids cyc_cut): a box x0..x1, y0..y1 on the plane
+' z = z0, extruded up to z1, as body "rcut" (the 9th); the direction measured.
+Private Sub RcutTool(plane As SldWorks.Feature, rc() As Double)
+    Dim sk As SldWorks.Sketch, skFeat As SldWorks.Feature, f As SldWorks.Feature
+    Dim u0 As Double, v0 As Double, u1 As Double, v1 As Double, flip As Long, bodies As Variant, box As Variant, i As Long, ok As Boolean
+    swModel.ClearSelection2 True
+    plane.Select2 False, 0
+    swSkMgr.InsertSketch True
+    Set sk = swSkMgr.ActiveSketch
+    If sk Is Nothing Then Fail "could not open the riser zone's sketch."
+    wRefSet = False
+    G2S sk, rc(0), rc(1), rc(2), u0, v0
+    G2S sk, rc(3), rc(4), rc(2), u1, v1
+    If IsEmpty(swSkMgr.CreateCornerRectangle(u0, v0, 0#, u1, v1, 0#)) Then Fail "CreateCornerRectangle failed on the riser zone."
+    swSkMgr.InsertSketch True
+    Set skFeat = LastFeature("ProfileFeature")
+    For flip = 0 To 1
+        swModel.ClearSelection2 True
+        skFeat.Select2 False, 0
+        Set f = swFeat.FeatureExtrusion3(True, False, (flip = 1), swEndCondBlind, swEndCondBlind, rc(5) - rc(2), 0.01, _
+                                         False, False, False, False, 0#, 0#, False, False, False, False, _
+                                         False, True, True, swStartSketchPlane, 0#, False)
+        swModel.ClearSelection2 True
+        If Not f Is Nothing Then
+            bodies = swPart.GetBodies2(swSolidBody, True)
+            ok = False
+            If UBound(bodies) + 1 = 9 Then
+                For i = 0 To UBound(bodies)
+                    box = bodies(i).GetBodyBox
+                    If Abs(box(2) - rc(2)) < BOX_TOL And Abs(box(5) - rc(5)) < BOX_TOL Then ok = True
+                Next i
+            End If
+            If ok Then
+                NameNewBody "rcut", 9
+                Exit Sub
+            End If
+            swModel.ClearSelection2 True
+            f.Select2 False, 0
+            swModel.EditDelete
+            swModel.ClearSelection2 True
+        End If
+    Next flip
+    Fail "the riser zone could not be extruded up from z " & Fmt(rc(2)) & " either way."
 End Sub
 
 
@@ -519,6 +583,11 @@ Private Sub MakeLayers()
         res = res(0).Operations2(SWBODYCUT, tool.Copy, e)
         If e <> swBodyOperationNoError Or IsEmpty(res) Then Fail "layer " & lName(k - 1) & ": the finder's cut failed (" & e & ")."
         If UBound(res) <> 0 Then Fail "layer " & lName(k - 1) & ": the finder's cut gave " & (UBound(res) + 1) & " bodies, not one."
+        If cRcut <> "" Then
+            res = res(0).Operations2(SWBODYCUT, BodyNamed("rcut").Copy, e)
+            If e <> swBodyOperationNoError Or IsEmpty(res) Then Fail "layer " & lName(k - 1) & ": the riser zone's cut failed (" & e & ")."
+            If UBound(res) <> 0 Then Fail "layer " & lName(k - 1) & ": the riser zone's cut gave " & (UBound(res) + 1) & " bodies, not one."
+        End If
         Set lay(k - 1) = res(0)
     Next k
 

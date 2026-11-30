@@ -1954,8 +1954,14 @@ class TheMealPipesFallInTheTowerTest(unittest.TestCase):
             if q["string"] == 1 and q["name"] in into:
                 b = into[q["name"]]
                 box = q["entry"]["box"]
-                # the box's mid height is entry_up over the roof below, the last run vertical onto its top
-                self.assertAlmostEqual(box["z_centre"], lay["z_roof"][b] + pg.v(mr["entry_up"]), places=9, msg=q["name"])
+                # the box's mid height is entry_up over the roof below's casing (its outer face: user, 30 Nov 2026),
+                # the last run vertical onto its top; its depth counts from the riser's casing, the pipe outside it
+                roof_t = pg.cyclone(self.g, f"C{b}")["lining"]["thickness"]
+                self.assertAlmostEqual(box["z_centre"], lay["z_roof"][b] + roof_t + pg.v(mr["entry_up"]), places=9, msg=q["name"])
+                self.assertGreaterEqual(box["z_bottom"], lay["z_roof"][b] + roof_t, q["name"])
+                wt = pg.riser_lining(self.g, b - 1, 2.0 * q["entry"]["R"])["thickness"]
+                self.assertAlmostEqual(box["wall_t"], wt, places=12, msg=q["name"])
+                self.assertGreater(box["rho_pipe"] - 0.5 * box["D"], q["entry"]["R"] + wt, q["name"])
                 self.assertAlmostEqual(q["pts"][-1][2], box["z_top"] - pg.v(mr["box_entry_into"]), places=9, msg=q["name"])
                 self.assertEqual(q["pts"][-1][:2], q["pts"][-2][:2], q["name"])
                 A = self.tl["cols"][b]

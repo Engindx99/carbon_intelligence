@@ -996,7 +996,8 @@ meal_pipe:
 # (14 Oct 2026). A pipe drops straight from the dust outlet, runs at the
 # meal slope (cyclone_domain.meal_slope) out to side_L beside the riser
 # opposite its bend (C1: either side of it), drops, and runs in at the
-# slope to the riser's wall entry_up over the roof below. C4 and C5 run
+# slope to the riser's wall entry_up over the roof below (its casing's outer face, user 30 Nov 2026,
+# once the risers were lined). C4 and C5 run
 # straight from their drop to the target. No source gives any of these.
 meal_route:
   drop:                {value: 2.0,  unit: m,     source: schematic,    doc: plant_topology.md}   # C1
