@@ -3135,7 +3135,7 @@ def tertiary_air_duct(g):
     face = next(q for q in f["faces"] if q[0] == "tertiary_air_out")
     P0 = tuple(k["o"][j] + sum(face[1][i] * k["R"][i][j] for i in range(3)) for j in range(3))
     d0 = tuple(sum(face[2][i] * k["R"][i][j] for i in range(3)) for j in range(3))
-    Bw = tuple(P0[j] - f["L_ta"] * d0[j] for j in range(3))
+    Bw = tuple(P0[j] - f["L_ta"] * d0[j] for j in range(3))          # where the axis crosses the hood's back wall
     ln = _ta_line(g, Bw)
     if max(abs(ln["d0"][j] - d0[j]) for j in range(3)) > 1e-9:
         raise ValueError("tertiary_air_duct: the mouth's axis is not the duct's line")
@@ -3154,6 +3154,9 @@ def tertiary_air_duct(g):
     c = g["tertiary_air_duct"]
     t_br, t_bd, t_sh = v(c["lining_brick_t"]), v(c["lining_board_t"]), v(c["shell_t"])
     t_bc = v(c["lining_bend_castable_t"])
+    # the wall's flat start disc (radius r_shell) lies wholly inside the hood: the back wall is tilted against the axis by `tilt`
+    tilt = math.acos(max(-1.0, min(1.0, -sum(a * b for a, b in zip(f["ta_dir"], f["Hd"])))))
+    Mw = tuple(Bw[j] - (t_br + t_bd + t_sh + r) * math.tan(tilt) * d0[j] - 0.02 * d0[j] for j in range(3))
     t_bi = t_br + t_bd - t_bc                                              # the bends' insulation: the shell keeps one OD
     if t_bi < 0.0:
         raise ValueError("tertiary_air_duct: the bends' castable is thicker than the straight's brick and board")
@@ -3165,8 +3168,9 @@ def tertiary_air_duct(g):
         arcs += ln["R"] * th
     lining = {"r_hot": r, "r_board": r + t_br, "r_shell_in": r + t_br + t_bd, "r_shell": r + t_br + t_bd + t_sh,
               "brick_t": t_br, "board_t": t_bd, "shell_t": t_sh, "bend_castable_t": t_bc, "bend_insul_t": t_bi,
-              "L_bends": arcs, "L_straight": length - arcs}
-    return {"D": 2.0 * r, "start": P0, "end": E, "d": d0, "C": ln["C"], "ts": ts, "corners": corners, "R": ln["R"], "tE": tE, "path": pts, "length": length,
+              "L_bends": arcs, "L_straight": length - arcs,
+              "L_mouth": float(np.linalg.norm(np.array(P0) - np.array(Mw)))}
+    return {"D": 2.0 * r, "start": P0, "mouth_start": Mw, "end": E, "d": d0, "C": ln["C"], "ts": ts, "corners": corners, "R": ln["R"], "tE": tE, "path": pts, "length": length,
             "run_L": run_L, "tyre_clearance": tuple(clear), "run_slope_deg": math.degrees(math.asin(d0[2])),
             "x_max": float(np.abs(pts[:, 0]).max()), "volume": math.pi * r * r * length, "lining": lining}
 
@@ -3247,6 +3251,8 @@ def _ta_wall_segments(t, name, ri, ro, rgb):
     for q in range(m):
         a = c[q] + us[q] * ts[q]
         b = c[q + 1] - us[q] * ts[q + 1]
+        if q == 0:                                       # the hood mouth's own stub (kiln_flame's tertiary_air_mouth, L_ta outside the hood) is part of the wall
+            a = np.array(t["mouth_start"], float)
         w = float(np.linalg.norm(b - a))
         if w > 1e-9:
             half = ro * np.sqrt(np.maximum(0.0, 1.0 - us[q] * us[q]))

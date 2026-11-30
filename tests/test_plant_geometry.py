@@ -2055,7 +2055,7 @@ class TheTertiaryDuctWallTest(unittest.TestCase):
         b = {x["name"]: x for x in pg.tertiary_air_duct_bodies(g)}
         for nm, ri, ro in (("ta_lining", lw["r_hot"], lw["r_shell_in"]), ("ta_shell", lw["r_shell_in"], lw["r_shell"])):
             parts = [x for k, x in b.items() if k.startswith(nm + "_")]
-            self.assertAlmostEqual(sum(x["V"] for x in parts), math.pi * (ro * ro - ri * ri) * t["length"], places=3)   # the segments fill the path (the path is a polyline: arcs a hair short)
+            self.assertAlmostEqual(sum(x["V"] for x in parts), math.pi * (ro * ro - ri * ri) * (t["length"] + lw["L_mouth"]), places=3)   # the segments fill the path and the hood mouth's stub (arcs a hair short)
             for x in parts:
                 self.assertAlmostEqual(x["p"][7] if x["kind"] == "tring" else x["p"][11], ro)
                 self.assertAlmostEqual(x["p"][6] if x["kind"] == "tring" else x["p"][18], ri)
