@@ -40,6 +40,11 @@ Katalog C5'i (FLS oranları; [catalog.md](../catalog.md)): gövde 3.53, koni 7.4
 | Toplam yükseklik (gövde + koni) | 14.032 m | türetilmiş |
 | **Ekipman hacmi (gövde + koni)** | 311.09 m³ | türetilmiş |
 | **Islak alan (gövde + çatı halkası + koni)** | 250.34 m² | türetilmiş |
+| Refrakter: castable (sıcak yüz) | 0.23 m | literatür; Höganäs; PDF doğrulanmadı |
+| Refrakter: kalsiyum silikat levha | 0.1 m | modelleme |
+| Çelik gövde sacı | 0.01 m | modelleme |
+| Duvar kalınlığı (toplam) | 0.340 m | castable + levha + sac |
+| Çelik gövde dış çapı | 7.180 m | D + 2 × duvar |
 <!-- END GENERATED -->
 
 Volüt giriş kesiti 10.54 m², C4'ün 9.90 m²'si × k². Katalogdaki yarık giriş gövde ile vorteks bulucu arasına sığmıyordu; C4'teki gibi basit bir volüt kurulur.

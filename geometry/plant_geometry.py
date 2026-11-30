@@ -146,7 +146,24 @@ def cyclone(g, name):
     c["outlet_rise"] = c["outlet_rise_over_Dx"] * Dx
     c["outlet_bend_R"] = c["outlet_bend_R_over_Dx"] * Dx
     c["outlet_run"] = c["outlet_run_over_Dx"] * Dx
+    c["lining"] = _cyclone_lining(node, name, R)
     return c
+
+
+def _cyclone_lining(node, name, R):
+    """C(name)'s wall (yaml cyclones.<name>.lining_castable_t, lining_board_t,
+    shell_t; read from the cyclone's OWN node: C2, C3 share C4's shape, not
+    its lining): radii outward from the bore R (the castable's hot face)."""
+    try:
+        t_ca, t_bd, t_sh = (v(node[k]) for k in ("lining_castable_t", "lining_board_t", "shell_t"))
+    except KeyError as e:
+        raise KeyError(f"cyclones.{name}: no {e.args[0]} (each cyclone carries its own lining)") from None
+    for key, t in (("lining_castable_t", t_ca), ("lining_board_t", t_bd), ("shell_t", t_sh)):
+        if t <= 0.0:
+            raise ValueError(f"cyclones.{name}.{key} = {t} m: a wall layer must be thicker than zero")
+    return {"r_hot": R, "r_board": R + t_ca, "r_shell_in": R + t_ca + t_bd, "r_shell": R + t_ca + t_bd + t_sh,
+            "castable_t": t_ca, "board_t": t_bd, "shell_t": t_sh, "thickness": t_ca + t_bd + t_sh,
+            "D_outer": 2.0 * (R + t_ca + t_bd + t_sh)}
 
 
 # ======================================================================
@@ -270,9 +287,9 @@ def _clip_polyline(pts, z_lo, z_hi):
     """The part of a z-rising polyline between z_lo and z_hi (the ends interpolated)."""
     for (_, za), (_, zb) in zip(pts[:-1], pts[1:]):
         if zb <= za:
-            raise ValueError("calciner wall: an offset profile does not rise monotonically in z")
+            raise ValueError("wall: an offset profile does not rise monotonically in z")
     if not pts[0][1] <= z_lo < z_hi <= pts[-1][1]:
-        raise ValueError(f"calciner wall: clip {z_lo}..{z_hi} outside the profile {pts[0][1]}..{pts[-1][1]}")
+        raise ValueError(f"wall: clip {z_lo}..{z_hi} outside the profile {pts[0][1]}..{pts[-1][1]}")
 
     def r_at(z):
         for (ra, za), (rb, zb) in zip(pts[:-1], pts[1:]):
@@ -318,6 +335,56 @@ def calciner_wall(g):
                        "r_max": max(r for r, _ in outer),
                        "volume": _revolved_volume(outer) - _revolved_volume(inner)})
     return {"lining": ln, "profile": profile, "z_top": z_top, "layers": layers}
+
+
+def _pappus_volume(section):
+    """The volume a closed (r, z) polygon sweeps turned once about the z axis
+    (Pappus: 2 pi x its area x its centroid's r)."""
+    a = m = 0.0
+    for (r0, z0), (r1, z1) in zip(section, section[1:] + section[:1]):
+        cr = r0 * z1 - r1 * z0
+        a += cr
+        m += cr * (r0 + r1)
+    return abs(2.0 * math.pi * m / 6.0)
+
+
+def _cut_level(pts, z0):
+    """A polyline that starts below z0 and crosses it once on the way up: its
+    part from that crossing on (the crossing interpolated)."""
+    for i, ((ra, za), (rb, zb)) in enumerate(zip(pts[:-1], pts[1:])):
+        if za < z0 <= zb:
+            return [(ra + (rb - ra) * (z0 - za) / (zb - za), z0)] + [p for p in pts[i + 1:] if p != (ra, za)][
+                (1 if zb == z0 else 0):]
+    raise ValueError(f"wall: the profile never crosses z = {z0}")
+
+
+def cyclone_wall(g, name):
+    """C(name)'s wall of revolution (yaml cyclones.<name>.lining_*; cyclone()
+    ["lining"]): castable, board and steel shell, each the region between the
+    fluid profile offset outward by its inner and its outer radius (mitred at
+    the corners). The profile: the dust outlet's bore (a stub below z = 0),
+    the cone, the barrel, the flat roof in to the vortex finder's outer wall
+    (D_x / 2 + cyclone_domain.vortex_wall), where the roof's layers end
+    square; the stub is cut level at z = 0, the dust outlet. The volute,
+    the inlet duct and their wall are not in this revolved part (their
+    envelopes are cyclone_wall_envelope); the macro cuts the inlet's opening
+    with the fluid solid. Each layer: its closed (r, z) section (outer
+    profile, then inner reversed), its outer radius and its volume."""
+    c = cyclone(g, name)
+    ln = c["lining"]
+    R, r_d = 0.5 * c["D_barrel"], 0.5 * c["D_dust"]
+    r_vf = 0.5 * c["D_vortex"] + v(g["cyclone_domain"]["vortex_wall"])
+    z_cone, z_roof = c["H_cone"], c["height"]
+    profile = [(r_d, -1.0), (r_d, 0.0), (R, z_cone), (R, z_roof), (r_vf, z_roof)]
+    bounds = [0.0, ln["castable_t"], ln["castable_t"] + ln["board_t"], ln["thickness"]]
+    layers = []
+    for lname, t_in, t_out in zip(("castable", "board", "steel_shell"), bounds[:-1], bounds[1:]):
+        outer, inner = (_cut_level(_offset_polyline(profile, t), 0.0) for t in (t_out, t_in))
+        section = outer + inner[::-1]
+        layers.append({"name": lname, "t_in": t_in, "t_out": t_out, "outer": outer, "inner": inner,
+                       "section": section, "r_max": max(r for r, _ in outer),
+                       "volume": _pappus_volume(section)})
+    return {"lining": ln, "profile": profile, "r_vortex_outer": r_vf, "z_roof": z_roof, "layers": layers}
 
 
 def chord_integral(r, R, centre=0.0, n=400):

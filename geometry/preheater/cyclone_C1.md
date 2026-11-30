@@ -34,6 +34,11 @@ Yayınlanmış olan yalnız çap D'dir (HFC2500); gövde, koni, vorteks bulucu, 
 | Toplam yükseklik (gövde + koni) | 11.440 m | türetilmiş |
 | **Ekipman hacmi (gövde + koni)** | 124.54 m³ | türetilmiş |
 | **Islak alan (gövde + çatı halkası + koni)** | 140.56 m² | türetilmiş |
+| Refrakter: castable (sıcak yüz) | 0.114 m | literatür; Höganäs; PDF doğrulanmadı |
+| Refrakter: kalsiyum silikat levha | 0.05 m | modelleme |
+| Çelik gövde sacı | 0.01 m | modelleme |
+| Duvar kalınlığı (toplam) | 0.174 m | castable + levha + sac |
+| Çelik gövde dış çapı | 4.668 m | D + 2 × duvar |
 <!-- END GENERATED -->
 
 ### Farin Girişi

@@ -29,6 +29,14 @@ plant:
 # own. Heights are from the dust outlet; the outlet pipe's lengths are
 # ratios of the vortex finder diameter.
 # ---------------------------------------------------------------------
+# The cyclones' wall (user, 30 Nov 2026: refractory in the cyclones), outward from the flow bore D_barrel (its hot face),
+# one stack over barrel, cone, roof and volute/inlet duct, PER CYCLONE (not inherited through same_as / scaled_from: C2,
+# C3 = C4 in shape but not in lining). Hot face: Hoganas Borgestad cement brochure (cyclone stage 1-2 114 mm, 3 146 mm,
+# 4 180 mm, 5 230 mm; seen only as a search summary, the PDF returns 404: NOT verified against the document). Dense
+# castable on anchors (fireclay upper stages; alkali-resistant LCC in C4/C5, Calderys / HWI), a calcium-silicate board
+# behind it (Hoganas: 38-76 mm upper stages, 40-150 mm in thick designs; chosen for a shell <= 100 C, Vesuvius preheater
+# case), the steel casing. Not lined: the vortex finder (heat-resistant cast steel or ceramic segments, its 0.08 m wall
+# stays). Not in the stack: anchors, buildup, the bull-nose's and the cone's thicker abrasion linings, the risers' linings.
 cyclones:
   C1:
     per_string:        {value: 2,    unit: "-",   source: published,    doc: preheater/cyclone_C1.md}
@@ -58,6 +66,9 @@ cyclones:
     # the mesh sizing cylinder inside the vortex finder's bore, ~2/3 of
     # its radius (0.8 at D_x 2.40; 21 Nov 2026 with D_x = D / 2)
     boi_radius:        {value: 0.72, unit: m,     source: model,        doc: preheater/cyclone_C1.md}
+    lining_castable_t: {value: 0.114, unit: m,    source: literature,   doc: preheater/cyclone_C1.md}   # Hoganas: stage 1 hot face
+    lining_board_t:    {value: 0.050, unit: m,    source: model,        doc: preheater/cyclone_C1.md}   # inside Hoganas' insulation range; shell <= 100 C
+    shell_t:           {value: 0.010, unit: m,    source: model,        doc: preheater/cyclone_C1.md}   # casing plate, as the calciner's
   C4:
     per_string:        {value: 1,    unit: "-",   source: published,    doc: preheater/cyclone_C4.md}
     D_barrel:          {value: 6.3,  unit: m,     source: published,    doc: preheater/cyclone_C4.md}
@@ -85,8 +96,21 @@ cyclones:
     inlet_duct_length: {value: 2.0,  unit: m,     source: cfd_decision, doc: preheater/cyclone_C4.md}
     inlet_riser:       {value: true, unit: "-",   source: cfd_decision, doc: preheater/cyclone_C4.md}
     boi_radius:        {value: 1.0,  unit: m,     source: model,        doc: preheater/cyclone_C4.md}
-  C2: {same_as: C4, per_string: {value: 1, unit: "-", source: published, doc: preheater/cyclone_C2.md}}
-  C3: {same_as: C4, per_string: {value: 1, unit: "-", source: published, doc: preheater/cyclone_C3.md}}
+    lining_castable_t: {value: 0.180, unit: m,    source: literature,   doc: preheater/cyclone_C4.md}   # Hoganas: stage 4 hot face
+    lining_board_t:    {value: 0.100, unit: m,    source: model,        doc: preheater/cyclone_C4.md}   # inside Hoganas' insulation range; shell <= 100 C
+    shell_t:           {value: 0.010, unit: m,    source: model,        doc: preheater/cyclone_C4.md}   # casing plate, as the calciner's
+  C2:
+    same_as: C4
+    per_string:        {value: 1,    unit: "-",   source: published,    doc: preheater/cyclone_C2.md}
+    lining_castable_t: {value: 0.114, unit: m,    source: literature,   doc: preheater/cyclone_C2.md}   # Hoganas: stage 2 hot face
+    lining_board_t:    {value: 0.064, unit: m,    source: model,        doc: preheater/cyclone_C2.md}   # inside Hoganas' insulation range; shell <= 100 C
+    shell_t:           {value: 0.010, unit: m,    source: model,        doc: preheater/cyclone_C2.md}   # casing plate, as the calciner's
+  C3:
+    same_as: C4
+    per_string:        {value: 1,    unit: "-",   source: published,    doc: preheater/cyclone_C3.md}
+    lining_castable_t: {value: 0.146, unit: m,    source: literature,   doc: preheater/cyclone_C3.md}   # Hoganas: stage 3 hot face
+    lining_board_t:    {value: 0.076, unit: m,    source: model,        doc: preheater/cyclone_C3.md}   # inside Hoganas' insulation range; shell <= 100 C
+    shell_t:           {value: 0.010, unit: m,    source: model,        doc: preheater/cyclone_C3.md}   # casing plate, as the calciner's
   C5:
     scaled_from: C4
     # its published D 6.50 over C4's 6.30: every length of the C4 domain
@@ -94,6 +118,9 @@ cyclones:
     D_barrel_published: {value: 6.5, unit: m,     source: published,    doc: preheater/cyclone_C5.md}
     per_string:        {value: 1,    unit: "-",   source: published,    doc: preheater/cyclone_C5.md}
     boi_radius:        {value: 1.03, unit: m,     source: model,        doc: preheater/cyclone_C5.md}
+    lining_castable_t: {value: 0.230, unit: m,    source: literature,   doc: preheater/cyclone_C5.md}   # Hoganas: stage 5 hot face
+    lining_board_t:    {value: 0.100, unit: m,    source: model,        doc: preheater/cyclone_C5.md}   # inside Hoganas' insulation range; shell <= 100 C
+    shell_t:           {value: 0.010, unit: m,    source: model,        doc: preheater/cyclone_C5.md}   # casing plate, as the calciner's
 
 # Parts of the cyclone CFD domains that are not per cyclone
 # (geometry/macros/cyclone.bas)

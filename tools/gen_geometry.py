@@ -1528,6 +1528,14 @@ def _cyclone_rows(g, name):
         row_der("**Ekipman hacmi (gövde + koni)**", c["volume"], "m³", 2),
         row_der("**Islak alan (gövde + çatı halkası + koni)**", c["wet_area"], "m²", 2),
     ]
+    ln = c["lining"]
+    rows += [
+        row_src("Refrakter: castable (sıcak yüz)", node["lining_castable_t"], note="Höganäs; PDF doğrulanmadı"),
+        row_src("Refrakter: kalsiyum silikat levha", node["lining_board_t"]),
+        row_src("Çelik gövde sacı", node["shell_t"]),
+        row_der("Duvar kalınlığı (toplam)", ln["thickness"], "m", 3, "castable + levha + sac"),
+        row_der("Çelik gövde dış çapı", ln["D_outer"], "m", 3, "D + 2 × duvar"),
+    ]
     return rows
 
 

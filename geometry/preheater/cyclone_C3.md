@@ -35,6 +35,11 @@ Tesiste iki özdeş 2500 t/d hattı var; her hatta bu siklondan bir tane, CFD ö
 | Toplam yükseklik (gövde + koni) | 13.600 m | türetilmiş |
 | **Ekipman hacmi (gövde + koni)** | 283.25 m³ | türetilmiş |
 | **Islak alan (gövde + çatı halkası + koni)** | 235.17 m² | türetilmiş |
+| Refrakter: castable (sıcak yüz) | 0.146 m | literatür; Höganäs; PDF doğrulanmadı |
+| Refrakter: kalsiyum silikat levha | 0.076 m | modelleme |
+| Çelik gövde sacı | 0.01 m | modelleme |
+| Duvar kalınlığı (toplam) | 0.232 m | castable + levha + sac |
+| Çelik gövde dış çapı | 6.764 m | D + 2 × duvar |
 <!-- END GENERATED -->
 
 ## CFD Geometry

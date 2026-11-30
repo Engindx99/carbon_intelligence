@@ -2109,3 +2109,69 @@ class TheCalcinerWallTest(unittest.TestCase):
         consts = _consts((MACROS / "calciner_wall.bas").read_text(encoding="latin-1"))
         for layer in self.w["layers"]:
             self.assertAlmostEqual(float(consts[f"V_{layer['name'].upper()}"]), layer["volume"], places=5)
+
+
+class TheCycloneWallIsTheSourcesTest(unittest.TestCase):
+    """Each cyclone's wall (yaml cyclones.<name>.lining_*; user, 30 Nov 2026):
+    castable, Ca-Si board and steel shell outward from the bore, per cyclone."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.g = pg.load()
+        cls.names = ("C1", "C2", "C3", "C4", "C5")
+
+    def test_each_cyclone_carries_its_own_lining(self):
+        cy = self.g["cyclones"]
+        for n in self.names:
+            ln = pg.cyclone(self.g, n)["lining"]
+            self.assertAlmostEqual(ln["castable_t"], pg.v(cy[n]["lining_castable_t"]))
+            self.assertAlmostEqual(ln["board_t"], pg.v(cy[n]["lining_board_t"]))
+            self.assertAlmostEqual(ln["shell_t"], pg.v(cy[n]["shell_t"]))
+            self.assertAlmostEqual(ln["r_hot"], 0.5 * pg.cyclone(self.g, n)["D_barrel"])
+            self.assertAlmostEqual(ln["r_shell"] - ln["r_hot"], ln["thickness"])
+            self.assertAlmostEqual(ln["D_outer"], 2.0 * ln["r_shell"])
+        # C2, C3 share C4's shape, not its lining (Hoganas: 114 / 146 / 180 mm)
+        t = {n: pg.cyclone(self.g, n)["lining"]["castable_t"] for n in self.names}
+        self.assertEqual(pg.cyclone(self.g, "C2")["D_barrel"], pg.cyclone(self.g, "C4")["D_barrel"])
+        self.assertNotEqual(t["C2"], t["C4"])
+        self.assertEqual([t[n] for n in self.names], sorted(t[n] for n in self.names))   # hotter stage, thicker face
+
+    def test_a_missing_or_empty_layer_is_refused(self):
+        import copy
+        g = copy.deepcopy(self.g)
+        g["cyclones"]["C3"]["lining_board_t"]["value"] = 0.0
+        with self.assertRaises(ValueError):
+            pg.cyclone(g, "C3")
+        del g["cyclones"]["C3"]["lining_board_t"]
+        with self.assertRaises(KeyError):
+            pg.cyclone(g, "C3")
+
+    def test_the_layers_touch_and_the_barrel_is_an_annulus(self):
+        for n in self.names:
+            w = pg.cyclone_wall(self.g, n)
+            L, ln = w["layers"], w["lining"]
+            for a, b in zip(L[:-1], L[1:]):
+                self.assertEqual(a["outer"], b["inner"])
+            for layer in L:
+                radii = {round(r, 9) for r, z in layer["outer"]}
+                self.assertIn(round(ln["r_hot"] + layer["t_out"], 9), radii)
+                self.assertEqual(layer["section"][0][1], 0.0)                  # cut level at the dust outlet
+                self.assertAlmostEqual(min(r for r, _ in layer["section"]), min(
+                    r for r, _ in layer["inner"]))
+                # the roof's layers end square on the vortex finder's outer wall
+                self.assertAlmostEqual(layer["outer"][-1][0], w["r_vortex_outer"])
+                self.assertAlmostEqual(layer["outer"][-1][1], w["z_roof"] + layer["t_out"])
+            self.assertAlmostEqual(L[2]["r_max"], ln["r_shell"])
+
+    def test_the_volumes_against_the_mid_surface(self):
+        # thin shell: 2 pi r ds over the layer's mid surface times its thickness;
+        # the mitres differ from it at second order in t only
+        for n in self.names:
+            w = pg.cyclone_wall(self.g, n)
+            for layer in w["layers"]:
+                t = layer["t_out"] - layer["t_in"]
+                mid = pg._offset_polyline(w["profile"], 0.5 * (layer["t_in"] + layer["t_out"]))
+                mid = pg._cut_level(mid, 0.0)
+                a = sum(math.pi * (r0 + r1) * math.hypot(r1 - r0, z1 - z0)
+                        for (r0, z0), (r1, z1) in zip(mid[:-1], mid[1:]))
+                self.assertAlmostEqual(a * t, layer["volume"], delta=0.03 * layer["volume"])
