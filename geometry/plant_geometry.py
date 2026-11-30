@@ -2467,8 +2467,12 @@ def kiln_flame(g):
     s_ta = 1.0 if tai["centre"][0] >= 0.0 else -1.0
     c_ta = v(g["kiln_hood"]["tertiary_mouth_roof_clearance"])
     x_extra = v(g["kiln_hood"]["tertiary_side_extra"])                       # user, 30 Nov 2026: the hood reaches this much further out on the duct's side
-    q_out = 0.5 * W + x_extra                                                # the side bay's outer wall (+ outward, on the duct's side)
-    x_ta = s_ta * (q_out - r_ta - c_ta)
+    # the duct's wall (tertiary_air_duct.lining_*) runs on inside the bay to its start disc (tertiary_air_duct()): the bay
+    # clears the shell's outer radius r_w, not only the bore (user, 30 Nov 2026: the lining stuck out of the bay's side wall)
+    tw = g["tertiary_air_duct"]
+    r_w = r_ta + v(tw["lining_brick_t"]) + v(tw["lining_board_t"]) + v(tw["shell_t"])
+    x_ta = s_ta * (0.5 * W + x_extra - r_ta - c_ta)                          # the mouth's axis (x_extra keeps its meaning for the bore)
+    q_out = abs(x_ta) + r_w + c_ta                                           # the side bay's outer wall (+ outward, on the duct's side)
     kp = next(q for q in tower_placement(g)["parts"] if q["name"] == "kiln_outlet")
     fk_ = round(math.cos(math.radians(v(g["layout"]["kiln_turn_deg"]))))
     Ew = (fk_ * tai["centre"][0], fk_ * tai["centre"][1], layout(g)["z_calciner_throat"] + tai["centre"][2])
@@ -2494,11 +2498,11 @@ def kiln_flame(g):
     # hood's side wall at the foot out and up to the bay's outer wall, clear under the mouth: the box less a turned void
     # ("void_bay_ramp") under the ramp, wholly outside the hood (it touches it only along the foot's line)
     phi = math.radians(v(g["kiln_hood"]["tertiary_bay_floor_deg"]))
-    q_ta = q_out - r_ta - c_ta
+    q_ta = abs(x_ta)
     u_mb = u_ta + e_in * abs(sum(dk[i] * U[i] for i in range(3))) + 0.1      # the margin for the axis' rise across the bay
-    u_lo = min(u_ta - c_ta - 0.1 - math.sqrt(max(0.0, 2.0 * r_ta * sv - sv * sv)) - (q_ta + r_ta - sv - 0.5 * W) * math.tan(phi)
-               for sv in [2.0 * r_ta * k / 200 for k in range(201)])
-    u_top = u_ta + r_ta + 3.0 * c_ta + (u_mb - u_ta)
+    u_lo = min(u_ta - c_ta - 0.1 - math.sqrt(max(0.0, 2.0 * r_w * sv - sv * sv)) - (q_ta + r_w - sv - 0.5 * W) * math.tan(phi)
+               for sv in [2.0 * r_w * k / 200 for k in range(201)])
+    u_top = u_ta + r_w + 3.0 * c_ta + (u_mb - u_ta)
     if u_lo < u_hop_max + 0.05:
         raise ValueError(f"kiln_flame: the tertiary side bay's floor foot (u {u_lo:.2f} m) is not over the hopper's cut "
                          f"(u {u_hop_max:.2f} m): raise kiln_hood.tertiary_mouth_raise")
