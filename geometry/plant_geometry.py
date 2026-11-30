@@ -611,7 +611,8 @@ def calciner_inlets(g):
     # the meal: a vertical pipe into a dispersion box on the wall (user 28 Nov
     # 2026), its bottom feed_above_tertiary_air over the duct's top; the fuel
     # pipes' axes meet the wall at the box's mid height (coal and meal at one height)
-    box = dispersion_box(g, R, v(c["D_feed"]), z_c + r + v(c["feed_above_tertiary_air"]))
+    box = dispersion_box(g, R, v(c["D_feed"]), z_c + r + v(c["feed_above_tertiary_air"]),
+                         wall_t=cal["lining"]["r_shell"] - R)
     z_wall = box["z_centre"]
     depth = v(c["feed_depth"])
     meal = dict(box, slope=90.0, z_wall=z_wall, hole_bottom=box["z_bottom"],
@@ -627,7 +628,7 @@ def calciner_inlets(g):
     }
 
 
-def dispersion_box(g, wall_R, D, z_bottom):
+def dispersion_box(g, wall_R, D, z_bottom, wall_t=0.0):
     """The dispersion box on a vessel wall of radius wall_R (yaml
     dispersion_box), for a meal pipe of bore D: a wedge cut flat. Its section
     in the inlet's plane (rho radial out from the vessel axis, z): the open
@@ -643,9 +644,16 @@ def dispersion_box(g, wall_R, D, z_bottom):
     depth/2 (D clear of the wall), pipe_rise high; the meal enters at its top
     face (normal +z).
 
+    wall_t: the wall outside the bore, to the casing's outer face (calciner:
+    r_shell - R, user 30 Nov 2026: the pipe must stand outside the steel). The
+    depth is measured from that face: the back face is at rho_out = wall_R +
+    wall_t + depth, the ramp runs `run` = wall_t + depth from the tangent plane
+    (the box is a channel through the wall), the pipe over the part outside
+    the casing. wall_t = 0 is the bare wall (every other caller).
+
     Volumes outside the vessel, closed form: with S1 = the integral of
     sqrt(R^2 - y^2) over the width, the lead-in's H (w R - S1) plus the ramp
-    part (back_h depth + tan depth^2 / 2) w, and the pipe's pi r^2 L."""
+    part (back_h run + tan run^2 / 2) w, and the pipe's pi r^2 L."""
     b = g["dispersion_box"]
     w = v(b["width_over_D_feed"]) * D
     depth = v(b["depth_over_D_feed"]) * D
@@ -656,18 +664,19 @@ def dispersion_box(g, wall_R, D, z_bottom):
     if h >= wall_R:
         raise ValueError(f"dispersion box width {w:.3f} m does not fit a vessel of radius {wall_R:.3f} m")
     rho_in = math.sqrt(wall_R * wall_R - h * h)
-    rho_out = wall_R + depth
-    H = back_h + depth * tan
-    rho_p = rho_out - 0.5 * depth                              # the pipe's axis, over the box's outer half
+    run = wall_t + depth                                       # the ramp's run, tangent plane to the back face
+    rho_out = wall_R + run
+    H = back_h + run * tan
+    rho_p = rho_out - 0.5 * depth                              # the pipe's axis, over the box's outer half (outside the casing)
     r = 0.5 * D
-    if rho_p - r <= wall_R:
-        raise ValueError("the dispersion box's pipe reaches into the vessel")
+    if rho_p - r <= wall_R + wall_t:
+        raise ValueError("the dispersion box's pipe reaches into the wall" if wall_t else "the dispersion box's pipe reaches into the vessel")
     s1 = h * rho_in + wall_R * wall_R * math.asin(h / wall_R)  # integral of sqrt(R^2 - y^2) over -h..h
-    v_box = H * (w * wall_R - s1) + w * (back_h * depth + 0.5 * tan * depth * depth)
+    v_box = H * (w * wall_R - s1) + w * (back_h * run + 0.5 * tan * run * run)
     v_pipe = math.pi * r * r * rise
     z_top = z_bottom + H
     return {
-        "D": D, "width": w, "depth": depth, "back_h": back_h, "slope_deg": v(b["floor_slope_deg"]),
+        "D": D, "width": w, "depth": depth, "run": run, "wall_t": wall_t, "back_h": back_h, "slope_deg": v(b["floor_slope_deg"]),
         "height": H, "rho_in": rho_in, "rho_flat": wall_R, "rho_out": rho_out, "rho_pipe": rho_p,
         "z_bottom": z_bottom, "z_top": z_top, "z_centre": z_bottom + 0.5 * H,
         "z_back_foot": z_top - back_h,
@@ -3392,7 +3401,7 @@ def meal_dispersion_boxes(g):
                     "centre": (ax + ux * (b["rho_in"] + 0.5 * run), ay + uy * (b["rho_in"] + 0.5 * run)),
                     "run": run,
                     # the wedge body: the lead-in (rho_in .. R) at full height, the ramp beyond
-                    "V": b["width"] * ((b["rho_flat"] - b["rho_in"]) * b["height"] + 0.5 * tan * b["depth"] ** 2)})
+                    "V": b["width"] * ((b["rho_flat"] - b["rho_in"]) * b["height"] + 0.5 * tan * b["run"] ** 2)})
     return out
 
 

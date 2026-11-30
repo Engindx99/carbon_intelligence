@@ -87,6 +87,7 @@ Const D_FUEL                       As Double  = 0.2828       ' [literature, calc
 Const FUEL_SLOPE_DEG               As Double  = 30#          ' below the horizontal [literature, calciner/calciner.md]
 Const BOX_WIDTH_OVER_D             As Double  = 2.16         ' dispersion box width, x D_FEED (the meal pipe's bore) [model, calciner/calciner.md]
 Const BOX_DEPTH_OVER_D             As Double  = 1.25         ' its back face out past the wall, x D_FEED [model, calciner/calciner.md]
+Const BOX_WALL_T                   As Double  = 0.2398       ' the wall outside the bore, to the casing's outer face: the depth counts from it (the pipe stands outside the steel) [derived]
 Const BOX_BACK_H_OVER_D            As Double  = 0#           ' its back face's height, x D_FEED [model, calciner/calciner.md]
 Const BOX_SLOPE_DEG                As Double  = 60#          ' its floor ramp to the horizontal [model, calciner/calciner.md]
 Const BOX_PIPE_RISE                As Double  = 1#           ' its vertical meal pipe over the box's top [model, calciner/calciner.md]
@@ -541,7 +542,7 @@ Private Sub Derive()
     boxBackH = BOX_BACK_H_OVER_D * D_FEED
     boxTan = Tan(BOX_SLOPE_DEG * PI / 180#)
     boxRin = Sqr(R * R - 0.25 * boxW * boxW)
-    boxRout = R + BOX_DEPTH_OVER_D * D_FEED
+    boxRout = R + BOX_WALL_T + BOX_DEPTH_OVER_D * D_FEED       ' the depth counts from the casing's outer face
     boxRp = boxRout - 0.5 * BOX_DEPTH_OVER_D * D_FEED
     boxH = boxBackH + (boxRout - R) * boxTan
     boxZ0 = zTA + rTA + FEED_ABOVE_TA
@@ -696,7 +697,7 @@ Private Sub PreChecks()
     If BOX_WIDTH_OVER_D <= 0# Or BOX_DEPTH_OVER_D <= 0# Or BOX_BACK_H_OVER_D < 0# Or BOX_PIPE_RISE <= 0# Or _
        BOX_SLOPE_DEG <= 0# Or BOX_SLOPE_DEG >= 90# Then Fail "the BOX_* sizes have to be positive and the slope between 0 and 90 deg."
     If 0.5 * boxW >= R Then Fail "the dispersion box (width " & Fmt(boxW) & " m) does not fit the vessel."
-    If boxRp - rFeed <= R Then Fail "the dispersion box's pipe reaches into the vessel."
+    If boxRp - rFeed <= R + BOX_WALL_T Then Fail "the dispersion box's pipe reaches into the wall."
     If boxZ0 <= zTA + rTA Then Fail "the dispersion box's bottom is not over the tertiary air duct's top."
     If boxZ0 <= zConeTop Then Fail "the dispersion box's bottom is not over the cone's top."
     If boxZ1 + BOX_PIPE_RISE >= zRoof Then Fail "the dispersion box's pipe top is over the roof."

@@ -30,7 +30,7 @@ Kaynak: Jiangsu Pengfei 5000 t/d hattı (PF5000, kendisi de çift hatlı); efekt
 | Yakıt borusu çapı | 0.2828 m | literatür; Fidaros 2007 × √2 |
 | Dağıtma kutusu genişliği (duvar boyunca) | 1.833 m | 2.16 × farin borusu çapı (model; görsel oranı, 2.7 değerinden %20 az) |
 | Dağıtma kutusu arka yüz yüksekliği | 0.000 m | 1.0 × farin borusu çapı (model) |
-| Dağıtma kutusu açık yüz yüksekliği | 1.837 m | arka yükseklik + eğim × koşu |
+| Dağıtma kutusu açık yüz yüksekliği | 2.252 m | arka yükseklik + eğim × koşu |
 | Dağıtma kutusu taban rampası (yatayla) | 60 ° | modelleme; model; görsel |
 | Dağıtma kutusu: dikey farin borusu boyu (kutu üstünden) | 1.000 m | modelleme |
 | Dağıtma kutusu alt kenarı (kalsinatör tabanından) | 10.491 m | tersiyer hava kanalı üstü + 1 m |
@@ -79,11 +79,11 @@ Koordinatlar: eksen **z**, fırın gazı giriş yüzü (boğazın altı) **z = 0
 | 2 + boyun | Ø4.950 düz, boy 2.475, z 37.533 .. 40.007 (çatı konisinin tepesinden) | 1224.151 (+47.622) |
 | 3a + kol +x | Ø3.5, boyun tepesinden (0.525 geriden başlayan eksen) x–z düzleminde düşeyden 35° yukarı-dışa, eksen 7.525, düğüm A z 45.741 (kemer tepesi z 47.491), yatay 2.000, 55° aşağı eğimli 7.000, düğüm C z 40.007, dikey bacak 3.357 (x = 10.030), dirsek 0.000 (0° kalsinatörden uzağa), ağız yatay kesim, merkez x 10.030, z 36.650 (C5 çatısı) → gas_outlet_1 | 1409.728 (+191.291 − ortak 5.714) |
 | 3b + kol −x | boyunla ortak 5.714, kolların ortak hacmi 15.890, üçünün 2.002 (sayısal) → gas_outlet_2 | 1581.418 |
-| 5a / 5b + farin dağıtma kutusu ve dikey borusu ±x | Ø0.8485 dikey boru, 1 m, kutunun üst yüzünde; kutu kama: genişlik 1.833, arka yüz ρ 4.431, yüksekliği 0.000; taban ρ 3.243'den teğet düzleme (ρ 3.370) düz, sonra 60° rampa (teğet düzlemdeki pencere 1.837 yüksek, gövdeye açık), z 10.491 .. 12.328; boru ekseni ρ 3.901, üst yüzü (meal_feed) (±3.901, 0, 13.328) | 1583.910 / 1586.403 (+2.4924 her biri: kutu 1.9269, boru 0.5654) |
-| 6 + tersiyer hava | Ø2.4393, teğetsel, ekseni y boyunca, x -2.101, z 8.271; üst kenarı z 9.491, yüzü y -6.370 (−y'den, fırına paralel) | 1604.489 (+18.087) |
-| 7a / 7b + yakıt boruları ±y | Ø0.2828, 30°, eksenleri duvarı z 11.409'da keser; uç yüzleri (0, ±4.236, 11.909) | 1604.552 / 1604.615 (+0.0629 her biri) |
+| 5a / 5b + farin dağıtma kutusu ve dikey borusu ±x | Ø0.8485 dikey boru, 1 m, kutunun üst yüzünde; kutu kama: genişlik 1.833, arka yüz ρ 4.671, yüksekliği 0.000; taban ρ 3.243'den teğet düzleme (ρ 3.370) düz, sonra 60° rampa (teğet düzlemdeki pencere 2.252 yüksek, gövdeye açık), z 10.491 .. 12.743; boru ekseni ρ 4.140, üst yüzü (meal_feed) (±4.140, 0, 13.743) | 1584.841 / 1588.264 (+3.4230 her biri: kutu 2.8575, boru 0.5654) |
+| 6 + tersiyer hava | Ø2.4393, teğetsel, ekseni y boyunca, x -2.101, z 8.271; üst kenarı z 9.491, yüzü y -6.370 (−y'den, fırına paralel) | 1606.350 (+18.087) |
+| 7a / 7b + yakıt boruları ±y | Ø0.2828, 30°, eksenleri duvarı z 11.617'da keser; uç yüzleri (0, ±4.236, 12.117) | 1606.413 / 1606.476 (+0.0629 her biri) |
 | **Uyarı: eski CFD sonuçları** | Bu belgedeki CFD sonuçları (η, p_CO2, VDZ) 15 Kas 2026 öncesi, doğrudan Y gooseneck'iyle alındı; kaz boynu + düşey kanal + Y + yatay kollu bu katıyla yeniden koşulmalı | — |
-| Yeniden koşu: domen | geometry/output/2500/calciner.step; sınır adları ve yüz boyutları geometry/output/2500/calciner_named_selections.py | 1604.615 |
+| Yeniden koşu: domen | geometry/output/2500/calciner.step; sınır adları ve yüz boyutları geometry/output/2500/calciner_named_selections.py | 1606.476 |
 | Yeniden koşu: çıkışlar | gas_outlet_1 / gas_outlet_2: dirseğin yatay ağzı (C5 çatısında, 0° eğik borunun kesiti), merkez x = ±10.030, y = 0, z 36.650 | 9.621 m² her biri |
 <!-- END GENERATED -->
 

@@ -214,7 +214,7 @@ Değerler (çizimin bütün sayısal Const'ları; çizim kendi Const'larını ke
 | `GN_Z_END_OVER_ROOF` | 5.127754 | plant_geometry.yaml |
 | `C5_X` | 14.832422 | plant_geometry.yaml |
 | `CALC_TA_Z` | 8.270908 | plant_geometry.yaml |
-| `CALC_FEED_Z` | 11.409087 | plant_geometry.yaml |
+| `CALC_FEED_Z` | 11.616759 | plant_geometry.yaml |
 | `TA_D` | 2.4393 | plant_geometry.yaml |
 | `MEAL_SLOPE_DEG` | 60 | plant_geometry.yaml |
 | `KILN_D` | 4.8 | plant_geometry.yaml |

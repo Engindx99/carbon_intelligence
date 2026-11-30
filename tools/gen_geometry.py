@@ -189,6 +189,7 @@ def cyclone_bas(g):
 # ======================================================================
 def calciner_bas(g):
     c, gn = g["calciner"], g["gooseneck"]
+    cal = pg.calciner(g)
     return [
         src("D_VESSEL", c["D"], "effective inner D"),
         src("H_VESSEL", c["H"], "cone + cylinder"),
@@ -232,6 +233,7 @@ def calciner_bas(g):
         src("FUEL_SLOPE_DEG", c["fuel_slope"], "below the horizontal"),
         src("BOX_WIDTH_OVER_D", g["dispersion_box"]["width_over_D_feed"], "dispersion box width, x D_FEED (the meal pipe's bore)"),
         src("BOX_DEPTH_OVER_D", g["dispersion_box"]["depth_over_D_feed"], "its back face out past the wall, x D_FEED"),
+        der("BOX_WALL_T", cal["lining"]["r_shell"] - cal["R"], "the wall outside the bore, to the casing's outer face: the depth counts from it (the pipe stands outside the steel)"),
         src("BOX_BACK_H_OVER_D", g["dispersion_box"]["back_height_over_D_feed"], "its back face's height, x D_FEED"),
         src("BOX_SLOPE_DEG", g["dispersion_box"]["floor_slope_deg"], "its floor ramp to the horizontal"),
         src("BOX_PIPE_RISE", g["dispersion_box"]["pipe_rise"], "its vertical meal pipe over the box's top"),

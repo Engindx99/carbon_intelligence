@@ -344,8 +344,10 @@ class DispersionBoxGeometryTest(unittest.TestCase):
 
     def test_the_wedge_and_its_pipe(self):
         m, R, D = self.meal, self.cal["R"], self.meal["D"]
+        wall = self.cal["lining"]["r_shell"] - R       # the wall outside the bore, to the casing's outer face
         self.assertAlmostEqual(m["width"], pg.v(self.b["width_over_D_feed"]) * D, places=12)
-        self.assertAlmostEqual(m["rho_out"], R + 1.25 * D, places=12)
+        self.assertAlmostEqual(m["wall_t"], wall, places=12)
+        self.assertAlmostEqual(m["rho_out"], R + wall + 1.25 * D, places=12)       # the depth counts from the casing
         self.assertAlmostEqual(math.hypot(m["rho_in"], 0.5 * m["width"]), R, places=12)   # the open face's corners on the cylinder
         # the floor is level to the tangent plane, then the ramp rises at its slope to the back face's foot
         run = m["rho_out"] - R
@@ -353,7 +355,7 @@ class DispersionBoxGeometryTest(unittest.TestCase):
         self.assertAlmostEqual((m["z_back_foot"] - m["z_bottom"]) / run, math.tan(math.radians(60.0)), places=12)
         self.assertAlmostEqual(m["z_top"] - m["z_bottom"], m["back_h"] + run * math.tan(math.radians(60.0)), places=12)
         self.assertAlmostEqual(m["rho_pipe"], m["rho_out"] - 0.5 * 1.25 * D, places=12)   # on the top face, in its outer half
-        self.assertGreater(m["rho_pipe"] - 0.5 * D, R)                                    # the pipe stands outside the vessel
+        self.assertGreater(m["rho_pipe"] - 0.5 * D, R + wall)                             # the pipe stands outside the casing
         self.assertAlmostEqual(m["z_pipe_top"] - m["z_top"], pg.v(self.b["pipe_rise"]), places=12)
         self.assertEqual(m["end"], (m["rho_pipe"], m["z_pipe_top"]))
 
