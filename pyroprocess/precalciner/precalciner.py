@@ -157,11 +157,13 @@ class Calciner:
         # ================= REFRACTORY / SHELL =================
         #
         # Faz 6. A calciner is not a bare kiln shell: it is a
-        # lagged vessel -- castable refractory, ceramic fibre,
-        # thin steel casing -- and the insulation is what sets
-        # its loss. The old 0.05 m / 1.8 W/(m K) plane wall with
-        # h_ext = 12 gave it a shell flux near 10 kW/m^2, an
-        # order of magnitude above a lagged surface, and it was
+        # lagged vessel -- alkali-resistant castable, calcium-
+        # silicate board, thin steel casing (physics/shell.py
+        # "calciner", thicknesses from the yaml, 30 Nov 2026) --
+        # and the insulation is what sets its loss. The old
+        # 0.05 m / 1.8 W/(m K) plane wall with h_ext = 12
+        # gave it a shell flux near 10 kW/m^2, an order of
+        # magnitude above a lagged surface, and it was
         # the single largest wall-loss term in the plant.
         self.wall_stack = wall_stack(self.cfg, self.zone)
 
