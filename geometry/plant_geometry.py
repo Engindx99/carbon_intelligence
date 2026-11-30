@@ -387,6 +387,169 @@ def cyclone_wall(g, name):
     return {"lining": ln, "profile": profile, "r_vortex_outer": r_vf, "z_roof": z_roof, "layers": layers}
 
 
+def _poly_area(pts):
+    """Signed area of a closed (x, y) polygon (positive counter-clockwise)."""
+    return 0.5 * sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]))
+
+
+def _clip_convex(subject, clip):
+    """subject (any simple polygon) clipped by a convex counter-clockwise polygon
+    (Sutherland-Hodgman); the part of the subject inside."""
+    out = subject
+    for (ax, ay), (bx, by) in zip(clip, clip[1:] + clip[:1]):
+        inp, out = out, []
+        if not inp:
+            break
+        side = lambda p: (bx - ax) * (p[1] - ay) - (by - ay) * (p[0] - ax)
+        for i, p in enumerate(inp):
+            q = inp[i - 1]
+            sp, sq = side(p), side(q)
+            if sp >= 0.0:
+                if sq < 0.0:
+                    k = sq / (sq - sp)
+                    out.append((q[0] + k * (p[0] - q[0]), q[1] + k * (p[1] - q[1])))
+                out.append(p)
+            elif sq >= 0.0:
+                k = sq / (sq - sp)
+                out.append((q[0] + k * (p[0] - q[0]), q[1] + k * (p[1] - q[1])))
+    return out
+
+
+def cyclone_volute_footprint(g, name, n_spiral=400, n_arc=60):
+    """The volute scroll + level inlet duct's outline in the roof plane (the macro's
+    x, y: cyclone.bas ExtrudeVolute), as a closed polygon, with its edge groups:
+    H -> A -> B along the duct (the inner wall y = R + tongue, the open inlet face
+    at x = -L, the outer wall y = R + tongue + W), the Archimedean half turn and its
+    easing onto the barrel (cyclone_volute_extent), E -> F in, the overlap arc
+    inside the barrel, G -> H out. "end" is the index of the inlet face's edge."""
+    c = cyclone(g, name)
+    if not c["volute"]:
+        raise ValueError(f"{name} has no volute")
+    d = g["cyclone_domain"]
+    R, W = 0.5 * c["D_barrel"], c["W_inlet"]
+    tong, ovl = v(d["volute_tongue"]), v(d["volute_overlap"])
+    r_t, r_s, r_i, L = R + tong, R + tong + W, R - ovl, c["inlet_duct_length"]
+    ph_e = math.pi + 2.0 * math.pi * tong / W
+
+    def spiral(ph):
+        if ph <= math.pi:
+            return r_s - W * ph / math.pi
+        u = min(1.0, (ph - math.pi) / (ph_e - math.pi))
+        return R + tong * (1.0 - u) ** 2
+
+    pts = [(0.0, r_t), (-L, r_t), (-L, r_s)]
+    # the spiral: the half turn at a fine step, then the easing over its own 40 steps
+    pts += [(spiral(ph) * math.sin(ph), spiral(ph) * math.cos(ph))
+            for ph in [math.pi * k / n_spiral for k in range(n_spiral + 1)]
+            + [math.pi + (ph_e - math.pi) * k / 40.0 for k in range(1, 41)]]
+    pts += [(r_i * math.sin(ph), r_i * math.cos(ph)) for ph in [ph_e * (1.0 - k / n_arc) for k in range(n_arc + 1)]]
+    return {"points": pts, "end": 1, "r_tongue": r_t, "r_scroll0": r_s, "r_overlap": r_i, "L": L, "phi_end": ph_e,
+            "R": R, "W": W}
+
+
+def _offset_polygon(pts, t, fixed=()):
+    """A closed simple polygon offset outward by t (mitred corners). The edges
+    whose index (edge i runs pts[i] -> pts[i+1]) is in `fixed` stay where they are
+    (the open end of a pipe): their neighbours are cut on them. The polygon's
+    orientation is made counter-clockwise first and restored."""
+    cw = _poly_area(pts) < 0.0
+    P = pts[::-1] if cw else list(pts)
+    n = len(P)
+    fixed = {n - 2 - i for i in fixed} if cw else set(fixed)
+    # edge i of the (possibly reversed) polygon: P[i] -> P[i+1], outward = right-hand side of CCW = (dy, -dx)
+    lines = []
+    for i in range(n):
+        (x0, y0), (x1, y1) = P[i], P[(i + 1) % n]
+        L = math.hypot(x1 - x0, y1 - y0)
+        dx, dy = (x1 - x0) / L, (y1 - y0) / L
+        o = 0.0 if i in fixed else t
+        lines.append(((x0 + o * dy, y0 - o * dx), (dx, dy)))
+    out = []
+    for i in range(n):
+        (p, d), (q, e) = lines[i - 1], lines[i]          # the lines meeting at vertex i
+        den = d[0] * e[1] - d[1] * e[0]
+        if abs(den) < 1e-9:                               # collinear: the new line's start
+            out.append(q)
+            continue
+        k = ((q[0] - p[0]) * e[1] - (q[1] - p[1]) * e[0]) / den
+        out.append((p[0] + k * d[0], p[1] + k * d[1]))
+    return out[::-1] if cw else out
+
+
+def cyclone_wall_solids(g, name):
+    """C(name)'s wall as nested solids S_0 (the flow volume: barrel, cone, volute and
+    its inlet duct), S_1, S_2, S_3 (offset outward by the castable, + board, + steel),
+    and the three layers L_k = S_k - S_(k-1) minus the vortex finder's tube and
+    bore (the roof's layers end square on its outer wall) that cyclone.bas's
+    volute build goes with. S_k is a revolved part (closed on the axis, from the
+    dust outlet's plane z = 0 to the roof offset) united with the volute's prism
+    (the footprint offset, extruded from the floor offset to the roof offset; the
+    inlet face at x = -L is left open: its edge is not offset). The layer
+    volumes are integrated over z of the union of the two (the prism's area
+    clipped by the revolved part's disc), panel by panel between the breakpoints."""
+    c = cyclone(g, name)
+    ln = c["lining"]
+    R, r_d = 0.5 * c["D_barrel"], 0.5 * c["D_dust"]
+    r_vf = 0.5 * c["D_vortex"] + v(g["cyclone_domain"]["vortex_wall"])
+    z_cone, z_roof, H = c["H_cone"], c["height"], c["H_inlet"]
+    fp = cyclone_volute_footprint(g, name)
+    ts = [0.0, ln["castable_t"], ln["castable_t"] + ln["board_t"], ln["thickness"]]
+    profile = [(r_d, -1.0), (r_d, 0.0), (R, z_cone), (R, z_roof), (0.0, z_roof)]
+    solids = []
+    for t in ts:
+        off = _cut_level(_offset_polyline(profile, t), 0.0)
+        rev = [(0.0, 0.0)] + off                          # closed on the axis: the dust plane back to the start
+        solids.append({"t": t, "rev": rev, "prism": _offset_polygon(fp["points"], t, fixed=(fp["end"],)),
+                       "z_lo": z_roof - H - t, "z_hi": z_roof + t})
+
+    def disc(r, m=720):
+        return [(r * math.cos(2.0 * math.pi * k / m), r * math.sin(2.0 * math.pi * k / m)) for k in range(m)]
+
+    def rev_r(S, z):
+        """the revolved part's outer radius at height z"""
+        pts = S["rev"]
+        for (ra, za), (rb, zb) in zip(pts[:-1], pts[1:]):
+            if za != zb and min(za, zb) <= z <= max(za, zb) and rb != 0.0 and ra != 0.0:
+                return ra + (rb - ra) * (z - za) / (zb - za)
+        return pts[-2][0]
+
+    cache = {}
+
+    def area(S, z):
+        r = rev_r(S, z)
+        a = math.pi * r * r
+        if S["z_lo"] <= z <= S["z_hi"]:
+            poly = S["prism"]
+            key = (id(S), round(r, 9))                  # the prism's slab sees the same disc over the barrel
+            if key not in cache:
+                ccw = poly if _poly_area(poly) > 0.0 else poly[::-1]
+                cache[key] = abs(_poly_area(_clip_convex(ccw, disc(r)))) if len(ccw) > 2 else 0.0
+            a += abs(_poly_area(poly)) - cache[key]
+        return a
+
+    def volume(S):
+        # the section's area is smooth between the breakpoints (the revolved part's corners, the
+        # prism's floor and roof): 3-point Gauss-Legendre on each interval, exact for the cone's
+        # quadratic and the constant slabs, with no node on a step
+        zb = sorted({z for _, z in S["rev"]} | {S["z_lo"], S["z_hi"]})
+        nodes = ((-math.sqrt(0.6), 5.0 / 9.0), (0.0, 8.0 / 9.0), (math.sqrt(0.6), 5.0 / 9.0))
+        total = 0.0
+        for a, b in zip(zb[:-1], zb[1:]):
+            m = max(1, int(math.ceil((b - a) / 1.0)))                 # at most 1 m per panel
+            for j in range(m):
+                lo, hi = a + (b - a) * j / m, a + (b - a) * (j + 1) / m
+                total += 0.5 * (hi - lo) * sum(w * area(S, 0.5 * (lo + hi) + 0.5 * (hi - lo) * x) for x, w in nodes)
+        return total
+
+    vols = [volume(S) for S in solids]
+    layers = []
+    for k, name_k in enumerate(("castable", "board", "steel_shell"), start=1):
+        v_cut = math.pi * r_vf * r_vf * (ts[k] - ts[k - 1])          # the roof slab over the finder's bore and tube
+        layers.append({"name": name_k, "volume": vols[k] - vols[k - 1] - v_cut, "t_in": ts[k - 1], "t_out": ts[k]})
+    return {"lining": ln, "solids": solids, "layers": layers, "footprint": fp, "r_vortex_outer": r_vf,
+            "z_roof": z_roof, "H_inlet": H, "volume_flow": vols[0]}
+
+
 def chord_integral(r, R, centre=0.0, n=400):
     """2 int sqrt(r^2 - (y - c)^2) sqrt(R^2 - y^2) dy over the disc of
     radius r centred at y = c: a pipe's section times the vessel's

@@ -2175,3 +2175,78 @@ class TheCycloneWallIsTheSourcesTest(unittest.TestCase):
                 a = sum(math.pi * (r0 + r1) * math.hypot(r1 - r0, z1 - z0)
                         for (r0, z0), (r1, z1) in zip(mid[:-1], mid[1:]))
                 self.assertAlmostEqual(a * t, layer["volume"], delta=0.03 * layer["volume"])
+
+
+class TheCycloneWallSolidIsTheSourcesTest(unittest.TestCase):
+    """cyclone_wall.bas: the nested solids S_0 .. S_3 (revolved part + volute prism) and
+    the layers L_k = S_k - S_(k-1), against independent routes."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.g = pg.load()
+        cls.w = {n: pg.cyclone_wall_solids(cls.g, n) for n in ("C1", "C4", "C5")}
+
+    def test_the_flow_volume_is_the_barrel_cone_plus_the_volute_outside_it(self):
+        # a grid over the footprint minus the barrel's disc (an independent route to the union)
+        from matplotlib.path import Path
+        for n, w in self.w.items():
+            c = pg.cyclone(self.g, n)
+            R = 0.5 * c["D_barrel"]
+            P = np.array(w["footprint"]["points"])
+            h = 0.01
+            xs = np.arange(P[:, 0].min() - 0.1, P[:, 0].max() + 0.1, h)
+            ys = np.arange(P[:, 1].min() - 0.1, P[:, 1].max() + 0.1, h)
+            X, Y = np.meshgrid(xs, ys)
+            inside = Path(P).contains_points(np.c_[X.ravel(), Y.ravel()]).reshape(X.shape)
+            area = (inside & (X ** 2 + Y ** 2 > R * R)).sum() * h * h
+            self.assertAlmostEqual(w["volume_flow"], c["volume"] + area * c["H_inlet"],
+                                   delta=2e-3 * w["volume_flow"], msg=n)
+
+    def test_the_layers_are_nested_and_the_inlet_face_stays_open(self):
+        for n, w in self.w.items():
+            fp = w["footprint"]
+            S = w["solids"]
+            for a, b in zip(S[:-1], S[1:]):
+                self.assertGreater(b["z_hi"], a["z_hi"])
+                self.assertLess(b["z_lo"], a["z_lo"])
+                self.assertGreater(abs(pg._poly_area(b["prism"])), abs(pg._poly_area(a["prism"])))
+            for s in S:
+                # the open inlet face: the offset prism still ends on x = -L (its A, B vertices)
+                self.assertAlmostEqual(s["prism"][1][0], -fp["L"], places=9)
+                self.assertAlmostEqual(s["prism"][2][0], -fp["L"], places=9)
+            # the duct's side walls moved by the cumulative thickness
+            for s in S:
+                self.assertAlmostEqual(fp["r_tongue"] - s["prism"][1][1], s["t"], places=9)
+                self.assertAlmostEqual(s["prism"][2][1] - fp["r_scroll0"], s["t"], places=9)
+
+    def test_the_layer_volumes_add_up(self):
+        for n, w in self.w.items():
+            ln = w["lining"]
+            total = sum(L["volume"] for L in w["layers"])
+            v3 = total + math.pi * w["r_vortex_outer"] ** 2 * ln["thickness"]     # S_3 - S_0, the finder's slab put back
+            self.assertGreater(total, 0.0)
+            for L in w["layers"]:
+                self.assertGreater(L["volume"], 0.0)
+            # a thin shell over the flow volume's wetted skin: ~ area x thickness within the corners' effect
+            c = pg.cyclone(self.g, n)
+            skin = c["wet_area"]
+            self.assertGreater(v3, skin * ln["thickness"])        # plus the volute's, the duct's skin
+            self.assertLess(v3, 4.0 * skin * ln["thickness"])
+
+    def test_the_macro_block_is_the_geometry(self):
+        txt = (MACROS / "cyclone_wall.bas").read_text(encoding="latin-1")
+        consts = _consts(txt)
+        for n, w in self.w.items():
+            for L, key in zip(w["layers"], ("CASTABLE", "BOARD", "STEEL")):
+                self.assertAlmostEqual(float(consts[f"{n}_V_{key}"]), L["volume"], places=5)
+            self.assertAlmostEqual(float(consts[f"{n}_R_VF"]), w["r_vortex_outer"], places=5)
+            for k, S in enumerate(w["solids"]):
+                m = re.search(rf'^Const {n}_REV{k}\s+As String\s+= "([^"]*)"', txt, re.M)
+                rev = [float(x) for x in m.group(1).split(",")]
+                self.assertEqual(len(rev), 2 * len(S["rev"]))
+                self.assertAlmostEqual(rev[-2], 0.0)                      # the last point on the axis
+                self.assertAlmostEqual(rev[-1], w["z_roof"] + S["t"], places=5)
+                m = re.search(rf'^Const {n}_BOX{k}\s+As String\s+= "([^"]*)"', txt, re.M)
+                box = [float(x) for x in m.group(1).split(",")]
+                self.assertAlmostEqual(box[3], max(S["rev"][-3][0], max(x for x, _ in S["prism"])), places=5)
+                self.assertAlmostEqual(box[5], S["z_hi"], places=5)

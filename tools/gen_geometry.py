@@ -1089,6 +1089,63 @@ def calciner_wall_bas(g):
         ]
     return out
 
+
+def _fx6(q):
+    t = f"{q:.6f}".rstrip("0").rstrip(".")
+    return "0" if t in ("", "-0") else t
+
+
+# which vertices of the footprint (plant_geometry.cyclone_volute_footprint: H, A, B, the half turn's
+# 401 points, the easing's 40, the overlap arc's 61) the macro's sketch keeps: the spiral's spline
+# goes through 26 of the half turn's and 8 of the easing's, the arc's chords through 7
+_FP_SPL = list(range(3, 3 + 401, 16)) + list(range(3 + 401 + 4, 3 + 441, 5))
+_FP_TAIL = list(range(444, 444 + 61, 10))
+
+
+def cyclone_wall_bas(g):
+    """cyclone_wall.bas: for C1, C4 and C5 the nested solids S_0 .. S_3 of
+    plant_geometry.cyclone_wall_solids() -- per solid its revolved part's closed (r, z)
+    section and the volute prism's footprint (the lead-in vertices, the spiral's spline
+    points, the arc's chord points) -- the layers' volumes and the outer boxes. A VBA line
+    holds about 1000 characters, hence the three strings per footprint."""
+    out = []
+    for name in ("C1", "C4", "C5"):
+        w = pg.cyclone_wall_solids(g, name)
+        ln, fp = w["lining"], w["footprint"]
+        out += [
+            der(f"{name}_R", ln["r_hot"], "the flow bore's radius: the castable's hot face [m]"),
+            der(f"{name}_T1", ln["castable_t"], "castable [m]"),
+            der(f"{name}_T2", ln["castable_t"] + ln["board_t"], "castable + board [m]"),
+            der(f"{name}_T3", ln["thickness"], "castable + board + steel casing [m]"),
+            der(f"{name}_Z_ROOF", w["z_roof"], "the flat roof (the volute's top) [m]"),
+            der(f"{name}_H_INLET", w["H_inlet"], "the volute's and the inlet duct's height [m]"),
+            der(f"{name}_R_VF", w["r_vortex_outer"], "the vortex finder's outer wall: the roof layers end square on it [m]"),
+            der(f"{name}_L_INLET", fp["L"], "the inlet face's distance back from the tangent plane [m]"),
+        ]
+        for k, S in enumerate(w["solids"]):
+            rev = [q for pt in S["rev"] for q in pt]
+            out.append(Const(f"{name}_REV{k}", ",".join(_fx6(q) for q in rev),
+                             f"S_{k}: the revolved part's closed (r, z) section", kind="String"))
+            P = S["prism"]
+            lead = [q for i in (0, 1, 2) for q in P[i]]
+            spl = [q for i in _FP_SPL for q in P[i]]
+            tail = [q for i in _FP_TAIL for q in P[i]]
+            out += [
+                Const(f"{name}_LEAD{k}", ",".join(_fx6(q) for q in lead), f"S_{k}: the prism's H, A, B (lines)", kind="String"),
+                Const(f"{name}_SPL{k}", ",".join(_fx6(q) for q in spl), f"S_{k}: the prism's spiral spline points", kind="String"),
+                Const(f"{name}_TAIL{k}", ",".join(_fx6(q) for q in tail), f"S_{k}: the prism's overlap arc chord points", kind="String"),
+            ]
+            xs = [x for x, _ in P] + [S["rev"][-2][0]]
+            R_out = max(r for r, _ in S["rev"])
+            box = (min(min(x for x, _ in P), -R_out), min(min(y for _, y in P), -R_out), 0.0,
+                   max(max(x for x, _ in P), R_out), max(max(y for _, y in P), R_out), S["z_hi"])
+            out.append(Const(f"{name}_BOX{k}", ",".join(_fx6(q) for q in box),
+                             f"S_{k}: outer box x0, y0, z0, x1, y1, z1", kind="String"))
+        for L, key in zip(w["layers"], ("CASTABLE", "BOARD", "STEEL")):
+            out.append(der(f"{name}_V_{key}", L["volume"], f"{L['name']}: S_k - S_(k-1) less the vortex finder's tube and bore [m3]"))
+    return out
+
+
 KRX_CHUNKS = 20
 
 
@@ -1405,6 +1462,7 @@ TARGETS = {
     "kiln.bas": kiln_bas,
     "kiln_wall.bas": kiln_wall_bas,
     "calciner_wall.bas": calciner_wall_bas,
+    "cyclone_wall.bas": cyclone_wall_bas,
     "kiln_rotax.bas": kiln_rotax_bas,
     "cooler_body.bas": cooler_body_bas,
     "meal_pipes.bas": meal_pipes_bas,
