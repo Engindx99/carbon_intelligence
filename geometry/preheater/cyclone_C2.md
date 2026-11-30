@@ -76,3 +76,22 @@ Volüt giriş kesiti: 9.90 m² (3.40 × 2.912)
 Vorteks bulucu kesiti: 16.84 m²
 Toz çıkışı kesiti: 0.515 m²
 
+
+## Refrakter (30 Kasım 2026)
+
+Duvar, akış çapı D'nin dışına doğru eklenir (D sıcak yüzdür). Kalınlıklar yaml `cyclones.C2.lining_*` alanlarından gelir; her siklon kendi düğümünde taşır (C2 ve C3 şekilce C4'tür, astarca değil).
+
+| Katman | Kalınlık | Malzeme |
+|---|---|---|
+| Sıcak yüz | 114 mm | yoğun şamot castable (k 1.2) |
+| Kalsiyum silikat levha | 64 mm | k 0.13 W/(m K) |
+| Çelik gövde sacı | 10 mm | k 45 W/(m K) |
+| Toplam / çelik gövde dış çapı | 188 mm / 6.676 m | |
+| Kabuk sıcaklığı (1D, gaz 800 K, iç film yok) | 89 °C | 733 W/m² |
+
+- **Kaynak:** sıcak yüz kalınlıkları Höganäs Borgestad çimento broşürü (kademe 1–2: 114 mm, 3: 146 mm, 4: 180 mm, 5: 230 mm). Değerler yalnızca arama özetinden okundu; PDF 404 veriyor, **belgeden doğrulanmadı**. Levha kalınlıkları Höganäs'ın yalıtım aralığı içinden (38–76 mm üst kademeler, 40–150 mm kalın tasarımlar) seçilmiş model değerleridir: kabuğun 100 °C altında kalması hedefi (Vesuvius ön ısıtıcı vakası).
+- **Malzeme:** üst kademelerde şamot, alt kademelerde alkaliye dayanıklı LCC (Calderys, HWI: alt kademelerde alkali/Cl/S yoğuşması ve birikme). Şamot iletkenliği (1.2) TAD'daki gibi tahminidir; veri sayfası bulunamadı.
+- **Dahil:** gövde, koni, düz çatı, volüt ve seviye giriş kanalı. **Dışarıda:** vorteks bulucu (döküm çelik veya seramik segment; astarlanmaz, cidar 0.08 m kalır), ankrajlar, birikme, giriş dilinin ve koninin daha kalın aşınma astarı, riser ve eğik kanalın astarı.
+- Bu siklon için ayrı bir duvar katısı üretilmez (gövde C4 ile aynı, astar kendisinin).
+- Twin'de bu kademe kendi yığınıyla hesaplanır (`physics/shell.py` `preheater_C2`, kalınlıklar yaml'dan, `cyc:C2:` anahtarları); riser'ı aynı yığını alır.
+- Plan görünümünde boşluklar astarla birlikte de en az 7.9 m (kalsinatörün astarlı dış çapı 7.22 m dahil); gooseneck ve farin borularının volütlere çarpma kontrolü astar payıyla (+0.29 m) 0 isabet verir. Çelik kule kolonları ve astarlı boruların kendi duvarları denetlenmedi.

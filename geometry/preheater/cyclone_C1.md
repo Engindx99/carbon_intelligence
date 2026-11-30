@@ -534,6 +534,7 @@ Siklonun sıcaklık alanı gaz-yalnız ve adiabatik koşuda anlamsız (her yer 6
   - Dış h = 3.92 W/m²K: twin'in Churchill-Chu dikey formülü, L = 11.44 m.
   - T_amb 300 K, emisivite 0.85.
   - Twin'in preheater katmanları ([physics/shell.py](../../physics/shell.py)) eşdeğer tek katmana çevrildi: 0.21 m, k = 0.227 W/mK, R = 0.924 m²K/W.
+  - **Güncel değil (30 Kasım 2026):** bu eşdeğer katman, kaynaksız eski ön ısıtıcı yer tutucusuydu. Twin'in C1 yığını artık Höganäs sıcak yüzü + levhadır (aşağıdaki Refrakter bölümü, R ≈ 0.48 m²K/W). T1 CFD'si, tüm CFD'ler geometri bitince yeniden çözüleceği için o zaman yeni duvarla yenilenecek.
 - Vorteks bulucu, çıkış borusu, dirsek ve toz çıkışı adiabatik. Vorteks bulucu iki yüzünden de gazla temas ediyor; çıkış hattı CFD uzatması, ekipman değil.
 - Yüzeyler Fluent'te hücre bölgesiyle ayrıldı: silindir r = 1.30, z = 9.0–17.6 ve kutu x −9…1.3, z 17.5–22.5.
 - Akış t = 12.685 s'deki anlık alanda donduruldu, yalnızca enerji çözüldü (27 iterasyonda yakınsadı).
@@ -894,3 +895,23 @@ Toz çıkışı çapının gözden geçirilmesi (16 Kasım 2026, kullanıcı ona
 Volüt kanalının iç duvarı (r 2.21 m) ile vorteks bulucunun dış duvarı (r 1.28 m) arasında 0.93 m var; jet gövdenin dışından girer. Eski yarıkta bu pay 0.020 m'ydi.
 
 C1 Y ayrımı ikiz katıda (`C1_twin`, [riser_R1.md](riser_R1.md)). Volüt 16 Kasım 2026'dan beri modelde.
+
+
+## Refrakter (30 Kasım 2026)
+
+Duvar, akış çapı D'nin dışına doğru eklenir (D sıcak yüzdür). Kalınlıklar yaml `cyclones.C1.lining_*` alanlarından gelir; her siklon kendi düğümünde taşır (C2 ve C3 şekilce C4'tür, astarca değil).
+
+| Katman | Kalınlık | Malzeme |
+|---|---|---|
+| Sıcak yüz | 114 mm | yoğun şamot castable (k 1.2) |
+| Kalsiyum silikat levha | 50 mm | k 0.13 W/(m K) |
+| Çelik gövde sacı | 10 mm | k 45 W/(m K) |
+| Toplam / çelik gövde dış çapı | 174 mm / 4.668 m | |
+| Kabuk sıcaklığı (1D, gaz 603 K, iç film yok) | 74 °C | 521 W/m² |
+
+- **Kaynak:** sıcak yüz kalınlıkları Höganäs Borgestad çimento broşürü (kademe 1–2: 114 mm, 3: 146 mm, 4: 180 mm, 5: 230 mm). Değerler yalnızca arama özetinden okundu; PDF 404 veriyor, **belgeden doğrulanmadı**. Levha kalınlıkları Höganäs'ın yalıtım aralığı içinden (38–76 mm üst kademeler, 40–150 mm kalın tasarımlar) seçilmiş model değerleridir: kabuğun 100 °C altında kalması hedefi (Vesuvius ön ısıtıcı vakası).
+- **Malzeme:** üst kademelerde şamot, alt kademelerde alkaliye dayanıklı LCC (Calderys, HWI: alt kademelerde alkali/Cl/S yoğuşması ve birikme). Şamot iletkenliği (1.2) TAD'daki gibi tahminidir; veri sayfası bulunamadı.
+- **Dahil:** gövde, koni, düz çatı, volüt ve seviye giriş kanalı. **Dışarıda:** vorteks bulucu (döküm çelik veya seramik segment; astarlanmaz, cidar 0.08 m kalır), ankrajlar, birikme, giriş dilinin ve koninin daha kalın aşınma astarı, riser ve eğik kanalın astarı.
+- `geometry/macros/cyclone_wall.bas` (`cyclone_wall_solid.c1`) bu siklonun duvarını üretir.
+- Twin'de bu kademe kendi yığınıyla hesaplanır (`physics/shell.py` `preheater_C1`, kalınlıklar yaml'dan, `cyc:C1:` anahtarları); riser'ı aynı yığını alır.
+- Plan görünümünde boşluklar astarla birlikte de en az 7.9 m (kalsinatörün astarlı dış çapı 7.22 m dahil); gooseneck ve farin borularının volütlere çarpma kontrolü astar payıyla (+0.29 m) 0 isabet verir. Çelik kule kolonları ve astarlı boruların kendi duvarları denetlenmedi.

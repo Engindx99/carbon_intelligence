@@ -124,3 +124,23 @@ Sonuç olarak her C5 yalnız farklı miktarda değil, farklı inceliğe sahip fa
 Gövde + koni hacmi ve ıslak alan Geometrik Ölçüler'deki tabloda (C4'ün CFD gövdesi × k³ ve × k²); iki hattın C5'leri bunun iki katı.
 
 Katalog ölçüleriyle tek C5 211.2 m³'tü; h = D gövde hacmi büyüttü. Twin bu hacmi kalsinatör bölgesinde kullanır (`calciner.zone_segments`, [fluid_volumes.md](../fluid_volumes.md)).
+
+
+## Refrakter (30 Kasım 2026)
+
+Duvar, akış çapı D'nin dışına doğru eklenir (D sıcak yüzdür). Kalınlıklar yaml `cyclones.C5.lining_*` alanlarından gelir; her siklon kendi düğümünde taşır (C2 ve C3 şekilce C4'tür, astarca değil).
+
+| Katman | Kalınlık | Malzeme |
+|---|---|---|
+| Sıcak yüz | 230 mm | alkaliye dayanıklı LCC (k 1.9) |
+| Kalsiyum silikat levha | 100 mm | k 0.13 W/(m K) |
+| Çelik gövde sacı | 10 mm | k 45 W/(m K) |
+| Toplam / çelik gövde dış çapı | 340 mm / 7.180 m | |
+
+
+- **Kaynak:** sıcak yüz kalınlıkları Höganäs Borgestad çimento broşürü (kademe 1–2: 114 mm, 3: 146 mm, 4: 180 mm, 5: 230 mm). Değerler yalnızca arama özetinden okundu; PDF 404 veriyor, **belgeden doğrulanmadı**. Levha kalınlıkları Höganäs'ın yalıtım aralığı içinden (38–76 mm üst kademeler, 40–150 mm kalın tasarımlar) seçilmiş model değerleridir: kabuğun 100 °C altında kalması hedefi (Vesuvius ön ısıtıcı vakası).
+- **Malzeme:** üst kademelerde şamot, alt kademelerde alkaliye dayanıklı LCC (Calderys, HWI: alt kademelerde alkali/Cl/S yoğuşması ve birikme). Şamot iletkenliği (1.2) TAD'daki gibi tahminidir; veri sayfası bulunamadı.
+- **Dahil:** gövde, koni, düz çatı, volüt ve seviye giriş kanalı. **Dışarıda:** vorteks bulucu (döküm çelik veya seramik segment; astarlanmaz, cidar 0.08 m kalır), ankrajlar, birikme, giriş dilinin ve koninin daha kalın aşınma astarı, riser ve eğik kanalın astarı.
+- `geometry/macros/cyclone_wall.bas` (`cyclone_wall_solid.c5`) bu siklonun duvarını üretir.
+- Twin'de C5, kalsinatör bölgesinin içinde ve kalsinatör yığınıyla hesaplanır (`calciner`: 150 mm LCC + 79.8 mm levha); bu sıcak yüz kalınlığı (230 mm) twin'e henüz bağlı değil. Kalsinatör bölgesinin parça başına yığına bölünmesi ayrı bir iş.
+- Plan görünümünde boşluklar astarla birlikte de en az 7.9 m (kalsinatörün astarlı dış çapı 7.22 m dahil); gooseneck ve farin borularının volütlere çarpma kontrolü astar payıyla (+0.29 m) 0 isabet verir. Çelik kule kolonları ve astarlı boruların kendi duvarları denetlenmedi.
