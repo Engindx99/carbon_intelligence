@@ -608,7 +608,7 @@ Private Sub TagBoundaryFaces()
                 If seg Mod 2 = 1 Then Paint face, 0#, 0.8, 0# Else Paint face, 0#, 0.55, 0.35
             Case 2
                 nH(seg) = nH(seg) + 1: aH(seg) = aH(seg) + face.GetArea
-                If seg = 1 Then Paint face, 0.9, 0#, 0#, 1# Else Paint face, 0.9, 0.45, 0#, 1#
+                If seg = 1 Then Paint face, 0.9, 0#, 0# Else Paint face, 0.9, 0.45, 0#
             Case 3
                 nVent = nVent + 1: aVent = aVent + face.GetArea
                 Paint face, 0#, 0.3, 0.9
@@ -754,11 +754,11 @@ End Sub
 ' Set through the property from a typed Double array, read back and
 ' checked (the colours carry the boundary names into Fluent).
 Private Sub Paint(face As SldWorks.Face2, ByVal r As Double, ByVal g As Double, ByVal b As Double, _
-                  Optional ByVal see As Double = 0.6)
+                  Optional ByVal see As Double = 0#)
     Dim m(8) As Double
     Dim got As Variant
-    ' see-through (0.6) so the gas path can be looked along in the assembly;
-    ' the faces where two gas volumes meet fully (1: user, 23 Nov 2026)
+    ' opaque, the colours as they are (user, 30 Nov 2026; was see-through
+    ' 0.6, the faces where two gas volumes meet 1, from 23 Nov 2026)
     m(0) = r: m(1) = g: m(2) = b
     m(3) = 1#: m(4) = 1#: m(5) = 0.3: m(6) = 0.3: m(7) = see: m(8) = 0#
     face.MaterialPropertyValues = m

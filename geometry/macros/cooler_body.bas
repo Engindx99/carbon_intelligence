@@ -311,13 +311,9 @@ Private Sub NameNewBody(ByVal i As Long)
     If n <> 1 Then Fail n & " unnamed bodies after " & bName(i) & ", expected 1."
     found.Name = bName(i)
     If found.Name <> bName(i) Then Fail "a body did not take the name " & bName(i) & "."
-    ' the enclosure (refractory casing, the undergrate's side walls) fully
-    ' see-through, so the compartments, cylinders and fans show (user, 23 Nov 2026)
-    If Left$(bName(i), 7) = "casing_" Or Left$(bName(i), 16) = "undergrate_side_" Then
-        PaintBody found, bRGB(i, 0), bRGB(i, 1), bRGB(i, 2), 1#
-    Else
-        PaintBody found, bRGB(i, 0), bRGB(i, 1), bRGB(i, 2)
-    End If
+    ' every body opaque, the enclosure too (user, 30 Nov 2026; the casing and
+    ' the undergrate's side walls were fully see-through from 23 Nov 2026)
+    PaintBody found, bRGB(i, 0), bRGB(i, 1), bRGB(i, 2)
 End Sub
 
 

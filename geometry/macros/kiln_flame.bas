@@ -297,8 +297,9 @@ Sub assembly()
     ' The gas (CFD) volumes are solids. (Display states were tried, 23 Nov
     ' 2026: CreateDisplayState / RenameDisplayState refused on this assembly.)
     ' Only the kiln's bore (kiln.SLDPRT, the inlet side) is hidden; the
-    ' outlet's gas parts (kiln_flame, cooler) stay: their faces are painted
-    ' see-through, so the burner's tip shows through them (user, 23 Nov 2026).
+    ' outlet's gas parts (kiln_flame, cooler) stay: kiln_flame's faces are
+    ' painted see-through, so the burner's tip shows through them (user,
+    ' 23 Nov 2026); the cooler is opaque (user, 30 Nov 2026).
     Dim nGas As Long
     For k = 0 To UBound(comps)
         Set comp = comps(k)
@@ -310,7 +311,7 @@ Sub assembly()
     asmDoc.ViewZoomtofit2
     asmDoc.GraphicsRedraw2
     asmDoc.Extension.SaveAs outDir & "kiln_outlet_assembly_from_inlet.jpg", swSaveAsCurrentVersion, swSaveAsOptions_Silent, Nothing, e, w
-    Note "view from the kiln inlet, kiln bore hidden, flame volume and cooler see-through: kiln_outlet_assembly_from_inlet.jpg"
+    Note "view from the kiln inlet, kiln bore hidden, flame volume see-through, cooler opaque:kiln_outlet_assembly_from_inlet.jpg"
     Note nGas & " gas volume saved hidden (kiln, the inlet side): Show it in the FeatureManager"
     asmDoc.ShowNamedView2 "", swIsometricView
     asmDoc.ViewZoomtofit2
