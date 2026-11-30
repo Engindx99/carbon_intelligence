@@ -2034,3 +2034,32 @@ class TheMealPipesFallInTheTowerTest(unittest.TestCase):
                     self.assertGreater(math.hypot(p[0], p[1]) - r - rc, 0.3, f"{nm} at {p}")
                 if nm == "C4" and z5 <= p[2] <= z5 + c5["height"]:
                     self.assertGreater(math.dist(p[:2], A5) - r - 0.5 * c5["D_barrel"], 0.15, f"{nm} at {p}")   # 0.18 m with C5 behind the calciner (30 Nov 2026; 0.3 before: C4 stands behind C5, its pipe runs past it)
+
+
+class TheTertiaryDuctWallTest(unittest.TestCase):
+    """The tertiary air duct's wall (user, 30 Nov 2026): lining, board and shell outward from the flow bore, one shell OD
+    (the bends' castable and insulation fill the same thickness), the bands and the trestles' saddles on the shell."""
+
+    def test_the_layers_and_what_sits_on_the_shell(self):
+        g = pg.load()
+        t = pg.tertiary_air_duct(g)
+        lw, c = t["lining"], g["tertiary_air_duct"]
+        self.assertAlmostEqual(lw["r_hot"], 0.5 * t["D"])
+        self.assertAlmostEqual(lw["r_shell"] - lw["r_hot"],
+                               pg.v(c["lining_brick_t"]) + pg.v(c["lining_board_t"]) + pg.v(c["shell_t"]))
+        self.assertAlmostEqual(lw["bend_castable_t"] + lw["bend_insul_t"], lw["brick_t"] + lw["board_t"])
+        self.assertGreaterEqual(lw["bend_insul_t"], 0.0)
+        self.assertAlmostEqual(lw["L_bends"] + lw["L_straight"], t["length"])
+        b = {x["name"]: x for x in pg.tertiary_air_duct_bodies(g)}
+        for nm, ri, ro in (("ta_lining", lw["r_hot"], lw["r_shell_in"]), ("ta_shell", lw["r_shell_in"], lw["r_shell"])):
+            parts = [x for k, x in b.items() if k.startswith(nm + "_")]
+            self.assertAlmostEqual(sum(x["V"] for x in parts), math.pi * (ro * ro - ri * ri) * t["length"], places=3)   # the segments fill the path (the path is a polyline: arcs a hair short)
+            for x in parts:
+                self.assertAlmostEqual(x["p"][7] if x["kind"] == "tring" else x["p"][11], ro)
+                self.assertAlmostEqual(x["p"][6] if x["kind"] == "tring" else x["p"][18], ri)
+        self.assertAlmostEqual(b["ta_band_1"]["p"][6], lw["r_shell"])                  # the band's inner radius: the shell's OD
+        ys, zs = t["path"][::-1, 1], t["path"][::-1, 2]
+        for n in (1, 2):
+            sd = b[f"ta_tower_{n}_saddle"]["box"]
+            za = float(np.interp(0.5 * (sd[1] + sd[4]), ys, zs))
+            self.assertLess(sd[5], za - lw["r_shell"])                                 # under the shell, not into it

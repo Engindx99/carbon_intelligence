@@ -2825,9 +2825,25 @@ def tertiary_air_duct(g):
         Q = np.array([k["o"][j] + zt * k["R"][2][j] for j in range(3)])
         clear.append(float(np.linalg.norm(pts - Q, axis=1).min()) - r - kr["r_tyre"])
     run_L = math.dist(P0, ln["C"][0]) - ts[1]                             # the mouth's straight, to the first arc
-    return {"D": 2.0 * r, "start": P0, "end": E, "d": d0, "C": ln["C"], "ts": ts, "tE": tE, "path": pts, "length": length,
+    # the wall (yaml tertiary_air_duct.lining_*): radii outward from the bore; the bends' share of the path (each corner's arc R x turn)
+    c = g["tertiary_air_duct"]
+    t_br, t_bd, t_sh = v(c["lining_brick_t"]), v(c["lining_board_t"]), v(c["shell_t"])
+    t_bc = v(c["lining_bend_castable_t"])
+    t_bi = t_br + t_bd - t_bc                                              # the bends' insulation: the shell keeps one OD
+    if t_bi < 0.0:
+        raise ValueError("tertiary_air_duct: the bends' castable is thicker than the straight's brick and board")
+    arcs = 0.0
+    for q in range(1, len(corners) - 1):
+        u0 = np.array(corners[q]) - np.array(corners[q - 1])
+        u1 = np.array(corners[q + 1]) - np.array(corners[q])
+        th = math.acos(max(-1.0, min(1.0, float(u0 @ u1) / float(np.linalg.norm(u0) * np.linalg.norm(u1)))))
+        arcs += ln["R"] * th
+    lining = {"r_hot": r, "r_board": r + t_br, "r_shell_in": r + t_br + t_bd, "r_shell": r + t_br + t_bd + t_sh,
+              "brick_t": t_br, "board_t": t_bd, "shell_t": t_sh, "bend_castable_t": t_bc, "bend_insul_t": t_bi,
+              "L_bends": arcs, "L_straight": length - arcs}
+    return {"D": 2.0 * r, "start": P0, "end": E, "d": d0, "C": ln["C"], "ts": ts, "corners": corners, "R": ln["R"], "tE": tE, "path": pts, "length": length,
             "run_L": run_L, "tyre_clearance": tuple(clear), "run_slope_deg": math.degrees(math.asin(d0[2])),
-            "x_max": float(np.abs(pts[:, 0]).max()), "volume": math.pi * r * r * length}
+            "x_max": float(np.abs(pts[:, 0]).max()), "volume": math.pi * r * r * length, "lining": lining}
 
 
 def _polyline_bodies(prefix, pts, r, rgb):
@@ -2860,8 +2876,9 @@ def _polyline_bodies(prefix, pts, r, rgb):
 
 
 def tertiary_air_duct_bodies(g):
-    """ta_duct.bas's bodies: the duct, ONE swept solid (kind "tsweep": a circle swept along a smooth curve through the path's
-    points, in the frame whose z is the mouth's axis), the expansion bands along the path and the lattice trestles under it."""
+    """ta_duct.bas's bodies: the duct's flow bore, ONE swept solid (kind "tsweep": a circle swept along a smooth curve through the
+    path's points, in the frame whose z is the mouth's axis), its wall (lining, shell: kind "twall"), the expansion bands on the shell
+    and the trestles under it."""
     t = tertiary_air_duct(g)
     r, P0, s_, pts = 0.5 * t["D"], np.array(t["start"]), np.array(t["d"]), t["path"]
     zhat = np.array([0.0, 0.0, 1.0])
@@ -2880,9 +2897,48 @@ def tertiary_air_duct_bodies(g):
     cps = np.stack([np.interp(nodes, cum, pts[:, c]) for c in range(3)], axis=1) - P0
     canon = np.stack([cps @ m_, cps @ a_, cps @ s_], axis=1)
     flat = [float(x) for q in canon for x in q]
-    duct = {"name": "ta_duct_1", "kind": "tsweep", "p": tuple(P0) + tuple(s_) + tuple(m_) + tuple(flat) + (r,),
-            "V": math.pi * r * r * t["length"], "box": _tube_box(pts, r), "rgb": (0.66, 0.68, 0.71)}   # metallic grey (user, 30 Nov 2026)
-    return [duct] + _ta_bands(g, pts, cum, r) + _ta_towers(g, pts, r)
+    head = tuple(P0) + tuple(s_) + tuple(m_) + tuple(flat)
+    duct = {"name": "ta_duct_1", "kind": "tsweep", "p": head + (r,),
+            "V": math.pi * r * r * t["length"], "box": _tube_box(pts, r), "rgb": (0.66, 0.68, 0.71)}
+    # the wall: the path is straight runs and circular arcs (_fillet_path), so each layer is built exactly: a hollow cylinder (kind "tring")
+    # per straight and a hollow torus segment (kind "twb") per arc, the lining (flow bore to the shell's inside) and the steel shell
+    lw = t["lining"]
+    walls = (_ta_wall_segments(t, "ta_lining", lw["r_hot"], lw["r_shell_in"], (0.80, 0.45, 0.30))
+             + _ta_wall_segments(t, "ta_shell", lw["r_shell_in"], lw["r_shell"], (0.66, 0.68, 0.71)))
+    rs = lw["r_shell"]
+    return [duct] + walls + _ta_bands(g, pts, cum, rs) + _ta_towers(g, pts, rs)
+
+
+def _ta_wall_segments(t, name, ri, ro, rgb):
+    """One wall layer of the tertiary air duct, between the radii ri and ro round the path's centreline: its corners and arcs as
+    _fillet_path() turns them (tangent length ts[q] at corner q, arc radius R): a hollow cylinder (kind "tring": base, axis, ri, ro,
+    width) per straight run and a hollow torus segment (kind "twb": the tbend's fields of the outer radius, then ri and the inner's
+    canonical box) per arc."""
+    c = [np.array(q, float) for q in t["corners"]]
+    ts, R = t["ts"], t["R"]
+    m = len(c) - 1
+    us = [(c[i + 1] - c[i]) / np.linalg.norm(c[i + 1] - c[i]) for i in range(m)]
+    out = []
+    for q in range(m):
+        a = c[q] + us[q] * ts[q]
+        b = c[q + 1] - us[q] * ts[q + 1]
+        w = float(np.linalg.norm(b - a))
+        if w > 1e-9:
+            half = ro * np.sqrt(np.maximum(0.0, 1.0 - us[q] * us[q]))
+            out.append({"name": f"{name}_s{q + 1}", "kind": "tring",
+                        "p": tuple(float(x) for x in a) + tuple(float(x) for x in us[q]) + (ri, ro, w),
+                        "V": math.pi * (ro * ro - ri * ri) * w,
+                        "box": tuple(float(x) for x in np.minimum(a, b) - half) + tuple(float(x) for x in np.maximum(a, b) + half), "rgb": rgb})
+        if q + 1 < m:                                    # the arc at corner q + 1
+            ph = math.acos(max(-1.0, min(1.0, float(us[q] @ us[q + 1]))))
+            if ph > 1e-9:
+                A = c[q + 1] - us[q] * ts[q + 1]
+                mm = (us[q + 1] - us[q] * math.cos(ph)) / math.sin(ph)
+                rec = _rec_tbend(A, us[q], mm, R, ph, ro)
+                cbi = _bend_box((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), R, ph, ri)
+                out.append({"name": f"{name}_a{q + 1}", "kind": "twb", "p": rec["p"] + (ri,) + tuple(float(x) for x in cbi),
+                            "V": math.pi * (ro * ro - ri * ri) * R * ph, "box": rec["box"], "rgb": rgb})
+    return out
 
 
 def _cyl_rec(name, a, b, rr, rgb):

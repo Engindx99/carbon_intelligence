@@ -550,3 +550,16 @@ kiln_closure:
 # (a kiln thickness written as a NUMBER here bypasses the yaml's
 # kiln lining -- keep the keys unless that is the point)
 # ======================================================
+
+# ======================================================
+# Tertiary air duct (pyroprocess/tertiary_duct.py; user, 30 Nov 2026)
+#
+# Heat the tertiary air loses through the duct's lined wall between the
+# cooler and the calciner. The layers come from geometry/
+# plant_geometry.yaml tertiary_air_duct.lining_*, the conductivities from
+# physics/shell.py DEFAULT_WALL_STACKS (zones tad_straight, tad_bends;
+# overridable under wall_stack:). enabled: false hands the cooler's
+# tertiary enthalpy to the calciner unchanged (the twin before this).
+# ======================================================
+tertiary_duct:
+  enabled: true

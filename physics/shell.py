@@ -1055,6 +1055,51 @@ DEFAULT_WALL_STACKS = {
             ("steel casing", 0.012, 45.0),
         ],
     },
+
+    # The tertiary air duct (pyroprocess/tertiary_duct.py; user, 30 Nov
+    # 2026), hot face = the flow bore D. A thickness "tad:<key>" is a
+    # key into plant_geometry.tertiary_air_duct()["lining"] (the
+    # dimensions live once, there). Straight runs: alkali-resistant
+    # fireclay brick, calcium-silicate board, steel plate; the bends
+    # (and the hood mouth and the stub): a bauxite abrasion-resistant
+    # castable and an insulating castable, the same plate (one shell
+    # OD). Layer thicknesses: Greenergy TAD repair case (140 mm brick
+    # + 60 mm board), Refra / Hoganas / Calderys for the materials.
+    # Conductivities (a mean over the layer's temperature range, the
+    # stack's k being a constant, as the kiln's):
+    #   calcium-silicate board 0.13 W/(m K): Promasil data sheet 0.105
+    #       at 400 C, 0.145 at 600 C; Nichias SUPERTEMP 0.110 at 500 C.
+    #   steel plate 45 W/(m K): as the kiln shell.
+    #   fireclay brick 1.2 and bauxite castable 1.6 W/(m K): handbook
+    #       order of magnitude for dense fireclay / 80 % Al2O3 castable
+    #       at 600-900 C (the castable above is the calciner's 1.2);
+    #       NO datasheet source found (ESTIMATED).
+    #   insulating castable 0.35 W/(m K): lightweight castable order of
+    #       magnitude (ESTIMATED).
+    # No rho cp: the duct has no heat capacity in the twin (quasi-
+    # steady, see tertiary_duct.py). Excluded: anchors, expansion
+    # joints, dust build-up inside, the gas-side film (a few per cent
+    # of the wall's resistance, so the hot face is the gas temperature
+    # and the loss slightly high).
+    "tad_straight": {
+        "orientation": "horizontal",
+        "shell_emissivity": 0.80,
+        "layers": [
+            ("fireclay brick", "tad:brick_t", 1.20),
+            ("calcium-silicate board", "tad:board_t", 0.13),
+            ("steel plate", "tad:shell_t", 45.0),
+        ],
+    },
+
+    "tad_bends": {
+        "orientation": "horizontal",
+        "shell_emissivity": 0.80,
+        "layers": [
+            ("bauxite castable", "tad:bend_castable_t", 1.60),
+            ("insulating castable", "tad:bend_insul_t", 0.35),
+            ("steel plate", "tad:shell_t", 45.0),
+        ],
+    },
 }
 
 
@@ -1077,6 +1122,18 @@ def _thickness(cfg, zone, thickness):
 
     if not isinstance(thickness, str):
         return thickness
+
+    if thickness.startswith("tad:"):
+        from geometry import plant_geometry
+
+        lining = plant_geometry.tertiary_air_duct(plant_geometry.load())["lining"]
+        key = thickness[4:]
+        if key not in lining:
+            raise KeyError(
+                f"wall_stack.{zone}: no tertiary duct lining entry "
+                f"{key!r}; known are {sorted(lining)}"
+            )
+        return lining[key]
 
     lining = _kiln_wall(cfg)
 

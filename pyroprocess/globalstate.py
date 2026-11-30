@@ -241,6 +241,9 @@ class GlobalState:
     Wall_loss_calciner: float = 0.0
     Wall_loss_preheater: float = 0.0
     Wall_loss_cooler: float = 0.0
+    Wall_loss_tertiary_duct: float = 0.0   # [W] the tertiary air duct's wall loss (pyroprocess/tertiary_duct.py)
+    Tg_tertiary_calciner_in: float = 0.0   # [K] tertiary air at the calciner, after the duct
+    Tertiary_duct_T_shell_max: float = 0.0   # [K] the duct's hottest outer skin
 
     # C1 dust that leaves with the exhaust at the C1 solid outlet
     # temperature and comes back with the feed at the feed

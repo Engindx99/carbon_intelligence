@@ -1193,7 +1193,7 @@ def plant_thermal_ledger(twin):
     wall = sum(
         g(f"Wall_loss_{z}")
         for z in SOLID_ZONE_ORDER
-    )
+    ) + g("Wall_loss_tertiary_duct")
 
     # C1 dust leaves hot with the exhaust and returns cold with
     # the feed; its mass recirculates, this is the heat it takes.
@@ -1366,6 +1366,24 @@ def shell_loss_split(twin):
             }
         )
 
+    # The tertiary air duct: a wall of its own between the cooler and the
+    # calciner (pyroprocess/tertiary_duct.py), not a zone object.
+    duct = getattr(_zone_object(twin, "calciner"), "_tertiary_duct", None)
+    loss_tad = float(getattr(state, "Wall_loss_tertiary_duct", 0.0))
+    if duct is not None and loss_tad > 0.0:
+        rows.append(
+            {
+                "zone": "tertiary_duct",
+                "loss_W": loss_tad,
+                "J_per_kg": loss_tad / clinker,
+                "area_m2": duct.area_outer,
+                "flux_W_per_m2": loss_tad / duct.area_outer,
+                "T_shell": float(getattr(state, "Tertiary_duct_T_shell_max", 0.0)),
+                "R_cond_m2K_W": duct.R_cond_area,
+                "stack": duct.stack_text,
+            }
+        )
+
     total = sum(r["loss_W"] for r in rows)
 
     return {
@@ -1523,7 +1541,7 @@ def calciner_energy_budget(twin):
 
     terms_in = [
         ("kiln gas", g("Hgas_transition_out")),
-        ("tertiary air", g("Hgas_cooler_tertiary")),
+        ("tertiary air (after the duct)", g("Hgas_cooler_tertiary") - g("Wall_loss_tertiary_duct")),
         ("seal leak (ambient)", g("Hgas_riser_seal_air")),
         ("fuel", g("Q_calciner")),
         ("meal in", g("Hsolid_calciner_in")),

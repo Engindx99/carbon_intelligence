@@ -377,6 +377,7 @@ class Twin:
             + state.Wall_loss_calciner
             + state.Wall_loss_preheater
             + state.Wall_loss_cooler
+            + getattr(state, "Wall_loss_tertiary_duct", 0.0)
         )
 
         Q_reaction_total = (

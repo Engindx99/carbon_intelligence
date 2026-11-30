@@ -1017,6 +1017,17 @@ tertiary_air_duct:
   portal_saddle_w:     {value: 1.20, unit: m,     source: schematic,    doc: plant_topology.md}   # saddle block under the duct, across x
   portal_saddle_l:     {value: 0.80, unit: m,     source: schematic,    doc: plant_topology.md}   # along y
   portal_saddle_h:     {value: 0.20, unit: m,     source: schematic,    doc: plant_topology.md}
+  # The duct's wall (user, 30 Nov 2026: refractory in the TAD), outward from the flow bore D (its hot face): the lining against
+  # clinker-dust abrasion and alkalis, a calcium-silicate board behind it, the steel shell. Straight runs: alkali-resistant
+  # fireclay brick + board (Greenergy TAD repair case, D 2.2 m: 140 mm brick + 60 mm Ca-Si board; Hoganas Borgestad cement
+  # brochure: alkali/abrasion-resistant LC castable or brick; Refra: fireclay the TAD's best value). Bends, the hood mouth and the
+  # stub (gas diversion, the worst abrasion: Refra; SIAM; Calderys): a bauxite abrasion-resistant castable on anchors, the shell
+  # one tube of one OD (as the kiln's: a zone is a model split, no joint), so the insulation there is what is left (derived).
+  # Anchors (stainless V) and expansion joints are not modelled.
+  lining_brick_t:      {value: 0.140, unit: m,    source: literature,   doc: plant_topology.md}   # Greenergy TAD case
+  lining_board_t:      {value: 0.060, unit: m,    source: literature,   doc: plant_topology.md}   # Greenergy TAD case
+  lining_bend_castable_t: {value: 0.180, unit: m, source: model,        doc: plant_topology.md}   # thicker in the abrasion zones; no source for the figure
+  shell_t:             {value: 0.010, unit: m,    source: model,        doc: plant_topology.md}   # duct plate; no source
   ground_z:            {value: 0.0,  unit: m,     source: model,        doc: plant_topology.md}   # plant ground (layout.kiln_axis_z is over it at the back end)
 
 # ---------------------------------------------------------------------

@@ -7,6 +7,7 @@ from physics.gas_thermo import GasMixture
 from physics.gas_thermo import add
 from physics.gas_thermo import air
 from physics.gas_thermo import burn_in
+from pyroprocess.tertiary_duct import TertiaryDuct
 
 
 # ======================================================
@@ -152,6 +153,34 @@ def solid_temperature_from_enthalpy(
     )
 
 
+def tertiary_duct_loss(calciner, state):
+    """
+    Heat the tertiary air loses in its duct [W] and its temperature at
+    the calciner [K]: (0, the cooler's tertiary temperature) when the duct
+    is off (cfg tertiary_duct.enabled false) or no tertiary air flows.
+    The duct is built once, on the calciner (its cfg and ambient).
+    """
+
+    T_in = float(getattr(state, "Tg_tertiary_air", 0.0))
+    m_dot = float(getattr(state, "m_dot_tertiary_air", 0.0))
+
+    cfg = getattr(calciner, "cfg", None) or {}
+    if not ((cfg.get("tertiary_duct") or {}).get("enabled", True)):
+        return 0.0, T_in
+
+    if m_dot <= 0.0 or T_in <= float(calciner.T_amb):
+        return 0.0, T_in
+
+    duct = getattr(calciner, "_tertiary_duct", None)
+    if duct is None:
+        duct = TertiaryDuct(cfg, T_amb=calciner.T_amb, T_ref=calciner.T_ref)
+        calciner._tertiary_duct = duct
+
+    Q, T_end = duct.heat_loss(T_in, m_dot)
+    state.Tertiary_duct_T_shell_max = duct.T_shell_max
+    return Q, T_end
+
+
 # ======================================================
 # INLET CONDITIONS
 #
@@ -172,9 +201,17 @@ def resolve_inlet_conditions(calciner, state):
         * AIR_MIXTURE.h(float(calciner.T_amb), float(calciner.T_ref))
     )
 
+    # The tertiary air loses heat through the duct's wall on its way
+    # from the cooler (pyroprocess/tertiary_duct.py): a wall loss, so it
+    # is in the global balance, and the calciner gets what is left.
+    Q_tad, Tg_tad = tertiary_duct_loss(calciner, state)
+    state.Wall_loss_tertiary_duct = Q_tad
+    state.Tg_tertiary_calciner_in = Tg_tad
+
     state.Hgas_calciner_in = (
         state.Hgas_transition_out
         + getattr(state, "Hgas_cooler_tertiary", 0.0)
+        - Q_tad
         + state.Hgas_riser_seal_air
     )
 
