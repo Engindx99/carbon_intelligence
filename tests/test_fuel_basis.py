@@ -11,7 +11,7 @@ import unittest
 import main
 from chemistry.composition import RAW_MEAL_COMPOSITION
 
-LHV = 32.0e6                 # J/kg, petcoke (pyroprocess/*/combustion.py)
+from physics.physics import FUEL_LHV as LHV   # J/kg, ECOS 2023 petcoke
 SHC = 3100.0e3               # J/kg clinker, user decision 13 Oct 2026
 M_CO2, M_CaCO3 = 44.01, 100.09
 

@@ -112,8 +112,9 @@ def rosin_rammler_classes(d_mean, n, d_min, d_max, n_classes):
 
 
 def _per_kg_burnt(fuel_composition):
-    """O2 taken and CO2 / H2O made per kg of fuel burnt (burn_in's
-    stoichiometry, so the products match the rest of the twin)."""
+    """O2 taken and CO2 / H2O / N2 made per kg of fuel burnt (burn_in's
+    stoichiometry, so the products match the rest of the twin; the
+    fuel's moisture is in the H2O, its nitrogen in the N2)."""
 
     big = {s: 0.0 for s in SPECIES}
     big["O2"] = 1.0e6
@@ -122,6 +123,7 @@ def _per_kg_burnt(fuel_composition):
         "O2": 1.0e6 - out["O2"],
         "CO2": out["CO2"],
         "H2O": out["H2O"],
+        "N2": out["N2"],
     }
 
 
@@ -275,6 +277,7 @@ def march(spec, Tc, To, A_gas, dz, p=P_ATM):
             core["O2"] -= b * per_kg["O2"]
             core["CO2"] += b * per_kg["CO2"] - b
             core["H2O"] += b * per_kg["H2O"]
+            core["N2"] += b * per_kg["N2"]
             burnt_cell += b
 
         burnt_cum += burnt_cell

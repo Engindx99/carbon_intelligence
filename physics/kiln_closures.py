@@ -368,7 +368,8 @@ def fuel_combustion_products(m_dot_fuel):
     fuel composition physics.gas_mass_balance uses to size the air.
 
     Complete combustion: every fuel carbon becomes CO2, every two
-    fuel hydrogens become one H2O. Returns (m_dot_CO2, m_dot_H2O)
+    fuel hydrogens become one H2O, and the fuel's moisture joins the
+    H2O as vapour. Returns (m_dot_CO2, m_dot_H2O)
     in kg/s. The SO2 is left out -- it radiates, but at < 0.5 vol%
     here it is below the accuracy of the emissivity fit anyway.
     """
@@ -379,7 +380,10 @@ def fuel_combustion_products(m_dot_fuel):
         raise ValueError("m_dot_fuel must be >= 0 kg/s")
 
     m_CO2 = m_dot_fuel * FUEL_COMPOSITION["C"] / M_C * M_CO2
-    m_H2O = m_dot_fuel * FUEL_COMPOSITION["H"] / (2.0 * M_H) * M_H2O
+    m_H2O = m_dot_fuel * (
+        FUEL_COMPOSITION["H"] / (2.0 * M_H) * M_H2O
+        + FUEL_COMPOSITION.get("H2O", 0.0)
+    )
 
     return m_CO2, m_H2O
 

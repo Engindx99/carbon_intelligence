@@ -751,19 +751,57 @@ def outlet_face_value(phi, reverse=False):
 
 
 # ======================================================
-# REPRESENTATIVE PETCOKE COMPOSITION
-# [mass fraction]
+# PETCOKE: COMPOSITION AND HEATING VALUE
 #
-# Read by gas_mass_balance (to size the combustion air) and by
-# physics.kiln_closures.fuel_combustion_products (to size the
-# radiating CO2 and H2O). One definition, two consumers.
+# Alcaide-Moreno, Castan-Lascorz & Tavares, ECOS 2023 (doi
+# 10.52202/069564-0041), Table 1, measured (user, 1 Dec 2026; was an
+# unsourced C 0.88 / H 0.04 / O 0.02 / S 0.06 at LHV 32 MJ/kg):
+#
+#   ultimate, dry ash-free:  C 85.20  H 4.04  N 1.05  O 3.12  S 6.59 %
+#   proximate:               moisture 2.37 %, ash 0.78 %
+#   LHV                      34130 kJ/kg, basis not stated
+#
+# The LHV is read as dry ash-free: Boie's correlation on the same
+# ultimate analysis gives HHV_daf 35.07 MJ/kg, LHV_daf 34.18 MJ/kg
+# (0.15 % from the table), whereas an as-received reading would be
+# 1.03 MJ/kg off. As received (1 - M - A = 0.9685),
+#
+#   LHV_ar = 0.9685 x 34.13 - 2.442 x 0.0237 = 32.997 MJ/kg
+#
+# (2.442 MJ/kg the water's latent heat at 25 C: the moisture leaves
+# as vapour, which an LHV already assumes).
+#
+# ASH IS LEFT OUT (documented simplification): the twin's fuel is the
+# ash-free 99.22 % of the as-received fuel, so every kg of
+# Fuel_rate_total enters the gas (C -> CO2, H -> H2O, N -> N2,
+# S -> SO2 booked as CO2, moisture -> H2O, fuel O offsets the O2
+# demand) and the mass balances need no ash stream. The ash (0.78 %,
+# ~0.04 kg/s) would join the clinker; its mass and heat are below the
+# twin's resolution. The LHV below is per kg of THIS fuel:
+# 32.997 / 0.9922 = 33.256 MJ/kg, so Fuel_rate_total x FUEL_LHV is
+# the as-received fuel's heat exactly.
+#
+# One definition, read by gas_mass_balance, gas_thermo.burn_in /
+# air_for_wet_O2, kiln_closures.fuel_combustion_products, the kiln
+# flame and both combustion modules.
 # ======================================================
+_ECOS_DAF = {"C": 85.20, "H": 4.04, "N": 1.05, "O": 3.12, "S": 6.59}
+_ECOS_MOISTURE, _ECOS_ASH = 0.0237, 0.0078
+_ASH_FREE = 1.0 - _ECOS_ASH
+
 FUEL_COMPOSITION = {
-    "C": 0.88,
-    "H": 0.04,
-    "O": 0.02,
-    "S": 0.06,
+    **{
+        k: v / 100.0 * (1.0 - _ECOS_MOISTURE - _ECOS_ASH) / _ASH_FREE
+        for k, v in _ECOS_DAF.items()
+    },
+    "H2O": _ECOS_MOISTURE / _ASH_FREE,
 }
+
+LATENT_HEAT_WATER_25C = 2.442e6     # J/kg
+FUEL_LHV = (
+    (1.0 - _ECOS_MOISTURE - _ECOS_ASH) * 34.13e6
+    - LATENT_HEAT_WATER_25C * _ECOS_MOISTURE
+) / _ASH_FREE                       # J/kg of the ash-free fuel
 
 
 def gas_mass_balance(
@@ -828,6 +866,8 @@ def gas_mass_balance(
     # ======================================================
     n_CO2 = w_C / M_C
     n_SO2 = w_S / M_S
+    # the fuel's own nitrogen leaves as N2 (its moisture is wet only)
+    n_N2_fuel = fuel_composition.get("N", 0.0) / (2.0 * 0.014007)
 
     # ======================================================
     # DRY FLUE-GAS O2 FRACTION
@@ -836,7 +876,7 @@ def gas_mass_balance(
 
         n_O2_excess = (lam - 1.0) * n_O2_st
 
-        n_N2 = lam * n_O2_st * (79.0 / 21.0)
+        n_N2 = lam * n_O2_st * (79.0 / 21.0) + n_N2_fuel
 
         n_dry = (
             n_CO2

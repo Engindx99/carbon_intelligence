@@ -23,7 +23,7 @@ same fixed, calibrated weight vector the other zones use.
 import numpy as np
 
 from physics.physics import combustion_axial_distribution
-from physics.physics import fuel_heat_release
+from physics.physics import FUEL_LHV, fuel_heat_release
 from physics.physics import ZONE_ENERGY_WEIGHTS
 
 
@@ -47,7 +47,7 @@ def fuel_heat_release_for(calciner, state):
     return fuel_heat_release(
         fuel_rate_total=fuel_rate_calciner,
         LHV={
-            "petcoke": 32.0e6,
+            "petcoke": FUEL_LHV,
         },
     )
 

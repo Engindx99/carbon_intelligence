@@ -313,7 +313,9 @@ fuel:
   # The middle of the specific heat consumption band (user decision,
   # 13 Oct 2026): SHC_BAND 2900-3300 kJ/kg clinker in
   # reporter/diagnostics.py, so 3100 kJ/kg on the clinker the meal can
-  # make, at LHV 32 MJ/kg. A fixed operating input, not a control loop.
+  # make, at the ECOS 2023 petcoke's LHV (physics.physics.FUEL_LHV,
+  # 33.256 MJ/kg of the ash-free fuel the twin burns; user, 1 Dec 2026).
+  # A fixed operating input, not a control loop.
   #
   # The clinker is the feed's, from its composition
   # (chemistry/composition.py): 89.70 kg/s meal less its water (free
@@ -321,7 +323,10 @@ fuel:
   #
   #   89.70 x (1 - 3000/96000 - 73000/96000 x 44.01/100.09) = 56.90 kg/s
   #
-  # so 3100e3 x 56.90 / 32e6 = 5.513 kg/s (tests/test_fuel_basis.py).
+  # so 3100e3 x 56.90 / 33.256e6 = 5.304 kg/s (tests/test_fuel_basis.py).
+  #
+  # Was 5.513 (to 1 Dec 2026): the same 3100 kJ/kg at an unsourced
+  # LHV of 32 MJ/kg. The heat input is unchanged (176.4 MW).
   #
   # Was 5.29 (15 Oct 2026): the same 3100 kJ/kg on a 54.63 kg/s clinker
   # potential that still held the clay's bound water, which the model
@@ -335,7 +340,7 @@ fuel:
   # the old calcination kinetics had the calciner self-heat to 1580 K;
   # with calcination finishing in the calciner, the kiln got ~30 MW
   # more than its bed can take and ran to 2400-2900 K.
-  Fuel_rate_total: 5.513
+  Fuel_rate_total: 5.304
   O2: 3.5              # dry STACK O2 [%], sizing the plant's total combustion air
 
   # Share of the total fuel burned at the kiln burner; the rest fires

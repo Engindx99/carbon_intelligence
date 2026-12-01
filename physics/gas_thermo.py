@@ -294,9 +294,12 @@ def burn_in(flows, m_dot_fuel, fuel_composition):
     `flows` (a species dict) -- the calciner burns its fuel in kiln
     gas plus tertiary air, not in fresh air.
 
-    C -> CO2, H -> H2O, S -> SO2 (booked as CO2 mass), fuel O
-    offsets the O2 demand. Mass is conserved: the result sums to
-    the gas plus m_dot_fuel. Raises if the gas cannot burn the fuel."""
+    C -> CO2, H -> H2O, S -> SO2 (booked as CO2 mass), N -> N2, the
+    fuel's moisture ("H2O") -> H2O vapour, fuel O offsets the O2
+    demand. Mass is conserved: the result sums to the gas plus
+    m_dot_fuel times the composition's sum (1 for the twin's ash-free
+    fuel, physics.physics.FUEL_COMPOSITION). Raises if the gas cannot
+    burn the fuel."""
 
     m_fuel = float(m_dot_fuel)
 
@@ -325,9 +328,11 @@ def burn_in(flows, m_dot_fuel, fuel_composition):
 
     flows["O2"] -= O2_demand
     flows["CO2"] += m_CO2 + m_SO2
-    flows["H2O"] += m_H2O
+    flows["H2O"] += m_H2O + m_fuel * fuel_composition.get("H2O", 0.0)
+    flows["N2"] += m_fuel * fuel_composition.get("N", 0.0)
 
-    # The fuel's mass not in C, H, S, O (ash) stays out of the gas.
+    # Any fuel mass not in C, H, N, O, S or moisture (ash) stays out
+    # of the gas; the twin's fuel has none.
     return flows
 
 

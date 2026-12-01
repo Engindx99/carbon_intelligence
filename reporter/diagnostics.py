@@ -105,7 +105,7 @@ ELEMENT_MASS = {"Ca": A_Ca, "Si": A_Si, "Al": A_Al, "Fe": A_Fe}
 DH_CALCINATION = CalcinationModel().deltaH
 
 # Petcoke LHV as pyroprocess/{burning,precalciner}/combustion.py fire it.
-FUEL_LHV = 32.0e6
+from physics.physics import FUEL_LHV  # noqa: E402  (ECOS 2023 petcoke, ash-free)
 
 # Specific heat consumption of a modern ILC preheater/precalciner
 # plant [J/kg clinker]. This is a BAND, not a target: it says what

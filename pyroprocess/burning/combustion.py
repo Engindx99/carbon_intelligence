@@ -1,4 +1,4 @@
-from physics.physics import fuel_heat_release
+from physics.physics import FUEL_LHV, fuel_heat_release
 
 
 # ======================================================
@@ -23,7 +23,7 @@ def fuel_heat_release_for(burning, inputs):
     return fuel_heat_release(
         fuel_rate_total=fuel_rate_total,
         LHV={
-            "petcoke": 32.0e6,
+            "petcoke": FUEL_LHV,
         },
     )
 
