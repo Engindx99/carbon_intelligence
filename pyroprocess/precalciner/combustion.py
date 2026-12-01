@@ -46,14 +46,9 @@ def fuel_heat_release_for(calciner, state):
 
     return fuel_heat_release(
         fuel_rate_total=fuel_rate_calciner,
-        O2=calciner.O2,
-        O2_opt=calciner.O2_opt,
-        O2_sigma2=calciner.O2_sigma2,
         LHV={
             "petcoke": 32.0e6,
         },
-        inputs=None,
-        eps=calciner.eps,
     )
 
 

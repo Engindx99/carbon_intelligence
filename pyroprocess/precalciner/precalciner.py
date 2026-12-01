@@ -285,11 +285,6 @@ class Calciner:
         # The calciner burns whatever share of the plant's fuel
         # the kiln burner does not. Both zones read the same
         # fuel.kiln_fraction, so the split cannot drift.
-        #
-        # O2_opt/O2_sigma2 match the kiln burner's: the Gaussian
-        # is a combustion-efficiency knob on the plant's single
-        # dry stack O2 figure, so the same target applies to both
-        # firings, and at the design point it returns exactly 1.
         plant_cfg = load_cfg("configs/twin_cfg.yaml")
         fuel_cfg = plant_cfg.get("fuel", {})
 
@@ -302,10 +297,6 @@ class Calciner:
             )
 
         self.calciner_fuel_fraction = 1.0 - kiln_fraction
-
-        self.O2 = fuel_cfg.get("O2", 3.5)
-        self.O2_opt = 3.5
-        self.O2_sigma2 = 25.0
 
         # ================= BUFFERS =================
         self._dTg_dz = np.zeros(N)

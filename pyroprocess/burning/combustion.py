@@ -20,18 +20,11 @@ def fuel_heat_release_for(burning, inputs):
         * inputs.get("Fuel_rate_total", 1.0)
     )
 
-    O2 = inputs.get("O2", 3.5)
-
     return fuel_heat_release(
         fuel_rate_total=fuel_rate_total,
-        O2=O2,
-        O2_opt=burning.O2_opt,
-        O2_sigma2=burning.O2_sigma2,
         LHV={
             "petcoke": 32.0e6,
         },
-        inputs=inputs,
-        eps=burning.eps,
     )
 
 

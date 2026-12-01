@@ -1180,51 +1180,24 @@ def suspension_transport(
 # ======================================================
 # COMBUSTION
 # ======================================================
-def combustion_efficiency(O2, O2_opt, O2_sigma2):
-
-    return np.exp(
-        -((O2 - O2_opt) ** 2) / O2_sigma2
-    )
-    
 def fuel_heat_release(
     fuel_rate_total,     # kg/s
-    O2,
-    O2_opt,
-    O2_sigma2,
-    LHV,
-    inputs,
-    eps,
+    LHV,                 # {"petcoke": J/kg}
 ):
+    """
+    The fuel's heat of combustion [W], (Q_fuel, Q_released). The two
+    are equal: the fuel burns completely (user, 1 Dec 2026). The O2
+    Gaussian "combustion efficiency" exp(-(O2 - 3.5)^2 / 25) that used
+    to scale Q_released was unsourced and destroyed energy whenever it
+    fell below 1 (the unburnt part went nowhere); it returned exactly
+    1 at the plant's O2 input, so removing it changes no result.
+    Incomplete burnout is the kiln flame's to compute
+    (physics/flame.py, Burning_Q_unburnt).
+    """
 
-    # ======================================================
-    # PETCOKE-ONLY FUEL MODEL
-    # ======================================================
+    Q_petcoke = fuel_rate_total * LHV["petcoke"]
 
-    Q_petcoke = (
-        fuel_rate_total
-        * LHV["petcoke"]
-    )
-
-    # ======================================================
-    # COMBUSTION EFFICIENCY
-    # ======================================================
-
-    eta = combustion_efficiency(
-        O2,
-        O2_opt,
-        O2_sigma2,
-    )
-
-    # ======================================================
-    # TOTAL HEAT RELEASE
-    # ======================================================
-
-    Q_burning = (
-        eta
-        * Q_petcoke
-    )
-
-    return Q_petcoke, Q_burning
+    return Q_petcoke, Q_petcoke
 
 
 def combustion_axial_distribution(
