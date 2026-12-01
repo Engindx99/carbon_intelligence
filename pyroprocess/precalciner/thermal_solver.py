@@ -141,10 +141,24 @@ def thermal_step(
         )
     )
 
-    m_dot_g_in = (
-        m_dot_g_out
-        - float(np.sum(dm_gas_cells))
-    )
+    # The gas ENTERING the riser is its own inlet stream (kiln gas,
+    # tertiary and seal air, the burnt calciner fuel), the same
+    # stream whose composition is taken below; the cells' flows are
+    # built forward from it. It used to be back-calculated as
+    # state.m_dot_g_calciner (the outlet, from the plant's flow
+    # update) less the mass the bed releases now. The two agree at
+    # the plant's fixed point, but on a cold start the outlet does
+    # not yet hold this pass's calcination CO2: with ~30 kg/s
+    # released against ~29 kg/s of outlet the inlet went negative,
+    # the suspension's solids fraction (m_s rho_g / m_g rho_p)
+    # blew up to K_gs ~ 1e21 W/K and the linear solve returned
+    # -6000 K (found with the ECOS fuel, user 1 Dec 2026).
+    m_dot_g_in = float(sum(calciner_inlet_species(state).values()))
+
+    if not m_dot_g_in > 0.0:
+        raise ValueError(
+            f"calciner: inlet gas flow {m_dot_g_in:.6g} kg/s must be > 0"
+        )
 
     # Prefix sum: cell i's outgoing gas carries the mass released
     # by every cell from 0 to i inclusive.
@@ -157,6 +171,10 @@ def thermal_step(
         m_g_out_cells
         - dm_gas_cells
     )
+
+    # The outlet this step carries (equal to state.m_dot_g_calciner
+    # once the plant's flow update has seen this calcination).
+    m_dot_g_out = float(m_g_out_cells[-1])
 
     # The gas's COMPOSITION along the riser (physics.gas_thermo).
     # dm_gas_cells is calcination CO2 plus dehydroxylation water
