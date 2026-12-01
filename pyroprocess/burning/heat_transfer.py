@@ -16,6 +16,7 @@ from physics.physics import T_gas_from_h
 from physics.physics import FUEL_COMPOSITION
 from physics.gas_thermo import CO2_GAS
 from physics.gas_thermo import GasMixture
+from physics.gas_equilibrium import EquilibriumGasMixture
 from physics.gas_thermo import cell_species
 from pyroprocess.burning.gas_phase import kiln_inlet_species
 from physics.shell import shell_closure
@@ -159,8 +160,8 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
         [{"CO2": float(dm)} for dm in dm_gas_cells],
         reverse=True,
     )
-    gas_in = GasMixture(species_in)
-    gas_cells = [GasMixture(s) for s in species_cells]
+    gas_in = EquilibriumGasMixture(species_in)
+    gas_cells = [EquilibriumGasMixture(s) for s in species_cells]
 
     def h_gas_cells(Tg_cells):
         return np.array(
@@ -448,7 +449,7 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
     # the outer stream at the cooler's secondary air mixed with the
     # cold seal leak (gas_phase.resolve_gas_inlet).
     core_in_species = add(air(m_primary), {"CO2": m_dot_fuel_kiln})
-    gas_core_in = GasMixture(core_in_species)
+    gas_core_in = EquilibriumGasMixture(core_in_species)
     # the jet carries the primary air's enthalpy (the plant books the
     # fuel's heat as its LHV only, no sensible part): its inlet
     # temperature is that enthalpy over the jet's mass
@@ -477,7 +478,9 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
             for i in range(N)
         ]
         fl["species"] = species
-        fl["gas_cells"] = [GasMixture(sp) for sp in species]
+        # the burnt gas at its chemical equilibrium (CO, H2, OH
+        # dissociated; physics/gas_equilibrium.py, user 1 Dec 2026)
+        fl["gas_cells"] = [EquilibriumGasMixture(sp) for sp in species]
         fl["mg_out"] = fl["m_c_out"] + calc_out
         fl["mg_in"] = fl["m_c_in"] + calc_in
         fl["flame"] = fl["m_o_in"] > 0.0
@@ -1520,7 +1523,7 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
             m_c = float(fl["mg_out"][i])
             H = (m_c * gas_cells[i].h(float(Tg_ss[i]), T_ref)
                  + m_o * gas_outer.h(float(To_ss[i]), T_ref))
-            Tg_mixed[i] = GasMixture(species_mixed[i]).T_from_h(
+            Tg_mixed[i] = EquilibriumGasMixture(species_mixed[i]).T_from_h(
                 H / (m_c + m_o), T_ref, 200.0, 4000.0)
     state.Burning_Tmixed_cells = Tg_mixed
 
