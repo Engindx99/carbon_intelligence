@@ -707,7 +707,7 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
         if transient_dt is None:
             delta_new, coating_state, T_brick = solve_coating(
                 burning, closure, Tg_iter, Ts_iter, V_cell,
-                K_ow=K_ow, To=To_iter,
+                K_ow=K_ow, To=To_iter, Tw=Tw_iter,
             )
             delta_error = float(np.max(np.abs(delta_new - delta_iter)))
             delta_iter = (

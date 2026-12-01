@@ -65,6 +65,10 @@ class Transition:
         # and this bore sets only the fill and the bed's arcs.
         self.D_brick = float(cfg["kiln"]["diameter"])
         self.coating_max_t = float(cfg["kiln"]["coating_max_t"])
+        # physics/coating.py: shell_target (prescribed, user 1 Dec
+        # 2026) or freeze_front
+        self.coating_model = str(cfg["kiln_coating"]["model"])
+        self.coating_shell_T = float(cfg["kiln_coating"]["shell_temperature"])
         self.set_flow_bore(self.D_brick)
 
         # ================= INTERFACIAL AREA =================

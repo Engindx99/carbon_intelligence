@@ -18,6 +18,7 @@ from physics.coating import (
     T_FREEZE,
     effective_flow_bore,
     freeze_front_thickness,
+    shell_target_thickness,
 )
 from physics.physics import MELT_T_ONSET
 from physics.shell import KILN_COATING, shell_closure, wall_stack
@@ -109,6 +110,40 @@ class CoatedWallGeometryTest(unittest.TestCase):
             A, float(np.mean(math.pi * (2.4 - delta) ** 2)), places=12
         )
         self.assertAlmostEqual(effective_flow_bore(4.8, np.zeros(5)), 4.8, places=12)
+
+
+class ShellTargetTest(unittest.TestCase):
+    """The prescribed coating (user, 1 Dec 2026): in melt cells, the
+    thickness that holds the shell at its target under the wall's hot
+    face."""
+
+    @classmethod
+    def setUpClass(cls):
+        stack = wall_stack(None, "burning")
+        cls.base = stack.geometry(2.4, 1.75, 4.8 + 2.0 * stack.thickness)
+
+    def test_the_coated_shell_sits_at_the_target(self):
+        Tw = np.array([2000.0, 1800.0, 1700.0])
+        Ts = np.full(3, MELT_T_ONSET + 50.0)
+        d, st, _ = shell_target_thickness(Tw, Ts, self.base, T_AMB, DELTA_MAX, K_C, 478.15)
+        self.assertTrue(np.all(st == COATED))
+        wall = self.base.with_coating(d, K_C, RHO_CP)
+        _, T_shell, _ = shell_closure(Tw, wall, T_AMB)
+        np.testing.assert_allclose(T_shell, 478.15, atol=1e-6)
+        self.assertTrue(d[0] > d[1] > d[2] > 0.0)
+
+    def test_no_melt_no_coating_and_a_cool_wall_stays_bare(self):
+        Ts = np.array([MELT_T_ONSET - 1.0, MELT_T_ONSET + 50.0])
+        Tw = np.array([2000.0, 600.0])
+        d, st, _ = shell_target_thickness(Tw, Ts, self.base, T_AMB, DELTA_MAX, K_C, 478.15)
+        self.assertEqual(list(st), [NO_MELT, BARE_ABOVE_FREEZE])
+        self.assertEqual(list(d), [0.0, 0.0])
+
+    def test_the_bound(self):
+        d, st, _ = shell_target_thickness(np.array([3900.0]), np.array([2000.0]),
+                                          self.base, T_AMB, 0.05, K_C, 478.15)
+        self.assertEqual(st[0], AT_MAX)
+        self.assertEqual(d[0], 0.05)
 
 
 if __name__ == "__main__":

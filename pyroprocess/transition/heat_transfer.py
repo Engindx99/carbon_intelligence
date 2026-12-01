@@ -520,7 +520,7 @@ def thermal_step(transition, Tg, Ts, Tw, state):
         # energy. Steady solves move it (physics/coating.py).
         if transient_dt is None:
             delta_new, coating_state, T_brick = solve_coating(
-                transition, closure, Tg_iter, Ts_iter, V_cell
+                transition, closure, Tg_iter, Ts_iter, V_cell, Tw=Tw_iter,
             )
             delta_error = float(np.max(np.abs(delta_new - delta_iter)))
             delta_iter = (

@@ -1,5 +1,29 @@
 """
-The rotary kiln's clinker coating as a freeze front (user, 30 Nov 2026).
+The rotary kiln's clinker coating.
+
+TWO MODELS, cfg kiln_coating.model:
+
+  "shell_target" (the twin's, user 1 Dec 2026): a PRESCRIBED coating.
+      Where the bed carries melt, the coating is as thick as it must be
+      to hold the steel shell at the temperature a kiln is run at to
+      keep its coating, 190-220 C (Goshayeshi & Kerdar Poor 2016,
+      Energy Power Eng. 8, citing Bokaian 1994; Ravindran & Krishnan,
+      as cited by Qasim 2025, Chalmers): kiln_coating.shell_temperature.
+      This is the coating-estimator inversion of Sadighi et al. 2011
+      (Can. J. Chem. Eng. 89, 116) run with the operating target in
+      place of a scanner reading. It is NOT a prediction: the shell
+      temperature becomes an input in those cells, and the coating
+      the thickness that delivers it. Why: the freeze front below
+      cannot stand anywhere the bed is above T_f. The single wall node
+      is near-adiabatic (Tw ~ the K-weighted mean of gas and bed), so
+      Tw >= Ts > T_f in every melt cell. A face held at T_f would take
+      in 10-37x what brick and shell can pass, about 68 MW summed,
+      the whole kiln firing (1 Dec 2026). The 1D gas-side model cannot
+      say what keeps real coating up (its loss criterion is open).
+
+  "freeze_front" (30 Nov 2026), kept for comparison; described below.
+
+The freeze front:
 
 The coating is clinker melt frozen onto the brick. Its hot face sits at
 the melt's freezing point (the Stefan condition): where the bed carries
@@ -63,11 +87,92 @@ from physics.shell import shell_closure
 
 T_FREEZE = MELT_T_ONSET  # K
 
-# freeze_front_thickness's per-cell state
+# per-cell state (both models). BARE_ABOVE_FREEZE: freeze front, the
+# bare wall cannot hold T_f; shell target, the bare wall's shell is
+# already at or below the target (the wall too cool to need coating).
 NO_MELT = 0
 BARE_ABOVE_FREEZE = 1
 COATED = 2
 AT_MAX = 3
+
+
+def shell_target_thickness(
+    Tw,
+    Ts,
+    base,
+    T_amb,
+    delta_max,
+    conductivity,
+    T_shell_target,
+    T_melt=T_FREEZE,
+    iterations=80,
+):
+    """
+    The coating [m] per cell that holds the shell at T_shell_target
+    under a hot face (the coating's surface) at Tw, where the bed
+    carries melt (Ts > T_melt). Returns (delta, state, T_brick).
+
+    The brick's hot face T_b* that puts the BARE stack's shell at the
+    target is found by bisection on shell_closure (T_shell rises
+    monotonically with the hot face); the flux is then
+    q = (T_b* - T_amb) / R_rest(T_b*), and the coating carries it
+    from Tw down to T_b*:
+
+        R_coat = (Tw - T_b*) / q
+        delta  = r (1 - exp(-2 pi k L R_coat))
+
+    R_coat <= 0 (Tw <= T_b*) leaves the cell bare, delta > delta_max
+    puts it at delta_max (shell above the target).
+    """
+
+    Tw = np.asarray(Tw, dtype=float)
+    Ts = np.asarray(Ts, dtype=float)
+    N = Tw.shape[0]
+
+    if not 0.0 < delta_max < base.r_inner:
+        raise ValueError(
+            f"coating: delta_max must be in (0, {base.r_inner}) m, "
+            f"got {delta_max}"
+        )
+    if not T_shell_target > T_amb:
+        raise ValueError("coating: the shell target must be above ambient")
+
+    delta = np.zeros(N)
+    state = np.full(N, NO_MELT, dtype=int)
+    T_brick = np.full(N, np.nan)
+
+    melt = Ts > T_melt
+    if not np.any(melt):
+        return delta, state, T_brick
+
+    # bisection for the bare stack's hot face whose shell is the target
+    lo = np.full(N, T_shell_target)          # hot face >= shell
+    hi = np.full(N, 4000.0)
+    T_shell = None
+    for _ in range(iterations):
+        mid = 0.5 * (lo + hi)
+        _, T_shell, _ = shell_closure(mid, base, T_amb, T_shell_guess=T_shell)
+        above = T_shell > T_shell_target
+        hi = np.where(above, mid, hi)
+        lo = np.where(above, lo, mid)
+    T_b = 0.5 * (lo + hi)
+    R_rest, _, _ = shell_closure(T_b, base, T_amb, T_shell_guess=T_shell)
+    q = (T_b - T_amb) / R_rest
+
+    R_coat = (Tw - T_b) / q
+    bare = melt & (R_coat <= 0.0)
+    coated = melt & ~bare
+    r = base.r_inner
+    d = r * (1.0 - np.exp(-2.0 * np.pi * conductivity * base.L_cell
+                          * np.where(coated, R_coat, 0.0)))
+    over = coated & (d > delta_max)
+
+    delta = np.where(coated, np.minimum(d, delta_max), 0.0)
+    state = np.where(bare, BARE_ABOVE_FREEZE, state)
+    state = np.where(coated, COATED, state)
+    state = np.where(over, AT_MAX, state)
+    T_brick = np.where(coated & ~over, T_b, np.nan)
+    return delta, state, T_brick
 
 
 def freeze_front_thickness(
@@ -170,14 +275,24 @@ def coated_wall(zone, delta):
     )
 
 
-def solve_coating(zone, closure, Tg, Ts, V_cell, K_ow=None, To=None):
-    """The freeze front for a kiln zone at the current Picard iterate:
+def solve_coating(zone, closure, Tg, Ts, V_cell, K_ow=None, To=None, Tw=None):
+    """The kiln zone's coating at the current Picard iterate, by the
+    zone's model (zone.coating_model). shell_target: from the wall's
+    hot face Tw (shell_target_thickness). freeze_front:
     the heat the gas and the bed put into a hot face at T_FREEZE, from
     the iterate's own exchange coefficients (closure K_gw, K_ws, per
     unit volume), then freeze_front_thickness. Returns (delta, state,
     T_brick)."""
 
     from physics.shell import KILN_COATING as C
+
+    if zone.coating_model == "shell_target":
+        return shell_target_thickness(
+            Tw, Ts, zone.shell, zone.T_amb, zone.coating_max_t,
+            C["conductivity"], zone.coating_shell_T,
+        )
+    if zone.coating_model != "freeze_front":
+        raise ValueError(f"unknown kiln_coating.model {zone.coating_model!r}")
 
     q_in = V_cell * (
         np.asarray(closure["K_gw"]) * (np.asarray(Tg) - T_FREEZE)

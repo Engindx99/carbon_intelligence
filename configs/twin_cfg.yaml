@@ -370,6 +370,18 @@ fuel:
   kiln_O2_wet: 1.5
 
 
+# The rotary kiln's clinker coating (physics/coating.py). shell_target:
+# prescribed, in cells whose bed carries melt, as thick as it must be to
+# hold the steel shell at shell_temperature (user, 1 Dec 2026): 205 C,
+# the middle of the 190-220 C a kiln is run at to keep its coating
+# (Goshayeshi & Kerdar Poor 2016 citing Bokaian 1994; Ravindran &
+# Krishnan via Qasim 2025). The twin's own freeze front ("freeze_front")
+# cannot stand where the bed is above the melt onset (1 Dec 2026).
+kiln_coating:
+  model: shell_target
+  shell_temperature: 478.15     # K
+
+
 burning:
   primary_air_fraction: 0.10   # fraction of kiln combustion air carried in with the fuel (ambient T)
 

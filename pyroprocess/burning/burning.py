@@ -84,6 +84,10 @@ class Burning:
         # the zone's mean free bore between sweeps (set_flow_bore).
         self.D_brick = float(cfg["kiln"]["diameter"])
         self.coating_max_t = float(cfg["kiln"]["coating_max_t"])
+        # physics/coating.py: shell_target (prescribed, user 1 Dec
+        # 2026) or freeze_front
+        self.coating_model = str(cfg["kiln_coating"]["model"])
+        self.coating_shell_T = float(cfg["kiln_coating"]["shell_temperature"])
         self.D = self.D_brick
 
         self.A_cross, self.V_total, self.V_cell = kiln_geometry(
