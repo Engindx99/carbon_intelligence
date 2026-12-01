@@ -13,6 +13,7 @@ from physics.physics import second_order_upwind_face_corrections
 from physics.physics import fill_fraction_from_holdup
 from physics.physics import bed_segment_geometry
 from physics.shell import shell_closure
+from physics.coating import coated_wall, initial_delta, solve_coating
 from physics.kiln_closures import kiln_transfer_coefficients
 from physics.kiln_closures import radiating_partial_pressure
 
@@ -183,9 +184,15 @@ def thermal_step(transition, Tg, Ts, Tw, state):
     # refreshed inside the Picard loop, like every other
     # temperature-dependent conductance in this zone. The call
     # here only supplies the first pass's value.
+    # The clinker coating (physics/coating.py): a freeze front per
+    # cell, solved inside the Picard loop below (no melt in this
+    # zone's bed in the reference state, so normally none).
+    delta_iter = initial_delta(state, "transition", N)
+    wall = coated_wall(transition, delta_iter)
+
     R_total, T_shell, shell_info = shell_closure(
         np.asarray(Tw, dtype=float),
-        transition.shell,
+        wall,
         transition.T_amb,
     )
 
@@ -209,9 +216,9 @@ def thermal_step(transition, Tg, Ts, Tw, state):
         Ts_old = np.zeros(N)
         Tw_old = np.zeros(N)
     else:
-        C_w_dt = np.full(
-            N, transition._rho_wall_Vwall_cell_Cp / transient_dt
-        )
+        # the bare stack's plus the coating's, per cell (quasi-
+        # static coating, physics/coating.py)
+        C_w_dt = wall.C_cell / transient_dt
         Ts_old = np.asarray(state.Ts_transition_old, dtype=float)
         Tw_old = np.asarray(state.Tw_transition_old, dtype=float)
 
@@ -503,12 +510,40 @@ def thermal_step(transition, Tg, Ts, Tw, state):
         K_ws = closure["K_ws"]
 
         # ==================================================
+        # CLINKER COATING: the freeze front at this iterate,
+        # relaxed like the temperatures (physics/coating.py)
+        # ==================================================
+        # A dynamic step holds the coating it starts with: a moving
+        # front would create or remove coating mass and its latent
+        # heat with no bed exchange booked (no Stefan growth ODE yet),
+        # and C (Tw - Tw_old) would no longer be the wall's stored
+        # energy. Steady solves move it (physics/coating.py).
+        if transient_dt is None:
+            delta_new, coating_state, T_brick = solve_coating(
+                transition, closure, Tg_iter, Ts_iter, V_cell
+            )
+            delta_error = float(np.max(np.abs(delta_new - delta_iter)))
+            delta_iter = (
+                relaxation * delta_new
+                + (1.0 - relaxation) * delta_iter
+            )
+            wall = coated_wall(transition, delta_iter)
+        else:
+            delta_error = 0.0
+            coating_state = getattr(
+                state, "Coating_state_transition", np.zeros(N, dtype=int)
+            )
+            T_brick = getattr(
+                state, "Coating_T_brick_transition", np.full(N, np.nan)
+            )
+
+        # ==================================================
         # SHELL LOSS RESISTANCE AT THE CURRENT HOT FACE
         # ==================================================
 
         R_total, T_shell, shell_info = shell_closure(
             Tw_iter,
-            transition.shell,
+            wall,
             transition.T_amb,
             T_shell_guess=T_shell,
         )
@@ -678,10 +713,12 @@ def thermal_step(transition, Tg, Ts, Tw, state):
         # the same definition of "converged".
         # ==================================================
 
+        # [K] and, for the coating, [m]
         error = max(
             float(np.max(np.abs(Tg_new - Tg_iter))),
             float(np.max(np.abs(Ts_new - Ts_iter))),
             float(np.max(np.abs(Tw_new - Tw_iter))),
+            delta_error,
         )
 
         # ==================================================
@@ -744,7 +781,7 @@ def thermal_step(transition, Tg, Ts, Tw, state):
     # the reported wall loss does not carry the Picard gap.
     R_total, T_shell, shell_info = shell_closure(
         Tw_ss,
-        transition.shell,
+        wall,
         transition.T_amb,
         T_shell_guess=T_shell,
     )
@@ -849,7 +886,7 @@ def thermal_step(transition, Tg, Ts, Tw, state):
         # replaces them is the cylindrical conduction resistance
         # of the whole stack and the solved external film.
         "R_cond": float(
-            shell_info["R_cond"]
+            np.mean(shell_info["R_cond"])
         ),
 
         "R_ext": float(
@@ -1111,7 +1148,12 @@ def thermal_step(transition, Tg, Ts, Tw, state):
     state.Transition_shell_h_conv = float(shell_info["h_conv_mean"])
     state.Transition_shell_h_rad = float(shell_info["h_rad_mean"])
     state.Transition_shell_flux = float(shell_info["flux_outer_mean"])
-    state.Transition_shell_R_cond = float(shell_info["R_cond"])
+    state.Transition_shell_R_cond = float(np.mean(shell_info["R_cond"]))
+
+    # The clinker coating (physics/coating.py), as the burning zone's.
+    state.Coating_delta_transition = np.asarray(delta_iter, dtype=float)
+    state.Coating_state_transition = np.asarray(coating_state, dtype=int)
+    state.Coating_T_brick_transition = np.asarray(T_brick, dtype=float)
 
     state.Transition_D_e = float(D_e)
     state.Transition_bed_angle = float(bed_angle)

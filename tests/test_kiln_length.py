@@ -124,7 +124,9 @@ class TheBoreBelongsToTheRotatingTubeTest(unittest.TestCase):
         )
 
     def test_the_two_rotating_zones_share_the_configured_bore(self):
-        """They are one tube, so one bore."""
+        """They are one tube, so one brick bore; each zone starts its
+        free bore there, and the solve narrows it by the zone's clinker
+        coating (set_flow_bore; user, 30 Nov 2026)."""
 
         D = self.cfg["kiln"]["diameter"]
         self.assertAlmostEqual(D, 4.8)
@@ -134,8 +136,15 @@ class TheBoreBelongsToTheRotatingTubeTest(unittest.TestCase):
         )
         transition = self._zone(main.Transition, "transition")
 
-        self.assertAlmostEqual(burning.D, D)
-        self.assertAlmostEqual(transition.D, D)
+        for zone in (burning, transition):
+            self.assertAlmostEqual(zone.D_brick, D)
+            self.assertAlmostEqual(zone.D, D)
+            self.assertAlmostEqual(2.0 * zone.shell.r_inner, D)
+            zone.set_flow_bore(4.5)
+            self.assertAlmostEqual(zone.A_cross, math.pi * 4.5 ** 2 / 4.0)
+            self.assertAlmostEqual(zone.V_cell * zone.N, zone.A_cross * zone.L)
+            # the wall stays at the brick
+            self.assertAlmostEqual(2.0 * zone.shell.r_inner, D)
 
     def test_the_static_equipment_does_not_follow_the_kiln(self):
         """A vertical riser, a cyclone string and a grate. Moving

@@ -386,6 +386,43 @@ burning:
   # resolve), the preheater and the calciner (~0 in VDZ's E-200).
   kiln_seal_air_fraction: 0.20
 
+  # The burner flame (physics/flame.py; user, 30 Nov 2026): a confined
+  # jet entraining the secondary air (Ricou & Spalding 1961), the fuel
+  # burning in it. The burner's momentum and the fuel's fineness are
+  # geometry (kiln.burner_momentum_per_MW, kiln.fuel_rr: yaml
+  # kiln_burner). Petcoke data: Alcaide-Moreno, Castan-Lascorz &
+  # Tavares, ECOS 2023 (doi 10.52202/069564-0041) Tables 1 and 12, the
+  # plant the fineness was measured at; volatiles 28.8 % / fixed carbon
+  # 68.05 % daf, so 0.2974 of the fuel's mass; devolatilisation single
+  # rate; char kinetics/diffusion-limited (Fluent's model, C1 [s/K^0.75],
+  # A [kg/(m2 s Pa)], E [J/kmol]). Char particles radiate as grey
+  # spheres of Q 1 (CEMCAP D7.3 Table 4.2, coal particle emissivity 1).
+  # Clinker dust with the secondary air: CEMCAP D7.3 Table 4.3, 0.28 kg/s
+  # on 3000 t/d (1 t/h), 150 um, 1400 kg/m3, emissivity 0.9, scaled
+  # here with the clinker: dust_per_clinker = 0.28 / 34.72 kg/kg.
+  # Under-relaxation of the kiln's reaction heat and CO2 between plant
+  # sweeps (Burning.apply). Numerical only: the fixed point does not move.
+  # 0.25 (was the code default 0.45): with the burner flame the bed is
+  # hottest at the burner end, the clinkering heat feeds back harder and
+  # 0.45 left a 16-sweep limit cycle of +-8 K at the clinker outlet
+  # (30 Nov 2026); 0.25 converges in 167 sweeps.
+  calcination_relaxation: 0.25
+
+  flame:
+    volatile_share: 0.2974
+    particle_density: 1423.5
+    devol_A: 9.59e4
+    devol_E: 8.26e7
+    char_C1: 5.0e-12
+    char_A: 0.01
+    char_E: 1.05e8
+    char_Q: 1.0
+    size_classes: 6
+    dust_per_clinker: 0.008065
+    dust_diameter: 150.0e-6
+    dust_density: 1400.0
+    dust_Q: 0.9
+
 
 cooler_air:
   cooling_air_rate_kg_per_kg_clinker: 2.2   # total cooler (fan) air, kg air / kg clinker

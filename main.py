@@ -48,6 +48,7 @@ from chemistry import parcels
 from pyroprocess.transition import calcination as transition_calcination
 from physics.steady_state_mass import SteadyStateMassFlow
 from physics.axial_coordinate import SOLID_FLOW_ZONE_ORDER, build_axial_layout
+from physics.coating import effective_flow_bore
 
 
 from validators.energy import validate_energy
@@ -1632,6 +1633,38 @@ class Twin:
                 old_state
             )
 
+            # ==================================================
+            # THE KILN'S FREE BORE (physics/coating.py)
+            #
+            # The clinker coating is a freeze front the kiln zones
+            # solve per cell; the gas and the bed see each zone's
+            # mean free bore, set here between sweeps (lagged one
+            # sweep, half way to the new mean). A dynamic step
+            # keeps the geometry it starts with: its coating moves
+            # only the wall (quasi-static, user 30 Nov 2026).
+            # ==================================================
+            bore_residual = 0.0
+
+            if not transient:
+                for zone, name in (
+                    (self.burning, "burning"),
+                    (self.transition, "transition"),
+                ):
+                    delta = getattr(
+                        self.state, f"Coating_delta_{name}", None
+                    )
+                    if delta is None:
+                        continue
+                    D_target = effective_flow_bore(zone.D_brick, delta)
+                    bore_residual = max(
+                        bore_residual, abs(D_target - zone.D)
+                    )
+                    zone.set_flow_bore(
+                        zone.D + 0.5 * (D_target - zone.D)
+                    )
+
+            residual["bore"] = bore_residual
+
             zones = residual["zones"]
 
             print(
@@ -1681,6 +1714,8 @@ class Twin:
                 residual["solid_handoff"] < 1e-3
                 and
                 residual["flow"] < flow_tolerance
+                and
+                residual["bore"] < 1e-4
                 and
                 balances_closed
             )

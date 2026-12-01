@@ -81,7 +81,7 @@ EQUIPMENT = [
     ("Rotary kiln", "KWALL", "Kiln wall: brick and shell (as the twin)", "1",
      ["kiln.shell_t", "kiln.lining_t", "kiln.brick_"],
      "-",
-     ["kiln/kiln.md: tyres, wrapper plates, joints, end castables: no source; no clinker coating (user, 22 Nov 2026); the 2 end rings modelled brick by brick; drawn on the kiln sheet"],
+     ["kiln/kiln.md: tyres, wrapper plates, joints, end castables: no source; the clinker coating is in the twin only (user, 30 Nov 2026), not in the solid; the 2 end rings modelled brick by brick; drawn on the kiln sheet"],
      "kiln_wall.SLDPRT (not a CFD input)"),
     ("Rotary kiln", "KROT", "Kiln mechanical parts after FLS ROTAX-2", "1",
      ["kiln_rotax."],

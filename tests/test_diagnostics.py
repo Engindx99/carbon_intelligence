@@ -463,8 +463,21 @@ class DiagnosticsOnConvergedTwinTest(unittest.TestCase):
                 dtype=float,
             )
 
+            # The burning zone's flame cells (physics/flame.py; user,
+            # 30 Nov 2026) publish the core's emissivity, char and
+            # clinker dust included: a particle cloud near the burner
+            # is close to black (CEMCAP D7.3 takes the coal particles
+            # at emissivity 1). The 0.6 bound is for the CO2/H2O gas,
+            # so it holds only where the two streams have merged.
+            gas = np.ones(eps.size, dtype=bool)
+            if zone == "burning":
+                gas = np.asarray(
+                    self.twin.state.Burning_m_outer_cells, dtype=float
+                ) <= 0.0
+                self.assertTrue(np.all(eps[~gas] <= 1.0), "core eps > 1")
+
             self.assertTrue(np.all(eps > 0.05), f"{zone} gas too thin")
-            self.assertTrue(np.all(eps < 0.6), f"{zone} gas too thick")
+            self.assertTrue(np.all(eps[gas] < 0.6), f"{zone} gas too thick")
 
     def test_every_zone_appears_in_the_ntu_table(self):
 

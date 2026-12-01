@@ -1178,11 +1178,13 @@ def kiln(g):
     L_tr = v(k["transition_L"])
     A_c, L_br = v(k["brick_cold_face"]), v(k["brick_length"])
     # The wall as the twin builds it (burning.py / transition.py:
-    # physics.shell geometry(r_inner = D / 2)): D is the flow (gas) bore
-    # and the brick's hot face, the brick the innermost layer, no coating
-    # (user decisions, 22 Nov 2026); brick and steel outward of it, per
-    # zone (transition z in [0, L_tr], burning z in [L_tr, L]): one shell
-    # diameter, the zones differing only in the brick grade.
+    # physics.shell geometry(r_inner = D / 2)): D is the brick's hot face
+    # (user, 22 Nov 2026), brick and steel outward of it, per zone
+    # (transition z in [0, L_tr], burning z in [L_tr, L]): one shell
+    # diameter, the zones differing in the brick grade. The clinker
+    # coating grows inward from the brick as a freeze front the twin
+    # solves (physics/coating.py; user, 30 Nov 2026), so it is not a
+    # dimension here; "r_flow" is the solid's bore, the brick's hot face.
     r_f = 0.5 * D
 
     def ring(r0, r1, length):
@@ -1227,6 +1229,8 @@ def kiln(g):
             "steel_shell": v(k["shell_t"]),
             "brick": v(k["lining_t"]),
         },
+        # the thickest clinker coating that stands (physics/coating.py)
+        "coating_max_t": v(k["coating_max_t"]),
         "wall": wall,
         "burning_L": L - v(k["transition_L"]),
         "volume": 0.25 * math.pi * D * D * L,
@@ -5445,7 +5449,8 @@ def gooseneck_plant(g):
 # The config keys that are geometry: they come from here and must not
 # be written in configs/twin_cfg.yaml.
 TWIN_KEYS = {
-    "kiln": ("length", "diameter", "lining"),
+    "kiln": ("length", "diameter", "lining", "coating_max_t",
+             "burner_momentum_per_MW", "fuel_rr"),
     "transition": ("length",),
     "motion": ("inclination_pct",),
     "calciner": ("length", "diameter", "zone_segments"),
@@ -5466,6 +5471,7 @@ def twin_sections(g=None):
 
     g = g or load()
     k, cal, coo, L = kiln(g), calciner(g), cooler(g), layout(g)
+    kb = kiln_burner(g)
     strings = v(g["plant"]["strings"])
 
     stages = []
@@ -5496,7 +5502,19 @@ def twin_sections(g=None):
     n5 = strings * c5["per_string"]
 
     return {
-        "kiln": {"length": k["L"], "diameter": k["D"], "lining": dict(k["lining"])},
+        # diameter: the brick's hot face; the gas and the bed's free bore
+        # inside the coating is solved (main.Twin.run, physics/coating.py)
+        "kiln": {"length": k["L"], "diameter": k["D"],
+                 "lining": dict(k["lining"]),
+                 "coating_max_t": k["coating_max_t"],
+                 # the burner's momentum per MW (kiln_burner(): JETFLEX
+                 # channel pressures; physics/flame.py) and the fuel's
+                 # Rosin-Rammler fineness (yaml kiln_burner.fuel_rr_*)
+                 "burner_momentum_per_MW": kb["momentum_per_MW"],
+                 "fuel_rr": {"d_mean": v(g["kiln_burner"]["fuel_rr_mean"]),
+                             "n": v(g["kiln_burner"]["fuel_rr_n"]),
+                             "d_min": v(g["kiln_burner"]["fuel_d_min"]),
+                             "d_max": v(g["kiln_burner"]["fuel_d_max"])}},
         "transition": {"length": k["transition_L"]},
         "motion": {"inclination_pct": k["slope"]},
         "calciner": {

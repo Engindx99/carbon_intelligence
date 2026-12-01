@@ -16,6 +16,7 @@ import numpy as np
 
 from physics.physics import sigma
 from physics.shell import (
+    KILN_COATING,
     DEFAULT_WALL_STACKS,
     RA_HORIZONTAL_LIMIT,
     WallLayer,
@@ -535,8 +536,9 @@ class PlantWallStackTest(unittest.TestCase):
     """
 
     GEOMETRY = {
-        "burning": (2.1, 60.0, 20),
-        "transition": (2.1, 25.0, 20),
+        # the kiln zones' brick bore, D 4.8
+        "burning": (2.4, 35.0, 20),
+        "transition": (2.4, 25.0, 20),
         "calciner": (2.1, 25.0, 20),
         "preheater_C1": (2.16, 25.0, 20),
         "preheater_C2": (3.15, 25.0, 20),
@@ -552,14 +554,10 @@ class PlantWallStackTest(unittest.TestCase):
     # other three are lagged casings that have to stay near
     # touchable (310-420 K).
     #
-    # NO COATING since 22 Nov 2026 (user decision: "no layer, in the
-    # drawings or in the twin, for now"): the bare burning-zone lining
-    # puts its skin at ~686 K, OVER the anchor limit, which is what a
-    # bare lining does (Mosci: 415-434 C at 1400 C). That zone is held
-    # out of this band and checked against the anchor limit in
-    # test_bare_burning_shell_breaks_the_anchor_limit (an expected
-    # failure until the coating is back); the transition zone's bare
-    # alumina lining still lands inside.
+    # The kiln stacks are the bare brick and steel; the clinker coating
+    # is a freeze front the twin solves (physics/coating.py, tests/
+    # test_coating.py): the burning zone's bare skin runs over the
+    # anchor limit, the coated one is checked below.
     CASES = {
         "transition": (1620.0, 463.15, 670.0),
         "calciner": (1600.0, 310.0, 420.0),
@@ -625,34 +623,36 @@ class PlantWallStackTest(unittest.TestCase):
     KILN_HOT_FACE = {"burning": 1650.0, "transition": 1620.0}
 
     def _kiln_flux(self, zone):
+        # the stack with a coating of the bound's order inside it (a
+        # check of the coating's material on this wall, not of the
+        # twin's solved thickness)
         _, geom = self.build(zone)
+        geom = geom.with_coating(0.2, KILN_COATING["conductivity"],
+                                 KILN_COATING["density"]
+                                 * KILN_COATING["specific_heat"])
         T_hf = self.KILN_HOT_FACE[zone]
         R_total, T_s, info = shell_closure(T_hf, geom, 300.0)
         self.assertFalse(info["Ra_limit_exceeded"])
         return (T_hf - 300.0) / R_total / geom.A_outer_cell, T_s
 
-    @unittest.expectedFailure
     def test_kiln_flux_is_in_the_measured_range(self):
         """
         Measured rotary-kiln shells lose 3-8 kW/m^2 of outer surface,
-        in operation, i.e. with their clinker coating. With the coating
-        left out (user decision, 22 Nov 2026) the bare lining loses
-        ~12 kW/m^2 in the burning zone and ~8.5 in the transition zone:
-        an EXPECTED FAILURE until the coating is back -- when this
-        passes again, remove the decorator.
+        in operation, i.e. with their clinker coating (0.20 m here; the
+        bare lining loses ~12 kW/m^2 in the burning zone). The burning
+        zone only: the transition zone's bed carries no melt, so the
+        freeze front leaves its brick bare (its bare skin is checked in
+        test_skin_lands_in_its_band).
         """
 
-        for zone in ("burning", "transition"):
+        for zone in ("burning",):
             flux, _ = self._kiln_flux(zone)
             self.assertTrue(3e3 < flux < 8e3, f"{zone}: {flux:.0f}")
 
-    @unittest.expectedFailure
-    def test_bare_burning_shell_breaks_the_anchor_limit(self):
+    def test_coated_burning_shell_holds_the_anchor_limit(self):
         """
-        The burning zone's skin must stay under the refractory-anchor
-        limit, 670 K. The bare lining (no coating, user decision 22 Nov
-        2026) runs at ~686 K: an EXPECTED FAILURE until the coating is
-        back -- when this passes again, remove the decorator.
+        With 0.20 m of coating the burning zone's skin stays under the
+        refractory-anchor limit, 670 K (the bare lining runs ~686 K).
         """
 
         _, T_s = self._kiln_flux("burning")
@@ -660,11 +660,10 @@ class PlantWallStackTest(unittest.TestCase):
 
     def test_burning_shell_matches_the_bare_lining_literature(self):
         """
-        At a 1400 C hot face on the twin's bore the burning zone's
-        stack -- bare brick and steel since the coating was left out
-        (user decision, 22 Nov 2026) -- gives Mosci's 415-434 C (bare
-        200-250 mm linings at 1400 C), which checks the brick k and the
-        film. (With the 0.20 m coating it held Sadighi's 190-220 C.)
+        At a 1400 C hot face on the brick's bore the burning zone's
+        stack without its coating -- brick and steel -- gives Mosci's
+        415-434 C (bare 200-250 mm linings at 1400 C), which checks the
+        brick k and the film.
         """
 
         stack = wall_stack(None, "burning")
@@ -675,6 +674,24 @@ class PlantWallStackTest(unittest.TestCase):
         self.assertTrue(
             688.15 - 15.0 <= T_b <= 707.15 + 15.0, f"{T_b - 273.15:.1f} C"
         )
+
+    def test_coated_burning_shell_is_in_sadighis_band(self):
+        """
+        With 0.20 m of coating, grown inward from the brick's hot face at
+        the 4.8 m bore, the burning zone's shell runs in Sadighi et al.
+        2011's 190-220 C operating band at a 1400-1450 C hot face.
+        """
+
+        stack = wall_stack(None, "burning")
+        geom = stack.geometry(2.4, 1.0, 2.0 * (2.4 + stack.thickness))
+        geom = geom.with_coating(0.2, KILN_COATING["conductivity"],
+                                 KILN_COATING["density"]
+                                 * KILN_COATING["specific_heat"])
+        self.assertAlmostEqual(geom.r_outer, 2.65, places=12)
+        self.assertAlmostEqual(geom.r_inner, 2.2, places=12)
+        for T_hf in (1673.15, 1723.15):
+            _, T_s, _ = shell_closure(T_hf, geom, 300.0)
+            self.assertTrue(463.15 <= T_s <= 493.15, f"{T_s - 273.15:.1f} C")
 
     def test_kiln_heat_capacity_is_the_annuli(self):
 
@@ -883,10 +900,11 @@ class PlantWallStackTest(unittest.TestCase):
 
 class KilnLiningGeometryTest(unittest.TestCase):
     """The wall the twin conducts and stores heat through is the wall
-    kiln_wall.bas builds (plant_geometry.kiln()['wall']): the twin's
-    kiln zones place their stack at r_inner = D / 2 (burning.py,
-    transition.py), D being the flow bore in both zones (user decision,
-    22 Nov 2026), and the wall is one: the same stack thickness in both."""
+    kiln_wall.bas builds (plant_geometry.kiln()['wall']): the twin's kiln
+    zones place their stack at r_inner = D / 2, the brick's hot face
+    (burning.py, transition.py; user, 22 Nov 2026), the clinker coating
+    being a freeze front inside it (physics/coating.py), and the wall is
+    one: one shell diameter in both zones."""
 
     @classmethod
     def setUpClass(cls):
@@ -901,9 +919,11 @@ class KilnLiningGeometryTest(unittest.TestCase):
         D = self.k["D"]
         return s.geometry(r_inner=0.5 * D, L_cell=1.0, L_char=D + 2.0 * s.thickness)
 
-    def test_flow_bore_is_the_kiln_d_in_both_zones(self):
-        for z in self.stacks:
+    def test_the_stack_starts_at_the_brick_bore_d(self):
+        for z, s in self.stacks.items():
+            self.assertNotIn("clinker coating", [layer.name for layer in s.layers], msg=z)
             self.assertAlmostEqual(2.0 * self._geom(z).r_inner, self.k["D"], delta=1e-12, msg=z)
+            self.assertAlmostEqual(self.w[f"r_brick_{z}"], 0.5 * self.k["D"], delta=1e-12, msg=z)
 
     def test_shell_diameter_per_zone(self):
         for z in self.stacks:

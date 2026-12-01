@@ -512,9 +512,15 @@ def kiln_transfer_coefficients(
     bed_cp,
     particle_diameter,
     contact_chi,
+    kappa_particles=None,
 ):
     """
     Volumetric transfer coefficients K [W/(m3 K)] for one zone.
+
+    kappa_particles [1/m], per cell or None: a grey particle cloud in
+    the gas (the burner's char and the clinker dust, physics/flame.py),
+    eps_p = 1 - exp(-kappa L_m) over the gas's own mean beam length,
+    combined with the gas as eps = eps_g + eps_p - eps_g eps_p.
 
     Returns a dict carrying both the totals the solver needs and the
     per-mechanism pieces D4 reports, so the diagnostic reads the same
@@ -575,6 +581,10 @@ def kiln_transfer_coefficients(
     L_m = mean_beam_length(D_e)
 
     eps_g = gas_emissivity(Tg, p_rad * L_m)
+
+    if kappa_particles is not None:
+        eps_p = 1.0 - np.exp(-np.asarray(kappa_particles, dtype=float) * L_m)
+        eps_g = eps_g + eps_p - eps_g * eps_p
 
     h_rad_gs = _h_rad(
         grey_gas_surface_emissivity(eps_g, eps_bed),

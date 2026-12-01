@@ -435,10 +435,16 @@ kiln:
   # from these and the radii (plant_geometry.kiln()["wall"]).
   brick_cold_face:     {value: 0.103, unit: m,    source: literature,   doc: kiln/kiln.md}
   brick_length:        {value: 0.198, unit: m,    source: literature,   doc: kiln/kiln.md}
-  # No clinker coating (user decision, 22 Nov 2026: no layer in the
-  # drawings or the twin for now): the brick is the innermost layer.
-  # The burning coating was 0.200 m (held the shell at Sadighi et al.
-  # 2011's 190-220 C), the transition coating had no source.
+  # Clinker coating (user, 30 Nov 2026: in the TWIN, not yet in the
+  # solid or the drawing): a freeze front (physics/coating.py), grown
+  # inward from the brick's hot face D, as thick per cell as puts its hot
+  # face at the clinker melt's freezing point where the bed carries melt;
+  # the gas and the bed see the zone's mean free bore (main.Twin.run).
+  # Only its upper bound is a dimension: a turning kiln's stable coating
+  # runs 150-300 mm (ifactoryapp, "Kiln coating management strategy"; a
+  # vendor guide, weak), 100-200 mm in a course (cementequipment.org,
+  # kiln combustion cooler course). The bound is the vendor's upper end.
+  coating_max_t:       {value: 0.300, unit: m,    source: model,        doc: kiln/kiln.md}
 
 # ---------------------------------------------------------------------
 # The kiln's mechanical parts, FLS ROTAX-2 as the reference (user, 22 Nov

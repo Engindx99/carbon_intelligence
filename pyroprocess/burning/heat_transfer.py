@@ -13,11 +13,16 @@ from physics.physics import second_order_upwind_face_corrections
 from physics.variable_flow_rows import apply_gas_energy_balance
 from physics.variable_flow_rows import apply_solid_energy_balance
 from physics.physics import T_gas_from_h
+from physics.physics import FUEL_COMPOSITION
 from physics.gas_thermo import CO2_GAS
 from physics.gas_thermo import GasMixture
 from physics.gas_thermo import cell_species
 from pyroprocess.burning.gas_phase import kiln_inlet_species
 from physics.shell import shell_closure
+from physics.coating import coated_wall, initial_delta, solve_coating
+from physics.flame import FlameSpec, core_emissivity, core_exchange, march
+from physics.gas_thermo import AIR, SPECIES, add, air
+from physics.kiln_closures import gas_emissivity, radiating_partial_pressure as _p_rad
 
 from . import combustion
 from . import gas_phase
@@ -390,13 +395,170 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
     Ts_reaction = np.asarray(state.Ts_burning, dtype=float)
 
     # ======================================================
-    # AXIAL COMBUSTION HEAT DISTRIBUTION
+    # THE BURNER FLAME (physics/flame.py; user, 30 Nov 2026)
+    #
+    # The heat release is no longer a prescribed axial profile: the
+    # gas runs as two streams over the flame's mixing length, the
+    # burner jet (core: primary air + fuel, growing by entrainment)
+    # and the secondary air + seal leak around it (outer), and the
+    # fuel burns in the core at its own kinetics. The core's unknown
+    # is the zone's Tg column; the outer stream's is a fourth block,
+    # To, tied to Tc where the two have merged. The fuel's heat is
+    # Q_burning, released as it burns (the LHV it implies is
+    # Q_burning / m_fuel, so the burner's efficiency stays the
+    # combustion module's).
     # ======================================================
-
-    q_cell = combustion.axial_heat_distribution(
-        N,
-        Q_burning,
+    m_primary = float(state.m_dot_primary_air)
+    m_outer_in = float(state.m_dot_secondary_air) + float(
+        getattr(state, "m_dot_seal_air", 0.0))
+    if abs(m_primary + m_outer_in + m_dot_fuel_kiln - m_dot_g_in) > 1e-9 * m_dot_g_in:
+        raise ValueError(
+            "burning flame: primary + secondary + seal air + fuel "
+            f"({m_primary + m_outer_in + m_dot_fuel_kiln:.9g} kg/s) is not the "
+            f"kiln gas ({m_dot_g_in:.9g} kg/s)"
+        )
+    fc = burning.flame_cfg
+    flame_spec = FlameSpec(
+        J0=burning.burner_momentum_per_MW * Q_burning / 1.0e6,
+        m_primary_air=m_primary,
+        m_fuel=m_dot_fuel_kiln,
+        LHV=Q_burning / m_dot_fuel_kiln,
+        fuel_composition=FUEL_COMPOSITION,
+        volatile_share=float(fc["volatile_share"]),
+        rho_p=float(fc["particle_density"]),
+        d_classes=burning.fuel_d_classes,
+        w_classes=burning.fuel_w_classes,
+        devol_A=float(fc["devol_A"]),
+        devol_E=float(fc["devol_E"]),
+        char_C1=float(fc["char_C1"]),
+        char_A=float(fc["char_A"]),
+        char_E=float(fc["char_E"]),
+        char_Q=float(fc["char_Q"]),
+        m_outer_in=m_outer_in,
+        dust_flow=float(fc["dust_per_clinker"]) * float(state.m_dot_s),
+        dust_d=float(fc["dust_diameter"]),
+        dust_rho=float(fc["dust_density"]),
+        dust_Q=float(fc["dust_Q"]),
     )
+    A_gas = (1.0 - bed_fill_fraction) * burning.A_cross
+    R_free = float(np.sqrt(A_gas / np.pi))
+
+    # Inlet faces: the jet enters at ambient (primary air and fuel,
+    # the fuel's mass rated as CO2 until it burns, physics/flame.py);
+    # the outer stream at the cooler's secondary air mixed with the
+    # cold seal leak (gas_phase.resolve_gas_inlet).
+    core_in_species = add(air(m_primary), {"CO2": m_dot_fuel_kiln})
+    gas_core_in = GasMixture(core_in_species)
+    # the jet carries the primary air's enthalpy (the plant books the
+    # fuel's heat as its LHV only, no sensible part): its inlet
+    # temperature is that enthalpy over the jet's mass
+    Tc_in = gas_core_in.T_from_h(
+        float(state.Hgas_burning_primary_in)
+        / (m_primary + m_dot_fuel_kiln),
+        T_ref, 200.0, 4000.0)
+    gas_outer = GasMixture(AIR)
+    To_in = (
+        gas_outer.T_from_h(
+            float(state.Hgas_burning_outer_in) / m_outer_in,
+            T_ref, 200.0, 4000.0)
+        if m_outer_in > 0.0 else Tc_in
+    )
+
+    # calcination CO2 joins the core (the stream the zone's gas row
+    # carries); suffix sums in the gas's flow direction
+    calc_out = np.cumsum(dm_gas_cells[::-1])[::-1]
+    calc_in = calc_out - dm_gas_cells
+
+    def flame_state(Tc_at, To_at):
+        """The flame at the iterate and the core's mixtures."""
+        fl = march(flame_spec, Tc_at, To_at, A_gas, burning.dz)
+        species = [
+            add(fl["core_species"][i], {"CO2": float(calc_out[i])})
+            for i in range(N)
+        ]
+        fl["species"] = species
+        fl["gas_cells"] = [GasMixture(sp) for sp in species]
+        fl["mg_out"] = fl["m_c_out"] + calc_out
+        fl["mg_in"] = fl["m_c_in"] + calc_in
+        fl["flame"] = fl["m_o_in"] > 0.0
+        # radiating CO2/H2O of the core: its CO2 less the unburnt fuel
+        # it carries as "CO2" mass
+        m_CO2 = np.array([sp["CO2"] for sp in species]) - fl["fuel_unburnt"]
+        m_H2O = np.array([sp["H2O"] for sp in species])
+        fl["p_rad"] = _p_rad(np.maximum(m_CO2, 0.0), m_H2O, fl["mg_out"])
+        fl["kappa_p"] = fl["kappa_char"] + fl["kappa_dust"]
+        return fl
+
+    def exchange_at(Tc_at, To_at, Ts_at, Tw_at, fl):
+        """
+        The zone's conductances with the flame. Merged cells: the
+        single-gas closure at the core's temperature with its particle
+        cloud. Flame cells: the core radiates to the bed and the wall
+        (physics.flame.core_exchange), the outer air convects to them
+        (the zone's Nusselt numbers at To, the outer flow), and the
+        core shades the wall-bed radiation by eps_c R_c / R.
+        """
+        single = kiln_transfer_coefficients(
+            Tg=Tc_at, Ts=Ts_at, Tw=Tw_at, D=burning.D,
+            fill_fraction=bed_fill_fraction, rpm=burning.rpm_default,
+            m_dot_gas=fl["mg_out"], p_rad=fl["p_rad"],
+            eps_bed=burning.closure.bed_emissivity,
+            eps_wall=burning.closure.wall_emissivity,
+            bed_conductivity=burning.closure.bed_conductivity,
+            bed_density=burning.rho_s, bed_cp=cp_solid(Ts_at),
+            particle_diameter=burning.closure.particle_diameter,
+            contact_chi=burning.closure.contact_chi,
+            kappa_particles=fl["kappa_p"],
+        )
+        f = fl["flame"]
+        out = dict(single)
+        if not np.any(f):
+            out["K_os"] = np.zeros(N)
+            out["K_ow"] = np.zeros(N)
+            out["eps_core"] = single["eps_gas"]
+            return out
+        m_o_mid = np.maximum(0.5 * (fl["m_o_in"] + fl["m_o_out"]), 1e-6)
+        outer = kiln_transfer_coefficients(
+            Tg=To_at, Ts=Ts_at, Tw=Tw_at, D=burning.D,
+            fill_fraction=bed_fill_fraction, rpm=burning.rpm_default,
+            m_dot_gas=m_o_mid, p_rad=np.zeros(N),
+            eps_bed=burning.closure.bed_emissivity,
+            eps_wall=burning.closure.wall_emissivity,
+            bed_conductivity=burning.closure.bed_conductivity,
+            bed_density=burning.rho_s, bed_cp=cp_solid(Ts_at),
+            particle_diameter=burning.closure.particle_diameter,
+            contact_chi=burning.closure.contact_chi,
+        )
+        eps_c = core_emissivity(gas_emissivity, Tc_at, fl["p_rad"],
+                                fl["R_c"], fl["kappa_p"])
+        A_bed = a_gs * V_cell
+        A_wall = a_gw * V_cell
+        K_cs = core_exchange(Tc_at, Ts_at, fl["R_c"], eps_c, A_bed, A_wall,
+                             burning.closure.bed_emissivity, burning.dz, V_cell)
+        K_cw = core_exchange(Tc_at, Tw_at, fl["R_c"], eps_c, A_wall, A_bed,
+                             burning.closure.wall_emissivity, burning.dz, V_cell)
+        shade = 1.0 - eps_c * np.minimum(fl["R_c"] / R_free, 1.0)
+        K_ws_flame = (outer["h_cont_ws"] * a_ws
+                      + outer["h_rad_sw"] * shade * a_gs)
+
+        def pick(a, b_):
+            return np.where(f, a, b_)
+
+        out["K_gs"] = pick(K_cs, single["K_gs"])
+        out["K_gw"] = pick(K_cw, single["K_gw"])
+        out["K_ws"] = pick(K_ws_flame, single["K_ws"])
+        out["K_gs_rad"] = pick(K_cs, single["K_gs_rad"])
+        out["K_gw_rad"] = pick(K_cw, single["K_gw_rad"])
+        out["K_gs_conv"] = pick(0.0, single["K_gs_conv"])
+        out["K_gw_conv"] = pick(0.0, single["K_gw_conv"])
+        out["K_ws_cont"] = pick(outer["h_cont_ws"] * a_ws, single["K_ws_cont"])
+        out["K_ws_rad"] = pick(outer["h_rad_sw"] * shade * a_gs, single["K_ws_rad"])
+        out["K_os"] = pick(outer["K_gs_conv"], 0.0)
+        out["K_ow"] = pick(outer["K_gw_conv"], 0.0)
+        out["eps_core"] = pick(eps_c, single["eps_gas"])
+        for k in ("h_conv_gs", "h_conv_gw", "h_cont_ws", "h_rad_sw"):
+            out[k] = pick(outer[k], single[k])
+        return out
 
     # ======================================================
     # WALL THERMAL RESISTANCE
@@ -411,9 +573,15 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
     # iteration and is exact at the fixed point.
     # ======================================================
 
+    # The clinker coating (physics/coating.py): a freeze front per
+    # cell, solved inside the Picard loop below from the iterate's
+    # own exchange coefficients; warm-started from the last solve.
+    delta_iter = initial_delta(state, "burning", N)
+    wall = coated_wall(burning, delta_iter)
+
     R_total, T_shell, shell_info = shell_closure(
         np.asarray(Tw, dtype=float),
-        burning.shell,
+        wall,
         burning.T_amb,
     )
 
@@ -455,9 +623,10 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
         )
 
         M_s_dt = solid_holdup_cells / transient_dt
-        C_w_dt = np.full(
-            N, burning._rho_wall_Vwall_cell_Cp / transient_dt
-        )
+        # the bare stack's plus the coating's, per cell (quasi-
+        # static coating: its own growth and latent heat are not
+        # booked, physics/coating.py)
+        C_w_dt = wall.C_cell / transient_dt
         Ts_old = np.asarray(state.Ts_burning_old, dtype=float)
         Tw_old = np.asarray(state.Tw_burning_old, dtype=float)
         hs_old = h_solid(Ts_old, T_ref)
@@ -483,9 +652,17 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
         T_ref,
     )
 
-    Tg_iter = np.asarray(Tg, dtype=float).copy()
+    Tg_iter = np.asarray(
+        getattr(state, "Burning_Tcore_cells", None)
+        if np.shape(getattr(state, "Burning_Tcore_cells", None)) == (N,)
+        else Tg, dtype=float).copy()
     Ts_iter = np.asarray(Ts, dtype=float).copy()
     Tw_iter = np.asarray(Tw, dtype=float).copy()
+    To_prev = getattr(state, "Burning_Touter_cells", None)
+    To_iter = (
+        np.asarray(To_prev, dtype=float).copy()
+        if np.shape(To_prev) == (N,) else np.full(N, To_in)
+    )
 
     converged = False
     error = np.inf
@@ -503,11 +680,46 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
         # RADIATION
         # ==================================================
 
-        closure = closure_at(Tg_iter, Ts_iter, Tw_iter)
+        fl = flame_state(Tg_iter, To_iter)
+        gas_cells = fl["gas_cells"]
+        q_cell = fl["q"]
+        closure = exchange_at(Tg_iter, To_iter, Ts_iter, Tw_iter, fl)
 
         K_gs = closure["K_gs"]
         K_gw = closure["K_gw"]
         K_ws = closure["K_ws"]
+        K_os = closure["K_os"]
+        K_ow = closure["K_ow"]
+
+        # ==================================================
+        # CLINKER COATING: the freeze front at this iterate,
+        # relaxed like the temperatures; the wall it leaves
+        # carries the loss network and the wall's heat capacity.
+        # ==================================================
+        # A dynamic step holds the coating it starts with: a moving
+        # front would create or remove coating mass and its latent
+        # heat with no bed exchange booked (no Stefan growth ODE yet),
+        # and C (Tw - Tw_old) would no longer be the wall's stored
+        # energy. Steady solves move it (physics/coating.py).
+        if transient_dt is None:
+            delta_new, coating_state, T_brick = solve_coating(
+                burning, closure, Tg_iter, Ts_iter, V_cell,
+                K_ow=K_ow, To=To_iter,
+            )
+            delta_error = float(np.max(np.abs(delta_new - delta_iter)))
+            delta_iter = (
+                relaxation * delta_new
+                + (1.0 - relaxation) * delta_iter
+            )
+            wall = coated_wall(burning, delta_iter)
+        else:
+            delta_error = 0.0
+            coating_state = getattr(
+                state, "Coating_state_burning", np.zeros(N, dtype=int)
+            )
+            T_brick = getattr(
+                state, "Coating_T_brick_burning", np.full(N, np.nan)
+            )
 
         # ==================================================
         # SHELL LOSS RESISTANCE AT THE CURRENT HOT FACE
@@ -519,7 +731,7 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
 
         R_total, T_shell, shell_info = shell_closure(
             Tw_iter,
-            burning.shell,
+            wall,
             burning.T_amb,
             T_shell_guess=T_shell,
         )
@@ -546,9 +758,14 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
         # entries.
         Dg_face = second_order_upwind_face_corrections(
             h_gas_cells(Tg_iter),
-            h_gas_in,
+            gas_core_in.h(Tc_in, T_ref),
             reverse=True,
         )
+        # first-order upwind over the flame cells (the core gains the
+        # entrained air there, so its profile is not a smooth advected
+        # field), from the burner face to the last flame cell's outflow
+        n_flame = int(np.sum(fl["flame"]))
+        Dg_face[: n_flame + 1] = 0.0
 
         Ds_face = second_order_upwind_face_corrections(
             h_solid(Ts_iter, T_ref),
@@ -572,7 +789,7 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
         # LINEAR SYSTEM
         # ==================================================
 
-        n_unknowns = 3 * N
+        n_unknowns = 4 * N
 
         A = np.zeros((n_unknowns, n_unknowns))
         b = np.zeros(n_unknowns)
@@ -614,8 +831,8 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
                 N,
                 Tg_iter,
                 T_ref,
-                m_g_out_cells[i],
-                m_g_in_cells[i],
+                fl["mg_out"][i],
+                fl["mg_in"][i],
                 dm_gas_cells[i],
                 cp_gas_s_cells[i],
                 h_const_s_cells[i],
@@ -623,18 +840,28 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
                 K_gs[i],
                 K_gw[i],
                 radiation_gas_sink,
-                state.Tg_burning_in,
+                Tc_in,
                 Dg_face[p_gas],
                 Dg_face[p_gas + 1],
                 gas_i=gas_cells[i],
                 gas_up=gas_cells[i + 1] if i < N - 1 else None,
-                gas_in=gas_in,
+                gas_in=gas_core_in,
             )
 
             # The burner's heat is a source on the gas row. The
             # shared builder is used by zones that do not fire,
             # so the term is added here rather than passed in.
             b[row - 1] += q_cell[i]
+
+            # The air the jet entrains this cell arrives at the outer
+            # stream's temperature (physics/flame.py).
+            To_i = 3 * N + i
+            E_i = float(fl["E"][i])
+            if E_i > 0.0:
+                cp_o = gas_outer.cp(To_iter[i])
+                h_o = gas_outer.h(To_iter[i], T_ref)
+                A[row - 1, To_i] -= E_i * cp_o
+                b[row - 1] += E_i * (h_o - cp_o * To_iter[i])
 
             # ==================================================
             # SOLID ENERGY BALANCE
@@ -670,6 +897,11 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
                 H_mass_stored[i],
             )
 
+            # the outer air's convection to the bed (flame cells)
+            if K_os[i] > 0.0:
+                A[row - 1, Ts_i] += V_cell * K_os[i]
+                A[row - 1, 3 * N + i] -= V_cell * K_os[i]
+
             # ==================================================
             # WALL ENERGY BALANCE
             # ==================================================
@@ -693,12 +925,45 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
             # on this row is the ambient loss.
             b[row] = -burning.T_amb / R_total[i]
 
+            # the outer air's convection to the wall (flame cells)
+            if K_ow[i] > 0.0:
+                A[row, 3 * N + i] += V_cell * K_ow[i]
+                A[row, Tw_i] -= V_cell * K_ow[i]
+
             # Dynamic solve: gains - losses = C/dt (Tw - Tw_old).
             if transient_dt is not None:
                 A[row, Tw_i] -= C_w_dt[i]
                 b[row] -= C_w_dt[i] * Tw_old[i]
 
             row += 1
+
+        # ==================================================
+        # OUTER STREAM (physics/flame.py): the secondary air and
+        # the seal leak around the jet,
+        #   m_o,out h_o(To_i) + E h_o(To_i) - m_o,in h_o(To_up)
+        #     + V K_os (To - Ts) + V K_ow (To - Tw) = 0;
+        # once merged, To_i = Tc_i (no stream left).
+        # ==================================================
+        for i in range(N):
+            r = 3 * N + i
+            if not fl["flame"][i]:
+                A[r, r] = 1.0
+                A[r, i] = -1.0
+                b[r] = 0.0
+                continue
+            cp_o = gas_outer.cp(To_iter[i])
+            hc_o = gas_outer.h(To_iter[i], T_ref) - cp_o * To_iter[i]
+            m_in_o = float(fl["m_o_in"][i])
+            A[r, r] += m_in_o * cp_o + V_cell * (K_os[i] + K_ow[i])
+            A[r, N + i] -= V_cell * K_os[i]
+            A[r, 2 * N + i] -= V_cell * K_ow[i]
+            b[r] -= m_in_o * hc_o
+            if i == N - 1:
+                b[r] += m_in_o * gas_outer.h(To_in, T_ref)
+            else:
+                cp_up = gas_outer.cp(To_iter[i + 1])
+                A[r, 3 * N + i + 1] -= m_in_o * cp_up
+                b[r] += m_in_o * (gas_outer.h(To_iter[i + 1], T_ref) - cp_up * To_iter[i + 1])
 
         # ==================================================
         # SOLVE LINEAR SYSTEM
@@ -719,6 +984,8 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
             2 * N:3 * N
         ]
 
+        To_new = x_solution[3 * N:4 * N]
+
 
         # ==================================================
         # CONVERGENCE MEASUREMENT
@@ -738,10 +1005,14 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
         # refining a field that had already stopped moving.
         # ==================================================
 
+        # [K] and, for the coating, [m]: the freeze front must
+        # have stopped moving too
         error = max(
             float(np.max(np.abs(Tg_new - Tg_iter))),
             float(np.max(np.abs(Ts_new - Ts_iter))),
             float(np.max(np.abs(Tw_new - Tw_iter))),
+            float(np.max(np.abs(To_new - To_iter))),
+            delta_error,
         )
 
         if not converged and error < tol:
@@ -768,6 +1039,11 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
             + (1.0 - relaxation) * Tw_iter
         )
 
+        To_iter = (
+            relaxation * To_new
+            + (1.0 - relaxation) * To_iter
+        )
+
         # ==================================================
         # CONVERGENCE
         # ==================================================
@@ -784,6 +1060,20 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
     Tg_ss = Tg_iter
     Ts_ss = Ts_iter
     Tw_ss = Tw_iter
+    To_ss = To_iter
+
+    # The flame at the converged state: the gas leaves through cell 0
+    # as one stream (the jet must have taken up all the outer air).
+    fl = flame_state(Tg_ss, To_ss)
+    gas_cells = fl["gas_cells"]
+    q_cell = fl["q"]
+    if fl["m_outer_out"] > 0.0:
+        raise RuntimeError(
+            f"burning flame: {fl['m_outer_out']:.4g} kg/s of secondary air "
+            "is still unmixed at the zone's gas outlet (L_mix > zone)"
+        )
+    Q_burning_nominal = Q_burning
+    Q_burning = float(np.sum(q_cell))
 
     # ======================================================
     # OUTLET TEMPERATURES
@@ -852,11 +1142,13 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
     # across the bed surface a_gs. Those are different areas, which
     # is precisely why they cannot share one lumped hv_ws.
     # ======================================================
-    closure_ss = closure_at(Tg_ss, Ts_ss, Tw_ss)
+    closure_ss = exchange_at(Tg_ss, To_ss, Ts_ss, Tw_ss, fl)
 
     K_gs = closure_ss["K_gs"]
     K_gw = closure_ss["K_gw"]
     K_ws = closure_ss["K_ws"]
+    K_os = closure_ss["K_os"]
+    K_ow = closure_ss["K_ow"]
 
     # Same re-evaluation for the loss network: the shell closes
     # on the CONVERGED hot face, not on the last iterate that
@@ -865,7 +1157,7 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
     # the energy balance below from carrying the Picard gap.
     R_total, T_shell, shell_info = shell_closure(
         Tw_ss,
-        burning.shell,
+        wall,
         burning.T_amb,
         T_shell_guess=T_shell,
     )
@@ -874,10 +1166,14 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
     dT_gw = Tg_ss - Tw_ss
     dT_ws = Ts_ss - Tw_ss
 
-    Qgs_conv = V_cell * closure_ss["K_gs_conv"] * dT_gs
+    # convection from the gas that touches the surfaces: the outer
+    # air in the flame cells, the (merged) core elsewhere
+    Qgs_conv = V_cell * (closure_ss["K_gs_conv"] * dT_gs
+                         + K_os * (To_ss - Ts_ss))
     Qgs_rad = V_cell * closure_ss["K_gs_rad"] * dT_gs
 
-    Qgw_conv = V_cell * closure_ss["K_gw_conv"] * dT_gw
+    Qgw_conv = V_cell * (closure_ss["K_gw_conv"] * dT_gw
+                         + K_ow * (To_ss - Tw_ss))
     Qgw_rad = V_cell * closure_ss["K_gw_rad"] * dT_gw
 
     # "conv" on this pair is CONTACT, not convection: the covered
@@ -906,12 +1202,11 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
     # Each end carries the flow that end actually has: the kiln
     # gas arrives as burner air plus fuel and leaves with the
     # calcination CO2 on top.
+    # The two inlet streams: the jet (primary air + fuel, at ambient)
+    # and the outer air (secondary + seal).
     Hg_in = (
-        m_dot_g_in
-        * gas_in.h(
-            float(Tg_in),
-            T_ref
-        )
+        (m_primary + m_dot_fuel_kiln) * gas_core_in.h(Tc_in, T_ref)
+        + m_outer_in * gas_outer.h(To_in, T_ref)
     )
 
     m_g_out_face = (
@@ -1158,7 +1453,14 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
     state.Burning_shell_h_conv = float(shell_info["h_conv_mean"])
     state.Burning_shell_h_rad = float(shell_info["h_rad_mean"])
     state.Burning_shell_flux = float(shell_info["flux_outer_mean"])
-    state.Burning_shell_R_cond = float(shell_info["R_cond"])
+    state.Burning_shell_R_cond = float(np.mean(shell_info["R_cond"]))
+
+    # The clinker coating (physics/coating.py): thickness [m], the
+    # cell's case (0 no melt, 1 bare wall above the freezing point,
+    # 2 coated, 3 at the bound) and the brick's hot face [K].
+    state.Coating_delta_burning = np.asarray(delta_iter, dtype=float)
+    state.Coating_state_burning = np.asarray(coating_state, dtype=int)
+    state.Coating_T_brick_burning = np.asarray(T_brick, dtype=float)
 
     # Picard convergence, measured not enforced (see the loop).
     state.Burning_picard_max_iter = int(max_iter)
@@ -1171,14 +1473,56 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
     # converged profile rather than at a single temperature,
     # since cp_gas varies by ~25% across this zone.
     state.Burning_C_solid = float(m_s_out_face * cp_solid(Ts_out))
-    state.Burning_C_gas_cells = m_g_out_cells * np.array(
+    state.Burning_C_gas_cells = fl["mg_out"] * np.array(
         [g.cp(float(T)) for g, T in zip(gas_cells, Tg_ss)]
     )
 
     # The gas's composition, per cell and as it leaves through
     # cell 0: the transition takes the latter as its inlet.
-    state.Burning_gas_species_cells = species_cells
-    state.Burning_gas_species_out = species_cells[0]
+    # mixed (core + outer) composition per cell; the gas leaves as one
+    # stream through cell 0
+    species_mixed = [
+        add(fl["species"][i],
+            {s_: AIR[s_] * float(fl["m_o_out"][i]) for s_ in SPECIES})
+        for i in range(N)
+    ]
+    state.Burning_gas_species_cells = species_mixed
+    state.Burning_gas_species_out = fl["species"][0]
+
+    # The flame (physics/flame.py), for the report and the next solve.
+    state.Burning_Tcore_cells = np.asarray(Tg_ss, dtype=float).copy()
+    state.Burning_Touter_cells = np.asarray(To_ss, dtype=float).copy()
+    state.Burning_m_core_cells = np.asarray(fl["mg_out"], dtype=float)
+    state.Burning_m_outer_cells = np.asarray(fl["m_o_out"], dtype=float)
+    state.Burning_entrained_cells = np.asarray(fl["E"], dtype=float)
+    state.Burning_fuel_burnt_cells = np.asarray(fl["fuel_burnt_cum"], dtype=float)
+    state.Burning_R_core_cells = np.asarray(fl["R_c"], dtype=float)
+    state.Burning_eps_core_cells = np.asarray(closure_ss["eps_core"], dtype=float)
+    state.Burning_kappa_particles_cells = np.asarray(fl["kappa_p"], dtype=float)
+    state.Burning_x_O2_core_cells = np.asarray(fl["x_O2"], dtype=float)
+    state.Burning_L_mix = (
+        float(fl["L_mix"]) if fl["L_mix"] is not None else float("nan"))
+    state.Burning_fuel_unburnt_out = float(fl["fuel_unburnt_out"])
+    state.Burning_Q_burning_nominal = float(Q_burning_nominal)
+    # The fuel's chemical energy that leaves the zone unburnt (its
+    # mass leaves lumped as CO2, physics/flame.py): not released
+    # anywhere downstream, so it is published as a loss, not hidden.
+    state.Burning_Q_unburnt = float(Q_burning_nominal - Q_burning)
+    state.Burning_To_in = float(To_in)
+    state.Burning_Tc_in = float(Tc_in)
+
+    # The temperature the rest of the twin reads per cell: the two
+    # streams mixed at constant enthalpy (where the flame has two).
+    Tg_mixed = np.array(Tg_ss, dtype=float)
+    for i in range(N):
+        m_o = float(fl["m_o_out"][i])
+        if m_o > 0.0:
+            m_c = float(fl["mg_out"][i])
+            H = (m_c * gas_cells[i].h(float(Tg_ss[i]), T_ref)
+                 + m_o * gas_outer.h(float(To_ss[i]), T_ref))
+            Tg_mixed[i] = GasMixture(species_mixed[i]).T_from_h(
+                H / (m_c + m_o), T_ref, 200.0, 4000.0)
+    state.Burning_Tmixed_cells = Tg_mixed
 
     # ======================================================
     # HANDOFF FLUXES AND PER-CELL FLOWS
@@ -1197,14 +1541,14 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
     state.m_dot_g_burning_out = float(m_g_out_face)
 
     state.m_dot_s_burning_cells = m_s_out_cells.copy()
-    state.m_dot_g_burning_cells = m_g_out_cells.copy()
+    state.m_dot_g_burning_cells = fl["mg_out"] + fl["m_o_out"]
 
     # ======================================================
     # RETURN
     # ======================================================
 
     return (
-        Tg_ss,
+        Tg_mixed,
         Ts_ss,
         Tw_ss,
         Q_petcoke,

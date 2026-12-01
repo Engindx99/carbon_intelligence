@@ -1,7 +1,4 @@
 from physics.physics import fuel_heat_release
-from physics.physics import combustion_axial_distribution
-from physics.physics import ZONE_ENERGY_WEIGHTS
-from physics.physics import resample_axial_weights
 
 
 # ======================================================
@@ -65,29 +62,9 @@ def reaction_heat_sink(state):
 # ======================================================
 # AXIAL COMBUSTION HEAT DISTRIBUTION
 #
-# Moved from inside Burning.thermal_step()
-# (pyroprocess/burning.py).
-#
-# These weights are a flame shape: they describe where the
-# fuel releases its heat into the gas. They used to be
-# reused to spread the clinkering reaction sink as well,
-# which tied the location of the reactions to the location
-# of the flame. The reaction sink now comes from the
-# kinetics instead (state.Burning_Q_sink_cells, built cell
-# by cell in ChemistryModel.apply_burning from the local
-# bed temperature), so this function only distributes
-# combustion heat.
+# Gone (user, 30 Nov 2026): the burning zone's fuel heat is no
+# longer spread by a fixed profile (ZONE_ENERGY_WEIGHTS
+# ["burning"] removed too). Each cell releases LHV x the fuel it
+# burns, from the confined-jet flame (physics/flame.py, called
+# in heat_transfer.thermal_step).
 # ======================================================
-def axial_heat_distribution(N, Q_burning):
-
-    weights = resample_axial_weights(
-        ZONE_ENERGY_WEIGHTS["burning"]["axial"],
-        N,
-    )
-
-    q_cell = combustion_axial_distribution(
-        Q_total=Q_burning,
-        weights=weights,
-    )
-
-    return q_cell

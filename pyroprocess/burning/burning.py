@@ -10,6 +10,7 @@ from physics.physics import kiln_geometry
 from physics.physics import wall_geometry
 from physics.closure_config import closure_settings
 from physics.shell import wall_stack
+from physics.flame import rosin_rammler_classes
 
 from chemistry.reactions import ChemistryModel
 
@@ -76,12 +77,14 @@ class Burning:
 
         self.dz = self.L / self.N
 
-        # The rotating tube has ONE bore, so the burning zone and
-        # the transition zone read the same config entry rather
-        # than each carrying a literal. The other three zones keep
-        # their own 4.2: a cyclone string, a riser and a grate are
-        # not this tube and must not follow it when it changes.
-        self.D = float(cfg["kiln"]["diameter"])  # geometry/plant_geometry.yaml
+        # The rotating tube has ONE brick bore D_brick (cfg
+        # kiln.diameter). The gas and the bed see the free bore inside
+        # the clinker coating, a freeze front solved per cell
+        # (physics/coating.py; user, 30 Nov 2026); main.Twin.run sets
+        # the zone's mean free bore between sweeps (set_flow_bore).
+        self.D_brick = float(cfg["kiln"]["diameter"])
+        self.coating_max_t = float(cfg["kiln"]["coating_max_t"])
+        self.D = self.D_brick
 
         self.A_cross, self.V_total, self.V_cell = kiln_geometry(
             D=self.D,
@@ -154,10 +157,12 @@ class Burning:
         # the external film is the OUTER DIAMETER -- a rotary kiln
         # is a long horizontal cylinder in still air.
         # ======================================================
+        # The bare stack, its hot face the brick bore; the coating
+        # inside it is the freeze front's (ShellGeometry.with_coating).
         self.shell = self.wall_stack.geometry(
-            r_inner=0.5 * self.D,
+            r_inner=0.5 * self.D_brick,
             L_cell=self.dz,
-            L_char=self.D + 2.0 * self.wall_stack.thickness,
+            L_char=self.D_brick + 2.0 * self.wall_stack.thickness,
         )
 
         # ======================================================
@@ -296,6 +301,17 @@ class Burning:
                 f"{self.kiln_seal_air_fraction}"
             )
 
+        # The burner flame (physics/flame.py; configs/twin_cfg.yaml
+        # burning.flame, sourced there): the burner's momentum per MW
+        # and the fuel's fineness are geometry (cfg kiln).
+        self.flame_cfg = dict(burning_cfg["flame"])
+        self.burner_momentum_per_MW = float(cfg["kiln"]["burner_momentum_per_MW"])
+        rr = cfg["kiln"]["fuel_rr"]
+        self.fuel_d_classes, self.fuel_w_classes = rosin_rammler_classes(
+            float(rr["d_mean"]), float(rr["n"]), float(rr["d_min"]),
+            float(rr["d_max"]), int(self.flame_cfg["size_classes"]),
+        )
+
         # Under-relaxation on the kiln's own calcination CO2.
         # Numerical only: at the fixed point the blend is the
         # identity, so this cannot change the converged answer.
@@ -348,9 +364,9 @@ class Burning:
             * self.Cp_g
         )
 
-        # [J/K] per cell: coating + brick + steel, each with its
-        # own rho cp over its own annulus -- the same wall the
-        # shell resistance is built from.
+        # [J/K] per cell: brick + steel, each with its own rho cp
+        # over its own annulus -- the same wall the shell resistance
+        # is built from; the coating's is added per cell in the solve.
         self._rho_wall_Vwall_cell_Cp = self.shell.C_cell
         if self._rho_wall_Vwall_cell_Cp is None:
             raise ValueError(
@@ -358,6 +374,25 @@ class Burning:
                 "cp -- the kiln's wall mass is the stack's own"
             )
 
+
+    def set_flow_bore(self, D):
+        """The gas and the bed's free bore [m] inside the coating (the
+        zone's mean, main.Twin.run): the cross-section, the volumes and
+        the gas hold-up follow it; the wall (self.shell) does not. The
+        Sullivan transit and the bed's arcs read self.D per solve."""
+
+        # round-off of the mean bore of a bare wall stays the brick's
+        if abs(D - self.D_brick) <= 1e-12 * self.D_brick:
+            D = self.D_brick
+        if not 0.0 < D <= self.D_brick:
+            raise ValueError(
+                f"burning: flow bore must be in (0, {self.D_brick}] m, got {D}"
+            )
+        self.D = float(D)
+        self.A_cross, self.V_total, self.V_cell = kiln_geometry(
+            D=self.D, L=self.L, N=self.N
+        )
+        self._rho_g_Vcell_Cp_g = self.rho_g * self.V_cell * self.Cp_g
 
     # ======================================================
     # THERMAL STEP

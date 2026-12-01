@@ -640,7 +640,11 @@ class TheTwinReadsTheSourceTest(unittest.TestCase):
         import main
 
         cfg = main.load_cfg(REPO_ROOT / "configs" / "twin_cfg.yaml")
-        self.assertEqual(cfg["kiln"]["diameter"], pg.kiln(pg.load())["D"])
+        k = pg.kiln(pg.load())
+        self.assertEqual(cfg["kiln"]["diameter"], k["D"])
+        # the clinker coating's bound (physics/coating.py; user, 30 Nov 2026)
+        self.assertEqual(cfg["kiln"]["coating_max_t"], 0.300)
+        self.assertNotIn("flow_diameter", cfg["kiln"])
         self.assertEqual(len(cfg["preheater"]["stages"]), 4)
         self.assertEqual([z["name"] for z in cfg["calciner"]["zone_segments"]], ["vessel", "gooseneck", "C5"])
 
@@ -1664,8 +1668,12 @@ class TheClinkerBedIsTheContinuitysTest(unittest.TestCase):
         cls.g = pg.load()
         cls.b, cls.k = pg.kiln_bed(cls.g), pg.kiln(cls.g)
 
-    def test_the_transit_is_the_twins(self):
-        # configs/twin_cfg.yaml: 3.0 rpm, 3 % give 27.14 min over the 60 m tube
+    def test_the_transit_is_on_the_cfd_bore(self):
+        # configs/twin_cfg.yaml: 3.0 rpm, 3 % give 27.14 min over the 60 m
+        # tube on the CFD solid's 4.8 m bore (the brick's hot face). The
+        # twin's burning zone narrows its free bore by its solved clinker
+        # coating (physics/coating.py, 30 Nov 2026), so its transit runs
+        # longer: the CFD's bed follows when the flame volume is re-built.
         self.assertAlmostEqual(self.b["tau"] / 60.0, 27.14, places=2)
 
     def test_the_fill_is_flow_times_time(self):

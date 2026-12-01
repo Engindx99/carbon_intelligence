@@ -1818,6 +1818,7 @@ def _kiln_rows(g):
         row_der("Yanma bölgesi", kk["burning_L"], "m", 2),
         row_src("Sac kabuk kalınlığı", k["shell_t"], digits=3),
         row_src("Tuğla (astar) kalınlığı", k["lining_t"], digits=3),
+        row_src("Klinker kaplaması, en kalın (içe; kalınlık ikizde donma cephesi)", k["coating_max_t"], digits=3),
         row_src("Tuğla soğuk yüzü A (ISO 5417)", k["brick_cold_face"], digits=3),
         row_src("Tuğla boyu L, bir halka (ISO 5417)", k["brick_length"], digits=3),
         # ROTAX-2 mechanical parts (kiln_rotax.bas)

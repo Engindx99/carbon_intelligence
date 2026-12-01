@@ -1,16 +1,6 @@
 import numpy as np
 
 ZONE_ENERGY_WEIGHTS = {
-    "burning": {
-        "axial": [
-            0.05,
-            0.10,
-            0.20,
-            0.35,
-            0.30,
-        ],
-    },
-
     "transition": {
         "axial": [
             0.10,

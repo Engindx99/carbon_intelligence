@@ -15,6 +15,7 @@ Kaynak: Jiangsu Pengfei 5000 t/d hattı (PF5000; değerler `c99b93a^:geometry/ca
 | Yanma bölgesi | 35.00 m | türetilmiş |
 | Sac kabuk kalınlığı | 0.030 m | literatür |
 | Tuğla (astar) kalınlığı | 0.220 m | literatür |
+| Klinker kaplaması, en kalın (içe; kalınlık ikizde donma cephesi) | 0.300 m | modelleme |
 | Tuğla soğuk yüzü A (ISO 5417) | 0.103 m | literatür |
 | Tuğla boyu L, bir halka (ISO 5417) | 0.198 m | literatür |
 | Giriş tayrı, L'nin oranı (ROTAX-2) | 0.33 | FLS oranıyla türetilmiş |

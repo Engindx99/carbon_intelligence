@@ -54,11 +54,18 @@ class Transition:
         self.energy_residual = 0.0
 
         # ================= GEOMETRY =================
-        # Same bore as the burning zone -- it is the same tube.
-        self.D = float(cfg["kiln"]["diameter"])  # geometry/plant_geometry.yaml
-        self.A_cross = np.pi * self.D**2 / 4.0
-        self.V_total = self.A_cross * self.L
-        self.V_cell = self.V_total / self.N
+        # The same tube as the burning zone: one brick bore D_brick
+        # (cfg kiln.diameter). The gas and the bed see the free bore
+        # inside this zone's clinker coating, a freeze front solved per
+        # cell (physics/coating.py); main.Twin.run sets the zone's mean
+        # free bore between sweeps (set_flow_bore). The solid's axial
+        # speed state.u_s is the burning zone's Sullivan speed (below,
+        # thermal_step), not re-solved on this zone's bore (Sullivan's
+        # u_s goes as D); mass is held, the holdup being m_dot / u_s,
+        # and this bore sets only the fill and the bed's arcs.
+        self.D_brick = float(cfg["kiln"]["diameter"])
+        self.coating_max_t = float(cfg["kiln"]["coating_max_t"])
+        self.set_flow_bore(self.D_brick)
 
         # ================= INTERFACIAL AREA =================
         #
@@ -76,10 +83,6 @@ class Transition:
         # which splits the perimeter exactly, so a_ws + a_gw == 4/D
         # holds by construction and the areas follow the actual bed
         # loading instead of being frozen at construction.
-        # ================= WALL GEOMETRY =================
-        self.wall_perimeter = np.pi * self.D
-        self.A_wall = self.wall_perimeter * self.L
-        self.A_wall_cell = self.A_wall / self.N
 
         # ================= REFRACTORY / SHELL =================
         #
@@ -87,17 +90,17 @@ class Transition:
         # carried is not a rotary kiln lining -- no kiln runs on a
         # 50 mm lining, and the transition zone shares the shell
         # of the burning zone it is welded to. It is replaced by
-        # the same layer stack the burning zone uses, with a
-        # thinner coating: coating grows toward the burner, so the
-        # upper transition carries less of it.
+        # a kiln stack of its own: alumina brick and the same steel
+        # shell, its hot face the brick bore; the coating inside it is
+        # the freeze front's (ShellGeometry.with_coating per cell).
         self.wall_stack = wall_stack(cfg, self.zone)
 
         self.refractory_thickness = self.wall_stack.thickness
 
         self.shell = self.wall_stack.geometry(
-            r_inner=0.5 * self.D,
+            r_inner=0.5 * self.D_brick,
             L_cell=self.dz,
-            L_char=self.D + 2.0 * self.wall_stack.thickness,
+            L_char=self.D_brick + 2.0 * self.wall_stack.thickness,
         )
 
         # ================= EXTERNAL WALL =================
@@ -153,6 +156,7 @@ class Transition:
 
         # ================= CACHE =================
         self._rho_g_Vcell_Cp_g = self.rho_g * self.V_cell * self.Cp_g
+        # the bare stack's; the coating's is added per cell in the solve
         self._rho_wall_Vwall_cell_Cp = self.shell.C_cell
         if self._rho_wall_Vwall_cell_Cp is None:
             raise ValueError(
@@ -170,6 +174,29 @@ class Transition:
     # matching the pattern used by the other zone classes
     # (burning.py, cooler.py, preheater.py, precalciner).
     # ======================================================
+    def set_flow_bore(self, D):
+        """The gas and the bed's free bore [m] inside the coating (the
+        zone's mean, main.Twin.run): the cross-section, the volumes and
+        the gas hold-up follow it; the wall (self.shell) does not."""
+
+        # round-off of the mean bore of a bare wall stays the brick's
+        if abs(D - self.D_brick) <= 1e-12 * self.D_brick:
+            D = self.D_brick
+        if not 0.0 < D <= self.D_brick:
+            raise ValueError(
+                f"transition: flow bore must be in (0, {self.D_brick}] m, got {D}"
+            )
+        self.D = float(D)
+        self.A_cross = np.pi * self.D**2 / 4.0
+        self.V_total = self.A_cross * self.L
+        self.V_cell = self.V_total / self.N
+        # the gas-side wall (diagnostics only)
+        self.wall_perimeter = np.pi * self.D
+        self.A_wall = self.wall_perimeter * self.L
+        self.A_wall_cell = self.A_wall / self.N
+        if hasattr(self, "_rho_g_Vcell_Cp_g"):
+            self._rho_g_Vcell_Cp_g = self.rho_g * self.V_cell * self.Cp_g
+
     def thermal_step(self, Tg, Ts, Tw, state):
 
         return heat_transfer.thermal_step(

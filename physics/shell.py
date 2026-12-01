@@ -529,6 +529,56 @@ class ShellGeometry:
         # [J/K] per cell, or None if any layer has no rho cp
         self.C_cell = None if C_cell is None else float(C_cell)
 
+    def with_coating(self, delta, conductivity, rho_cp):
+        """
+        This geometry with a coating of thickness delta [m] (a float or
+        one value per cell) grown INWARD from its hot face: the coating
+        is a cylindrical annulus r_inner - delta .. r_inner in series
+        with the stack, so per cell
+
+          R_cond = R_stack + ln(r / (r - delta)) / (2 pi k L_cell)
+          C_cell = C_stack + rho cp pi (r^2 - (r - delta)^2) L_cell
+
+        and the hot face moves to r - delta. The outer radius, area
+        and film length do not move. delta = 0 returns the stack's own
+        values. Arrays come back when delta is an array.
+        """
+
+        if self.r_inner is None:
+            raise ValueError(
+                f"wall_stack.{self.stack.zone}: a coating needs a "
+                "cylindrical wall"
+            )
+
+        delta = np.asarray(delta, dtype=float)
+        r = self.r_inner
+
+        if np.any(delta < 0.0) or np.any(delta >= r):
+            raise ValueError(
+                f"wall_stack.{self.stack.zone}: coating thickness must "
+                f"be in [0, {r}) m, got {delta}"
+            )
+
+        r_c = r - delta
+        coated = object.__new__(ShellGeometry)
+        coated.stack = self.stack
+        coated.r_inner = r_c
+        coated.r_outer = self.r_outer
+        coated.L_cell = self.L_cell
+        coated.L_char = self.L_char
+        coated.R_cond = self.R_cond + np.log(r / r_c) / (
+            2.0 * np.pi * conductivity * self.L_cell
+        )
+        coated.A_outer_cell = self.A_outer_cell
+        coated.A_inner_cell = 2.0 * np.pi * r_c * self.L_cell
+        coated.C_cell = (
+            None
+            if self.C_cell is None
+            else self.C_cell
+            + rho_cp * np.pi * (r * r - r_c * r_c) * self.L_cell
+        )
+        return coated
+
     def _init_planar(self, stack, L_cell, L_char, A_cell):
 
         if A_cell is None or not A_cell > 0.0:
@@ -578,9 +628,9 @@ class ShellGeometry:
             + (
                 "planar, "
                 if self.r_inner is None
-                else f"r {self.r_inner:.3f}->{self.r_outer:.3f} m, "
+                else f"r {np.min(self.r_inner):.3f}->{self.r_outer:.3f} m, "
             )
-            + f"R_cond {self.R_cond:.4g} K/W)"
+            + f"R_cond {np.min(self.R_cond):.4g} K/W)"
         )
 
 
@@ -970,21 +1020,28 @@ def shell_temperature_from_resistance(
 #       values of 1.7-2.2 W/(m K) at 1000 C for 70 % Al2O3 grades;
 #       rho 2600 kg/m^3 from the same brochure. cp 1000 J/(kg K) has
 #       NO source (an aluminosilicate brick's order of magnitude).
+#   clinker coating  k 0.74 W/(m K): Sadighi et al. 2011, Can. J.
+#       Chem. Eng., doi 10.1002/cjce.20365. rho 2800, cp 850:
+#       Alturki & Ficzere 2025 Table 1.
 #   steel shell  k 45, rho 7850, cp 480: carbon steel (Alturki &
 #       Ficzere 2025 Table 1; Sadighi 2011 uses the same k).
-# NO CLINKER COATING (user decision, 22 Nov 2026: "no layer, in the
-# drawings or in the twin, for now"): the brick is the innermost
-# layer and its hot face is the kiln's D, the flow bore. The bare
-# stack gives 418-434 C at a 1400-1450 C hot face; Mosci ("Lining
-# thickness") reports 415-434 C for bare 200-250 mm linings at
-# 1400 C, which checks the brick k and the external film below. A
-# running kiln's coating (0.74 W/(m K), Sadighi et al. 2011, Can. J.
-# Chem. Eng., doi 10.1002/cjce.20365) held its shell at 190-220 C;
-# until it is put back the kiln shell loss is the bare lining's, a
-# known overstatement. Excluded: tyre wrapper plates, brick wear,
-# the radial transient inside the wall (the zones
-# keep one lumped wall node per cell, whose heat capacity is now
-# the stack's own, ShellGeometry.C_cell).
+# The stacks below are the BRICK and the steel: their hot face is
+# the kiln's D (the brick bore; kiln_wall.bas). The bare stack gives
+# 418-434 C at a 1400-1450 C hot face, Mosci's ("Lining thickness")
+# 415-434 C for bare 200-250 mm linings at 1400 C, which checks the
+# brick k and the external film below.
+# CLINKER COATING (user, 30 Nov 2026; physics/coating.py): not a
+# layer of fixed thickness but a freeze front. Per cell, inward from
+# the brick (ShellGeometry.with_coating), its thickness is what puts
+# its hot face at the clinker melt's freezing point (Stefan
+# condition) where the bed carries melt, zero where the bare wall is
+# already hotter than that or the bed has no melt; KILN_COATING
+# below is its material. Excluded: tyre wrapper plates, brick wear,
+# melt infiltration into the brick, the radial transient inside the
+# wall (the zones keep one lumped wall node per cell, whose heat
+# capacity is the stack's own plus the coating's, ShellGeometry.
+# C_cell, read at the hot face Tw: the hot face's time constant is
+# overstated; steady state is unaffected).
 #
 # The non-rotating zones are LAGGED: castable refractory, mineral
 # wool or ceramic fibre, then a thin steel casing. That is why
@@ -1026,6 +1083,15 @@ def shell_temperature_from_resistance(
 # the r_inner and L_char passed into geometry() move with them;
 # nothing in this table has to change.
 # ======================================================
+# The kiln's clinker coating (physics/coating.py): Sadighi et al. 2011
+# (k), Alturki & Ficzere 2025 Table 1 (rho, cp).
+KILN_COATING = {
+    "name": "clinker coating",
+    "conductivity": 0.74,       # W/(m K)
+    "density": 2800.0,          # kg/m^3
+    "specific_heat": 850.0,     # J/(kg K)
+}
+
 DEFAULT_WALL_STACKS = {
 
     "burning": {

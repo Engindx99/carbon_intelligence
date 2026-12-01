@@ -1691,7 +1691,7 @@
         "Estimated": 4
       },
       "missing": [
-        "kiln/kiln.md: tyres, wrapper plates, joints, end castables: no source; no clinker coating (user, 22 Nov 2026); the 2 end rings modelled brick by brick; drawn on the kiln sheet"
+        "kiln/kiln.md: tyres, wrapper plates, joints, end castables: no source; the clinker coating is in the twin only (user, 30 Nov 2026), not in the solid; the 2 end rings modelled brick by brick; drawn on the kiln sheet"
       ],
       "cfd_solid": "kiln_wall.SLDPRT (not a CFD input)",
       "pid_sheets": [],

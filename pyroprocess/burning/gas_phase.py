@@ -67,6 +67,10 @@ def resolve_gas_inlet(burning, state):
         )
     )
     state.Hgas_burning_in = H_primary + H_secondary + H_seal
+    # The flame's two streams (physics/flame.py): the burner jet's
+    # primary air, and the secondary air with the seal leak around it.
+    state.Hgas_burning_primary_in = H_primary
+    state.Hgas_burning_outer_in = H_secondary + H_seal
 
     state.Tg_burning_in = gas_inlet_temperature_from_enthalpy(
         burning,
@@ -83,7 +87,7 @@ def resolve_gas_inlet(burning, state):
 # state.m_dot_g is burner air plus kiln fuel. Its COMPOSITION is
 # taken as fully burned from the inlet face on: the fuel's mass
 # already enters the gas there in this model, and the heat
-# release stays axial (combustion.axial_heat_distribution), so
+# release follows the flame (physics/flame.py), so
 # only the mixture's Cp is being assigned early, not its heat.
 # One definition for the burner-mixture inversion below and for
 # the zone's inlet flux (heat_transfer.thermal_step), so the
