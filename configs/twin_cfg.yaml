@@ -409,8 +409,15 @@ burning:
   # geometry (kiln.burner_momentum_per_MW, kiln.fuel_rr: yaml
   # kiln_burner). Petcoke data: Alcaide-Moreno, Castan-Lascorz &
   # Tavares, ECOS 2023 (doi 10.52202/069564-0041) Tables 1 and 12, the
-  # plant the fineness was measured at; volatiles 28.8 % / fixed carbon
-  # 68.05 % daf, so 0.2974 of the fuel's mass; devolatilisation single
+  # plant the fineness was measured at. The volatile share is no longer
+  # set here (7 Dec 2026): chemistry.fuel.volatile_share derives it from
+  # the fuel analysis (configs/fuels/petcoke_ecos2023.yaml), volatiles
+  # 28.8 % / fixed carbon 68.05 % AS RECEIVED (they close with moisture
+  # and ash; they were labelled daf here): VM / (VM + FC) = 0.297367
+  # (was set here rounded, 0.2974). physics/flame.py applies it to the
+  # whole ash-free fuel mass, moisture included (2.39 %), so the
+  # moisture is split between the volatile and char streams
+  # (pre-existing; not separated yet); devolatilisation single
   # rate; char kinetics/diffusion-limited (Fluent's model, C1 [s/K^0.75],
   # A [kg/(m2 s Pa)], E [J/kmol]). Char particles radiate as grey
   # spheres of Q 1 (CEMCAP D7.3 Table 4.2, coal particle emissivity 1).
@@ -426,7 +433,6 @@ burning:
   calcination_relaxation: 0.25
 
   flame:
-    volatile_share: 0.2974
     particle_density: 1423.5
     devol_A: 9.59e4
     devol_E: 8.26e7

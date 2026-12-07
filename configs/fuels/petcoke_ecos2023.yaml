@@ -1,0 +1,61 @@
+# Petcoke analysis: the twin's default fuel (read by chemistry/fuel.py).
+#
+# Source: Alcaide-Moreno, Castan-Lascorz & Tavares, ECOS 2023,
+# doi 10.52202/069564-0041, Table 1 (user decision, 1 Dec 2026).
+#
+# Each measured value carries its unit, the basis it is reported on
+# (ar as received, ad air dried / as determined, d dry, daf dry
+# ash-free; ASTM D3180, ISO 1170) and the standard it was measured by
+# (null: not stated by the source).
+#
+# BASES, as read from the source's table:
+#  - ultimate analysis: daf (C+H+N+O+S = 100.00 %).
+#  - moisture and ash: as received.
+#  - volatile matter and fixed carbon: AS RECEIVED. With the moisture
+#    and the ash they close: 28.80 + 68.05 + 2.37 + 0.78 = 100.00 %.
+#    (configs/twin_cfg.yaml called them daf before 7 Dec 2026; the
+#    volatile share of the dry ash-free fuel, 28.80 / 96.85 = 0.2974,
+#    is the same either way.)
+#  - LHV 34130 kJ/kg, basis not stated by the source. It is read as
+#    daf: Boie's correlation on the same ultimate analysis gives
+#    HHV_daf 35.07 MJ/kg, LHV_daf 34.18 MJ/kg (0.15 % from the table),
+#    whereas an as-received reading would be 1.03 MJ/kg off.
+#
+# The volatile matter (29.5 % dry, 29.7 % daf) lies far above the 8-16 % that
+# delayed green petcoke shows (ASTM D6374 precision range), so
+# chemistry/fuel.py warns on it. The data are used as published.
+
+name: petcoke_ecos2023
+fuel_type: petroleum_coke
+source: "Alcaide-Moreno, Castan-Lascorz & Tavares, ECOS 2023, doi 10.52202/069564-0041, Table 1"
+sample_id: null
+sample_date: null
+
+# ASTM D3176: whether the reported H and O include those of the
+# sample's moisture. Irrelevant on a daf basis (no moisture), stated
+# for completeness.
+hydrogen_convention: excl_moisture
+O_by_difference: false
+
+moisture:
+  M_ar: {value: 2.37, unit: "%", basis: ar, method: null}
+
+proximate:
+  A:  {value: 0.78,  unit: "%", basis: ar, method: null}
+  VM: {value: 28.80, unit: "%", basis: ar, method: null}
+  FC: {value: 68.05, unit: "%", basis: ar, method: null}
+
+ultimate:
+  C: {value: 85.20, unit: "%", basis: daf, method: null}
+  H: {value: 4.04,  unit: "%", basis: daf, method: null}
+  N: {value: 1.05,  unit: "%", basis: daf, method: null}
+  O: {value: 3.12,  unit: "%", basis: daf, method: null}
+  S: {value: 6.59,  unit: "%", basis: daf, method: null}
+
+# Net calorific value at constant pressure, 25 C (water as vapour).
+heating_value:
+  NCV: {value: 34.13e6, unit: "J/kg", basis: daf, method: null}
+
+# Measured but not used by the physics in this stage. The source does
+# not report them for this fuel.
+optional: {}

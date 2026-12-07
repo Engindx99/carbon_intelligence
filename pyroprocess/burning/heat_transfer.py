@@ -14,6 +14,8 @@ from physics.variable_flow_rows import apply_gas_energy_balance
 from physics.variable_flow_rows import apply_solid_energy_balance
 from physics.physics import T_gas_from_h
 from physics.physics import FUEL_COMPOSITION
+from physics.physics import FUEL_ANALYSIS
+from chemistry.fuel import volatile_share
 from physics.gas_thermo import CO2_GAS
 from physics.gas_thermo import GasMixture
 from physics.gas_equilibrium import EquilibriumGasMixture
@@ -425,7 +427,7 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
         m_fuel=m_dot_fuel_kiln,
         LHV=Q_burning / m_dot_fuel_kiln,
         fuel_composition=FUEL_COMPOSITION,
-        volatile_share=float(fc["volatile_share"]),
+        volatile_share=volatile_share(FUEL_ANALYSIS),
         rho_p=float(fc["particle_density"]),
         d_classes=burning.fuel_d_classes,
         w_classes=burning.fuel_w_classes,
