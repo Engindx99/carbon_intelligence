@@ -3,6 +3,7 @@ import math
 import numpy as np
 
 from chemistry.base import ReactionBase
+from chemistry import thermo_data
 from chemistry.phases import copy_solid_phases
 from chemistry.phases import set_cell_solid_flow
 from chemistry.composition import RAW_MEAL_COMPOSITION
@@ -98,7 +99,8 @@ class CalcinationModel(ReactionBase):
         #         = 0.246
         #
         # giving a plateau at equilibrium_temperature(0.25) =
-        # 1087.7 K, which brackets the 1073 K the fixed window
+        # 1077.6 K (1087.7 K before the dG(T) equilibrium of
+        # 7 Dec 2026), which brackets the 1073 K the fixed window
         # asserted.
         #
         # THE CALCINER NO LONGER USES IT (15 Oct 2026). The riser
@@ -108,8 +110,9 @@ class CalcinationModel(ReactionBase):
         # every release up to and including the cell, the cell's
         # own CO2 solved implicitly (cell_back_pressure). At the
         # twin's flows that is 0.22 atm in the first cell and 0.33
-        # at the outlet, so the plateau sits at 1103 K, not the
-        # 1087.7 K this constant gave.
+        # at the outlet, so the plateau sits at ~1093 K (1103 K
+        # before the dG(T) equilibrium), not the 1077.6 K this
+        # constant gives.
         #
         # It stays the representative value for the two
         # counter-current kiln zones (transition, burning): their
@@ -149,35 +152,61 @@ class CalcinationModel(ReactionBase):
         # calcination can run. The linear T_start..T_end window
         # above is a stand-in for it.
         #
-        # P_eq(T) = exp( -(dH - T*dS) / (R*T) )   [atm]
+        # P_eq(T) = exp( -dG(T) / (R T) )  [bar], /1.01325 -> atm
         #
-        # Both anchors are checkable and neither is fitted:
-        #   dH  -- this model's own deltaH, converted to a molar
-        #          basis with M_CaCO3 (178.16 kJ/mol; the open
-        #          calciner literature quotes 179.4).
-        #   dS  -- fixed by the one textbook point on the curve,
-        #          P_eq = 1 atm at 1170 K, as dS = dH / T_eq.
+        # dG(T) = dH(T) - T dS(T) of CaCO3 -> CaO + CO2 from the
+        # species data (chemistry.thermo_data: calcite Robie &
+        # Hemingway 1995, lime Haas et al. 1981, CO2 NIST-JANAF),
+        # each H and S integrated from its own Cp: the SAME
+        # thermochemistry the heat sink uses (effective_enthalpy),
+        # and nothing fitted to the curve below.
         #
-        # Against the tabulated decomposition curve that gives,
-        # over four orders of magnitude in pressure:
+        # It replaces a two-anchor form with dH = this model's
+        # deltaH held constant and dS = dH / 1170 K (P_eq = 1 atm
+        # there): a constant dH that contradicted the Kirchhoff
+        # dH(T) the sink now applies, by ~10 kJ/mol at 1100 K.
         #
-        #     T [K]    P_eq model   tabulated   ratio
-        #      873       0.00197      0.0024     0.82
-        #      973       0.0245       0.028      0.88
-        #     1073       0.191        0.22       0.87
-        #     1173       1.048        1.04       1.01
-        #     1273       4.40         3.9        1.13
+        # Against the tabulated decomposition curve, over four
+        # orders of magnitude in pressure:
+        #
+        #     T [K]    P_eq [atm]   tabulated   ratio
+        #      873       0.00286      0.0024     1.19
+        #      973       0.0326       0.028      1.16
+        #     1073       0.230        0.22       1.05
+        #     1173       1.149        1.04       1.10
+        #     1273       4.38         3.9        1.12
+        #
+        # (The old form: 0.82-1.13.) The spread is that of the
+        # measured curves themselves -- Baker 1962's
+        # log10 P = 7.079 - 8308/T gives 0.0037 at 873 K and 3.57
+        # at 1273 K -- and of calcite's S298 (91.71 in [RH], 92.9
+        # in NBS 1982; 1.2 J/(mol K) is a factor 1.15 on P). One
+        # atmosphere falls at 1163 K.
         #
         # tests/test_calcination_equilibrium.py pins these.
         # ======================================================
         self.M_CaCO3 = 0.10009              # kg/mol
-        self.T_equilibrium_1atm = 1170.0    # K, P_eq = 1 atm
+        self._stoich = thermo_data.REACTIONS["calcination"][0]
+        self._peq_cache = {}
 
-        self.dH_molar = self.deltaH * self.M_CaCO3          # J/mol
-        self.dS_molar = self.dH_molar / self.T_equilibrium_1atm
+    # ======================================================
+    # MOLAR REACTION ENTHALPY dH(T) [J/mol], Kirchhoff
+    #
+    # The van 't Hoff slope of ln P_eq: d ln P_eq / dT =
+    # dH(T) / (R T^2), exactly, for the dG(T) above.
+    # ======================================================
+    def molar_enthalpy(self, T):
+
+        return thermo_data.reaction_enthalpy(self._stoich, float(T))
 
     # ======================================================
     # EQUILIBRIUM CO2 PRESSURE [atm] over CaCO3 at T [K]
+    # ======================================================
+    #
+    # Memoised on the exact T (cleared when full): the calciner's
+    # back-pressure bisection rates one cell at one T dozens of
+    # times, and dG(T) costs ~30 us against ~1 us for the closed
+    # form it replaced.
     # ======================================================
     def equilibrium_pressure(self, T):
 
@@ -186,10 +215,23 @@ class CalcinationModel(ReactionBase):
         if T <= 0.0:
             raise ValueError("equilibrium_pressure needs T > 0 K")
 
-        return math.exp(
-            -(self.dH_molar - T * self.dS_molar)
-            / (self.R * T)
-        )
+        p = self._peq_cache.get(T)
+        if p is not None:
+            return p
+
+        dG = thermo_data.reaction_gibbs(self._stoich, T)
+
+        p = math.exp(-dG / (thermo_data.R_GAS * T)) / 1.01325
+
+        if len(self._peq_cache) >= 8192:
+            self._peq_cache.clear()
+        self._peq_cache[T] = p
+
+        return p
+
+    def _equilibrium_pressure_array(self, T):
+
+        return np.vectorize(self.equilibrium_pressure, otypes=[float])(T)
 
     # ======================================================
     # EQUILIBRIUM TEMPERATURE [K] at a CO2 partial pressure
@@ -199,8 +241,13 @@ class CalcinationModel(ReactionBase):
     # already in the gas, so it is the floor the meal's own
     # calcination can cool it to -- the calcination plateau.
     #
-    # P_eq(T) = p  =>  T = dH / (dS - R ln p)
+    # P_eq(T) = p, solved by bracketed Newton on ln P_eq, whose
+    # slope is dH(T)/(R T^2) (van 't Hoff) and positive: P_eq is
+    # strictly increasing, so the root is unique. Outside the
+    # bracket it raises rather than clip.
     # ======================================================
+    _T_EQ_BRACKET = (300.0, 3000.0)
+
     def equilibrium_temperature(self, p_co2):
 
         p_co2 = float(p_co2)
@@ -211,15 +258,39 @@ class CalcinationModel(ReactionBase):
                 f"got {p_co2}"
             )
 
-        denominator = self.dS_molar - self.R * math.log(p_co2)
+        target = math.log(p_co2)
+        lo, hi = self._T_EQ_BRACKET
 
-        if denominator <= 0.0:
+        def f(T):
+            return math.log(self.equilibrium_pressure(T)) - target
+
+        if f(lo) > 0.0 or f(hi) < 0.0:
             raise ValueError(
-                "equilibrium_temperature: no solution for "
-                f"p_co2={p_co2} atm"
+                "equilibrium_temperature: no solution in "
+                f"{self._T_EQ_BRACKET} K for p_co2={p_co2} atm"
             )
 
-        return self.dH_molar / denominator
+        # start from the van 't Hoff line through 1163 K, 1 atm
+        T = min(max(1.0 / (1.0 / 1163.0 - 8.314 * target / 1.7e5), lo), hi)
+
+        for _ in range(100):
+            r = f(T)
+            if r > 0.0:
+                hi = T
+            else:
+                lo = T
+            step = r * thermo_data.R_GAS * T * T / self.molar_enthalpy(T)
+            T_new = T - step
+            if not (lo < T_new < hi):
+                T_new = 0.5 * (lo + hi)
+            if abs(T_new - T) <= 1e-10 * T:
+                return T_new
+            T = T_new
+
+        raise RuntimeError(
+            "equilibrium_temperature did not converge for "
+            f"p_co2={p_co2} atm"
+        )
 
     # ======================================================
     # CO2 BACK-PRESSURE [atm] a rate is evaluated against
@@ -316,6 +387,11 @@ class CalcinationModel(ReactionBase):
         if p <= 0.0:
             return -math.inf
 
+        # Trace CO2, below P_eq anywhere the twin's solids can be:
+        # nothing holds the reaction back there either.
+        if p < self.equilibrium_pressure(self._T_EQ_BRACKET[0]):
+            return -math.inf
+
         return self.equilibrium_temperature(p)
 
     # ======================================================
@@ -332,8 +408,8 @@ class CalcinationModel(ReactionBase):
     # The replacement costs no new parameter (P_eq comes from
     # this reaction's own enthalpy) and gains the composition
     # dependence the window could not express: a gas leaner in
-    # CO2 lets calcination start colder (1039 K at 0.10 atm) and
-    # a richer one holds it off (1098 K at 0.30 atm).
+    # CO2 lets calcination start colder (1027.8 K at 0.10 atm) and
+    # a richer one holds it off (1088.2 K at 0.30 atm).
     #
     # It also smooths the reaction front instead of suppressing
     # it, which is what main.Twin.run's own note asks for: the
@@ -383,10 +459,7 @@ class CalcinationModel(ReactionBase):
             -self.activation_energy / (self.R * T_safe)
         )
 
-        p_eq = np.exp(
-            -(self.dH_molar - T_safe * self.dS_molar)
-            / (self.R * T_safe)
-        )
+        p_eq = self._equilibrium_pressure_array(T_safe)
 
         driving_force = np.clip(
             1.0 - p / p_eq,
@@ -414,8 +487,8 @@ class CalcinationModel(ReactionBase):
     # would not cancel at the fixed point.
     #
     # With k = A e^{-EA/RT} phi, phi = max(0, 1 - p/P_eq) and
-    # P_eq = exp(-(dH_m - T dS_m)/(RT)), so
-    # P_eq' = P_eq dH_m/(R T^2):
+    # P_eq = exp(-dG(T)/(RT)), so by van 't Hoff
+    # P_eq' = P_eq dH_m(T)/(R T^2), dH_m(T) = molar_enthalpy(T):
     #
     #   dphi/dT = (p / P_eq) dH_m / (R T^2)
     #   dk/dT   = (A e^{-EA/RT} / (R T^2)) [ phi EA + (p/P_eq) dH_m ]
@@ -457,7 +530,8 @@ class CalcinationModel(ReactionBase):
                 / (self.R * T * T)
                 * (
                     driving_force * self.activation_energy
-                    + ratio * self.dH_molar
+                    + ratio * self.molar_enthalpy(T)
+                    * self.R / thermo_data.R_GAS
                 )
             )
 
@@ -473,10 +547,7 @@ class CalcinationModel(ReactionBase):
 
         T_safe = np.maximum(T, 1.0)
 
-        p_eq = np.exp(
-            -(self.dH_molar - T_safe * self.dS_molar)
-            / (self.R * T_safe)
-        )
+        p_eq = self._equilibrium_pressure_array(T_safe)
 
         ratio = p / p_eq
 
@@ -491,7 +562,9 @@ class CalcinationModel(ReactionBase):
             / (self.R * T_safe * T_safe)
             * (
                 driving_force * self.activation_energy
-                + ratio * self.dH_molar
+                + ratio
+                * np.vectorize(self.molar_enthalpy, otypes=[float])(T_safe)
+                * self.R / thermo_data.R_GAS
             )
         )
 
@@ -541,7 +614,8 @@ class CalcinationModel(ReactionBase):
     # everything it holds, Q saturates at m_in*deltaH and dQ/dTs
     # falls to zero -- measured at the literature rate with
     # tau = 66 s (at the representative 0.25 atm): 6.8e5 W/K
-    # per kg/s at the 1088 K plateau,
+    # per kg/s at the 1088 K plateau (measured before the
+    # dG(T) equilibrium (7 Dec 2026) puts these plateaus ~10 K colder; the shape is unchanged),
     # 2.5e3 at 1100 K, 9.7 at 1110 K, and 4e-14 by 1150 K. So the
     # linearisation stabilises the NEIGHBOURHOOD of the solution,
     # which is where the converged plant sits, and offers nothing

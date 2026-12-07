@@ -584,7 +584,8 @@ class ReactionBase:
     #
     # (against the representative 0.25 atm; the calciner now
     # rates against its local CO2, which moves the plateau to
-    # ~1103 K but not the shape)
+    # ~1103 K but not the shape. Measured before the
+    # dG(T) equilibrium (7 Dec 2026) puts these plateaus ~10 K colder: 1077.6 K at 0.25 atm.)
     #   1088 K (plateau)  6.8e5
     #   1100 K            2.5e3
     #   1110 K            9.7

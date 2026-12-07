@@ -110,9 +110,10 @@ throughout: T in K, H in J/mol, S and Cp in J/(mol K).
 import bisect
 import math
 
+from physics.gas_equilibrium import _SHOMATE_FULL
 from physics.gas_equilibrium import R_GAS
-from physics.gas_equilibrium import species_h as _gas_h
-from physics.gas_equilibrium import species_s as _gas_s
+from physics.gas_equilibrium import species_h as _gas_h_raw
+from physics.gas_equilibrium import species_s as _gas_s_raw
 
 
 T_REF = 298.15  # K
@@ -413,6 +414,55 @@ SPECIES = {
 
 # Ideal gases: physics.gas_equilibrium, NIST-JANAF Shomate.
 GASES = {"CO2": 0.0440095, "H2O": 0.01801528}
+
+
+# ======================================================
+# GAS H AND S MADE CONTINUOUS AT THE SHOMATE SEGMENT EDGES
+#
+# NIST's segment fits do not meet exactly: CO2's H steps by 3.2
+# J/mol at 1200 K. Harmless in an enthalpy, but dG(T) inherits the
+# step and so does the calcination rate through P_eq, whose slope
+# the solid rows linearise -- a central difference across 1200 K
+# then reads a step, not a slope. Each upper segment is shifted to
+# meet the one below, in H and in S, the device physics.gas_thermo
+# already applies to its mixtures (so CO2_GAS and H here agree).
+# The shift is below the fits' own uncertainty.
+# ======================================================
+def _segment_steps(name):
+    """[(edge, dH, dS)]: what to add above each edge."""
+
+    segs = _SHOMATE_FULL[name]
+    out = []
+    for (edge, lower), (_, upper) in zip(segs[:-1], segs[1:]):
+        t = edge * 1e-3
+
+        def h(c):
+            A, B, C, D, E, F, _, _ = c
+            return 1000.0 * (A * t + B * t * t / 2.0 + C * t ** 3 / 3.0
+                             + D * t ** 4 / 4.0 - E / t + F)
+
+        def s(c):
+            A, B, C, D, E, _, G, _ = c
+            return (A * math.log(t) + B * t + C * t * t / 2.0
+                    + D * t ** 3 / 3.0 - E / (2.0 * t * t) + G)
+
+        out.append((edge, h(lower) - h(upper), s(lower) - s(upper)))
+    return out
+
+
+_GAS_STEPS = {name: _segment_steps(name) for name in GASES}
+
+
+def _gas_h(name, T):
+    return _gas_h_raw(name, T) + sum(
+        dh for edge, dh, _ in _GAS_STEPS[name] if T >= edge
+    )
+
+
+def _gas_s(name, T):
+    return _gas_s_raw(name, T) + sum(
+        ds for edge, _, ds in _GAS_STEPS[name] if T >= edge
+    )
 
 
 def molar_mass(name):

@@ -103,7 +103,7 @@ ELEMENT_MASS = {"Ca": A_Ca, "Si": A_Si, "Al": A_Al, "Fe": A_Fe}
 # Calcination enthalpy, read from the reaction that owns it rather
 # than restated here, so D11 can never drift from the chemistry.
 # The calcination heat per kg CaCO3 at the plateau temperature for the
-# representative 0.25 atm of CO2 (~1088 K), where the meal calcines:
+# representative 0.25 atm of CO2 (~1078 K), where the meal calcines:
 # the Kirchhoff value the solid rows sink there, not the 298.15 K one.
 # Like for like with the zones' sinks it compares to; real cells
 # calcine somewhat hotter (~1103 K in the calciner, more in the kiln),
