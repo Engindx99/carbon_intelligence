@@ -1,0 +1,29 @@
+# The raw meal the twin is fed (read by rawmix.to_twin.design_raw_meal
+# through chemistry/composition.py).
+#
+# mode: nominal   the twin's nominal meal, configs/raw_materials/nominal_meal.yaml
+#                 (unsourced; the meal the twin has always run on)
+#       designed  proportioned from the materials below by rawmix.solve
+mode: nominal
+
+# Free moisture of the meal at the preheater inlet, as fed. 1000 kg on
+# 95 000 kg of dry meal, the nominal meal's; the meal dried in the raw
+# mill to about 1 wt % (CEMCAP D3.2, VDZ reference plant, Table 3.2).
+moisture: {value: 0.010416666666666666, unit: "kg/kg"}
+
+nominal:
+  material: nominal_meal
+
+designed:
+  # configs/raw_materials/<name>.yaml, in this order
+  materials:
+    - limestone_smith2026
+    - kaolinite_clay_smith2026
+    - silica_sand_smith2026
+    - fe2o3_corrective_smith2026
+  # exact: targets, one fewer than materials
+  # lp: bands {modulus: [lo, hi]}, optional cost (per kg dry), bounds, clinker_max
+  # nearest: targets in priority LSF, SM, AM; optional cost, bounds
+  method: exact
+  # Smith et al., Materials 19 (2026) 3336, Table 2.
+  targets: {LSF: 0.98, SM: 2.5, AM: 1.6}

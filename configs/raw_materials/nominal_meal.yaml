@@ -1,0 +1,33 @@
+# The twin's nominal raw meal: the meal chemistry/composition.py held
+# as species masses up to 7 Dec 2026, rewritten as the analysis of one
+# material so that rawmix.to_twin rebuilds it.
+#
+# NOT A MEASURED ANALYSIS and not sourced: per 95 000 kg of dry meal
+# it was CaCO3 73 000, SiO2 13 000, Al2O3 4 000, Fe2O3 3 000 and clay
+# water 2 000 kg. As oxides and LOI (dry), with the molar masses of
+# rawmix.oxides:
+#
+#   CaO = 73 000 M_CaO / M_CaCO3 / 95 000
+#   LOI = (73 000 M_CO2 / M_CaCO3 + 2 000) / 95 000
+#
+# given to full double precision so the round trip is exact
+# (tests/test_raw_mix.py). LSF 0.950, SM 1.857, AM 1.333.
+
+name: nominal_meal
+material_type: raw_meal
+source: "none: the twin's nominal meal (chemistry/composition.py before 7 Dec 2026)"
+sample_id: null
+sample_date: null
+
+basis: d
+unit: "kg/kg"
+method: null
+
+moisture: null
+loi: {value: 0.3589364725283624, unit: "kg/kg", basis: d, method: null}
+
+oxides:
+  CaO: 0.43053721168216386
+  SiO2: 0.1368421052631579
+  Al2O3: 0.042105263157894736
+  Fe2O3: 0.031578947368421054

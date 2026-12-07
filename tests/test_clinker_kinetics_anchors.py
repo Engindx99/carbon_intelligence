@@ -35,9 +35,11 @@ def _conversion(model, T, t):
 
 def _free_lime_before_alite():
     """CaO left once belite, C3A and C4AF have taken theirs, and the
-    clinker mass, from the raw meal [kg per 100 t meal]."""
+    clinker mass, from the raw meal [kg per 96 t of meal as fed: the
+    nominal meal's basis when chemistry.composition held it in kg].
+    RAW_MEAL_COMPOSITION is in mass fractions since 7 Dec 2026."""
 
-    m = RAW_MEAL_COMPOSITION
+    m = {k: 96000.0 * v for k, v in RAW_MEAL_COMPOSITION.items()}
     CaO = m["CaCO3"] * 56.08 / 100.09
     Fe2O3 = m["Fe2O3"]
     Al2O3 = m["Al2O3"]

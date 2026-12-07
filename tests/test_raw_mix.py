@@ -5,6 +5,8 @@ mix and the Bogue calculation, checked against the twin's raw meal
 (chemistry.alite.lime_budget).
 """
 import dataclasses
+import os
+import tempfile
 import unittest
 import warnings
 
@@ -24,6 +26,7 @@ from rawmix.moduli import (
 )
 from rawmix.oxides import MOLAR_MASS, OXIDES
 from rawmix.solve import solve_exact, solve_lp, solve_nearest
+from rawmix.to_twin import RAW_MIX_CONFIG, RawMealWarning, design_raw_meal, meal_species
 
 SMITH = (
     "limestone_smith2026",
@@ -297,6 +300,71 @@ class NearestTest(unittest.TestCase):
         wet[0] = dataclasses.replace(wet[0], M_ar=0.10)
         xw = solve_exact(wet, TARGETS).x_as_received()
         self.assertGreater(xw[0], r.x[0])
+
+
+# chemistry/composition.py up to 7 Dec 2026 [kg].
+NOMINAL_KG = {
+    "H2O": 1000, "Bound_H2O": 2000, "CaCO3": 73000, "CaO": 0.0,
+    "SiO2": 13000, "Al2O3": 4000, "Fe2O3": 3000,
+    "C2S": 0.0, "C3S": 0.0, "C3A": 0.0, "C4AF": 0.0,
+}
+
+
+def designed(**design):
+    """design_raw_meal on a copy of configs/raw_mix.yaml in designed mode."""
+    import yaml
+    with open(RAW_MIX_CONFIG, encoding="utf-8") as f:
+        cfg = yaml.safe_load(f)
+    cfg["mode"] = "designed"
+    cfg["designed"].update(design)
+    fd, path = tempfile.mkstemp(suffix=".yaml")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            yaml.safe_dump(cfg, f)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RawMaterialAnalysisWarning)
+            return design_raw_meal(path)
+    finally:
+        os.remove(path)
+
+
+class ToTwinTest(unittest.TestCase):
+
+    def test_nominal_is_the_old_meal(self):
+        total = sum(NOMINAL_KG.values())
+        self.assertEqual(list(MEAL), list(NOMINAL_KG))
+        self.assertAlmostEqual(sum(MEAL.values()), 1.0, places=15)
+        for k, kg in NOMINAL_KG.items():
+            with self.subTest(k):
+                self.assertAlmostEqual(MEAL[k], kg / total, delta=1e-14)
+
+    def test_designed_meal_closes(self):
+        species, report = designed()
+        self.assertEqual(report["status"], "exact")
+        self.assertAlmostEqual(sum(species.values()), 1.0, places=14)
+        self.assertGreater(species["Minor"], 0.0)
+        self.assertGreater(species["Bound_H2O"], 0.0)
+        self.assertAlmostEqual(report["moduli"]["LSF"], 0.98, places=12)
+        # the oxides are the mix's, scaled to the meal as fed
+        dry = 1.0 - report["moisture"]
+        self.assertAlmostEqual(species["SiO2"], dry * report["oxides_d"]["SiO2"], places=15)
+
+    def test_mapping(self):
+        o = {ox: 0.0 for ox in OXIDES}
+        o.update(CaO=0.43, SiO2=0.14, Al2O3=0.03, Fe2O3=0.02, MgO=0.01)
+        CO2 = 0.43 * MOLAR_MASS["CO2"] / MOLAR_MASS["CaO"]
+        LOI = CO2 + 0.02
+        rest = 1.0 - sum(o.values()) - LOI        # the analysis closes
+        s = meal_species(o, LOI, rest, 0.05)
+        self.assertAlmostEqual(s["Bound_H2O"], 0.95 * 0.02, places=15)
+        self.assertAlmostEqual(s["Minor"], 0.95 * (0.01 + rest), places=15)
+        self.assertAlmostEqual(sum(s.values()), 1.0, places=15)
+        with self.assertRaises(ValueError):       # LOI short of the calcite's CO2
+            meal_species(o, CO2 - 0.001, 0.0, 0.05)
+        with self.assertRaises(ValueError):       # over-closed analyses
+            meal_species(o, CO2 + 0.02, -0.02, 0.05)
+        with self.assertWarns(RawMealWarning):
+            meal_species(dict(o, MgO=0.03), CO2 + 0.02, 0.0, 0.05)
 
 
 if __name__ == "__main__":
