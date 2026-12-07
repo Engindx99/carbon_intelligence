@@ -116,6 +116,13 @@ DH_CALCINATION = _CALCINATION.effective_enthalpy(
 
 # Petcoke LHV as pyroprocess/{burning,precalciner}/combustion.py fire it.
 from physics.physics import FUEL_LHV  # noqa: E402  (ECOS 2023 petcoke, ash-free)
+from physics.physics import FUEL_ANALYSIS, FUEL_COMPOSITION  # noqa: E402
+from chemistry.fuel import (  # noqa: E402
+    DEFAULT_CO2_FACTORS_PETCOKE,
+    M_C as M_C_FUEL,
+    M_CO2 as M_CO2_FUEL,
+    co2_emission_factor,
+)
 
 # Specific heat consumption of a modern ILC preheater/precalciner
 # plant [J/kg clinker]. This is a BAND, not a target: it says what
@@ -1614,6 +1621,82 @@ def calciner_energy_budget(twin):
     }
 
 
+# ======================================================
+# D17  CO2 EMISSIONS
+#
+# The plant's CO2 by source, per kg of clinker:
+#   - fuel: every carbon of the fuel fired (the twin burns completely);
+#   - process: the CaCO3 the solid lost between the meal fed and the
+#     clinker leaving the cooler (all the meal's CaO is calcite in the
+#     twin; no dolomite, organic carbon, CKD or bypass).
+# The fuel's own emission factor is set against the published
+# petcoke defaults (chemistry.fuel.DEFAULT_CO2_FACTORS_PETCOKE), and
+# the process CO2 against the IPCC 2006 Tier 1 clinker default,
+# 0.52 t CO2/t clinker (Vol. 3, ch. 2, sec. 2.2.1.1: 65 % CaO, all
+# from CaCO3, with a 2 % CKD correction). Context, not targets.
+#
+# Cross-check on the gas side: the CO2 the calciner's outlet gas
+# carries. It holds the fuel's and the kiln's and calciner's
+# calcination CO2 plus the air's own, but not what the preheater
+# calcines, so it is shown with its gap, not asserted.
+#
+# The SO2 is what the fuel's sulphur makes; nothing captures it yet
+# (no CaSO4 in the twin), so it is the uncaptured upper bound.
+#
+# Reporting only: nothing reads these back.
+# ======================================================
+IPCC_CLINKER_CO2 = 0.52          # kg CO2 / kg clinker, Tier 1 default
+
+
+def co2_emissions(twin):
+    """D17. CO2 by source [kg/s, kg/kg clinker] and the fuel's emission
+    factor [kg CO2/J] against the published defaults."""
+
+    state = twin.state
+    m_fuel = float(twin.mass_flow.m_dot_fuel)
+
+    fuel_CO2 = m_fuel * FUEL_COMPOSITION["C"] * M_CO2_FUEL / M_C_FUEL
+    SO2 = m_fuel * FUEL_COMPOSITION["S"] * (0.032065 + 2 * 0.015999) / 0.032065
+
+    feed = _solid_feed_species(twin)
+    q = free_lime(twin)
+    clinker = q["clinker_kg_s"]
+    CaCO3_out = float(
+        np.asarray(state.material_flows["cooler"].solids.CaCO3, dtype=float)[-1]
+    )
+    M_CaCO3 = SOLID_SPECIES["CaCO3"][0]
+    M_CO2 = A_C + 2 * A_O
+    process_CO2 = (float(feed.get("CaCO3", 0.0)) - CaCO3_out) * M_CO2 / M_CaCO3
+
+    gas = getattr(state, "Calciner_gas_species_out", None)
+    gas_CO2 = float(gas.get("CO2", 0.0)) if gas is not None else None
+
+    per = (lambda x: x / clinker) if clinker > 0.0 else (lambda x: float("nan"))
+
+    factors = {
+        name: {
+            "default": value,
+            "basis": basis,
+            "fuel": co2_emission_factor(FUEL_ANALYSIS, basis),
+        }
+        for name, (value, basis) in DEFAULT_CO2_FACTORS_PETCOKE.items()
+    }
+
+    return {
+        "clinker_kg_s": clinker,
+        "fuel_CO2_kg_s": fuel_CO2,
+        "process_CO2_kg_s": process_CO2,
+        "total_CO2_kg_s": fuel_CO2 + process_CO2,
+        "fuel_CO2_per_clinker": per(fuel_CO2),
+        "process_CO2_per_clinker": per(process_CO2),
+        "total_CO2_per_clinker": per(fuel_CO2 + process_CO2),
+        "ipcc_process_CO2_per_clinker": IPCC_CLINKER_CO2,
+        "calciner_gas_CO2_kg_s": gas_CO2,
+        "SO2_kg_s": SO2,
+        "factors": factors,
+    }
+
+
 def report(twin):
 
     out = []
@@ -1998,6 +2081,37 @@ def report(twin):
             f" {budget['T_tertiary']:7.1f} K, calciner fuel share"
             f" {budget['fuel_share'] * 100:.0f} %"
         )
+
+    # ---------- D17 ----------
+    e = co2_emissions(twin)
+    w("\n-- D17  CO2 emissions (a report) --")
+    w(
+        f"  fuel     {e['fuel_CO2_kg_s']:7.3f} kg/s   "
+        f"{e['fuel_CO2_per_clinker']:6.3f} kg/kg clinker"
+    )
+    w(
+        f"  process  {e['process_CO2_kg_s']:7.3f} kg/s   "
+        f"{e['process_CO2_per_clinker']:6.3f} kg/kg clinker"
+        f"   (IPCC Tier 1 {e['ipcc_process_CO2_per_clinker']:.2f})"
+    )
+    w(
+        f"  total    {e['total_CO2_kg_s']:7.3f} kg/s   "
+        f"{e['total_CO2_per_clinker']:6.3f} kg/kg clinker"
+        f"   on {e['clinker_kg_s']:.2f} kg/s clinker"
+    )
+    if e["calciner_gas_CO2_kg_s"] is not None:
+        w(
+            f"  calciner outlet gas CO2 {e['calciner_gas_CO2_kg_s']:7.3f} kg/s"
+            f"   (gap {e['total_CO2_kg_s'] - e['calciner_gas_CO2_kg_s']:+.3f}:"
+            " preheater calcination less the air's CO2)"
+        )
+    for name, f in e["factors"].items():
+        w(
+            f"  fuel EF {f['fuel'] * 1e9:6.2f} t CO2/TJ ({f['basis']})"
+            f"   {name} {f['default'] * 1e9:6.2f}"
+            f"   {100 * (f['fuel'] / f['default'] - 1):+.1f} %"
+        )
+    w(f"  SO2 from the fuel {e['SO2_kg_s']:.3f} kg/s (no capture modelled)")
 
     w("\n================================================================\n")
 

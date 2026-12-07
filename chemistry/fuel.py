@@ -370,3 +370,50 @@ def lhv_ash_free(analysis):
 def volatile_share(analysis):
     """Volatile matter of the dry ash-free fuel, VM / (VM + FC) [-]."""
     return analysis.dry["VM"] / (analysis.dry["VM"] + analysis.dry["FC"])
+
+
+# ======================================================
+# CO2 EMISSION FACTOR
+#
+# The fuel's own, from its carbon (complete oxidation, every C to
+# CO2), set against the published defaults for petroleum coke. Both
+# defaults are per unit of heat, each on its own heating value:
+#
+#  - IPCC 2006 Guidelines, Vol. 2 (Energy), ch. 1, Table 1.4:
+#    97.5 t CO2/TJ on the NET value (95 % interval 82.9-115).
+#    The EU ETS (Regulation (EU) 2018/2066, Annex VI) uses the same.
+#  - US EPA, 40 CFR Part 98 Subpart C, Table C-1: 102.41 kg
+#    CO2/mmBtu on the GROSS value.
+#
+# Reporting only: nothing in the twin reads these back.
+# ======================================================
+M_C, M_CO2 = 0.012011, 0.0440095      # kg/mol
+MMBTU = 1.055056e9                    # J (10^6 International Table Btu)
+
+DEFAULT_CO2_FACTORS_PETCOKE = {       # kg CO2 per J, heating value basis
+    "IPCC 2006 Vol.2 Table 1.4": (97.5e3 / 1.0e12, "NCV"),
+    "EPA 40 CFR 98 Table C-1": (102.41 / MMBTU, "GCV"),
+}
+
+
+def gcv(analysis, basis):
+    """Gross calorific value [J/kg] on `basis`: the NCV with the latent
+    heat of the water from the fuel's hydrogen added back (the inverse
+    of the NCV relation above). The moisture neither adds nor takes
+    heat on a gross basis."""
+    gcv_d = analysis.NCV_d + LATENT_HEAT_WATER_25C * (M_H2O / (2.0 * M_H)) * analysis.dry["H"]
+    return to_basis(gcv_d, "d", basis, analysis.M_ar, analysis.M_ad, analysis.dry["A"])
+
+
+def co2_per_kg(analysis, basis="ar"):
+    """kg CO2 per kg of fuel on `basis`, every carbon oxidised."""
+    return composition(analysis, basis)["C"] * M_CO2 / M_C
+
+
+def co2_emission_factor(analysis, heating_value="NCV"):
+    """kg CO2 per J of the as-received fuel's heat, on its net ("NCV")
+    or gross ("GCV") heating value. (The GCV ratio is the same on every
+    basis; the NCV one is not, the moisture's latent heat being charged
+    as received, as the defaults are stated.)"""
+    heat = {"NCV": ncv, "GCV": gcv}[heating_value](analysis, "ar")
+    return co2_per_kg(analysis, "ar") / heat

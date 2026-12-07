@@ -879,10 +879,33 @@ class DiagnosticsOnConvergedTwinTest(unittest.TestCase):
         text = diagnostics.report(self.twin)
 
         for marker in (
-            "D1", "D2", "D3", "D4", "D8", "D9", "D11", "D12", "D13",
+            "D1", "D2", "D3", "D4", "D8", "D9", "D11", "D12", "D13", "D17",
         ):
             with self.subTest(section=marker):
                 self.assertIn(marker, text)
+
+    def test_co2_by_source(self):
+        """D17: the fuel CO2 is the fired fuel's carbon; the process CO2
+        cannot exceed the meal's whole carbonate and is near the IPCC
+        clinker default (0.52, 65 % CaO); the calciner's outlet gas holds
+        all of it but the preheater's share."""
+
+        e = diagnostics.co2_emissions(self.twin)
+        m_fuel = float(self.twin.mass_flow.m_dot_fuel)
+
+        self.assertAlmostEqual(
+            e["fuel_CO2_kg_s"] / (m_fuel * 3.023476 / (1.0 - 0.0078)), 1.0, delta=1e-4)
+        self.assertAlmostEqual(
+            e["total_CO2_kg_s"], e["fuel_CO2_kg_s"] + e["process_CO2_kg_s"], places=12)
+
+        CaCO3_feed = diagnostics._solid_feed_species(self.twin)["CaCO3"]
+        self.assertGreater(e["process_CO2_kg_s"], 0.0)
+        self.assertLessEqual(e["process_CO2_kg_s"], CaCO3_feed * 44.0095 / 100.0869 + 1e-9)
+        self.assertGreater(e["process_CO2_per_clinker"], 0.45)
+        self.assertLess(e["process_CO2_per_clinker"], 0.56)
+
+        gap = e["total_CO2_kg_s"] - e["calciner_gas_CO2_kg_s"]
+        self.assertLess(abs(gap), 0.05 * e["total_CO2_kg_s"])
 
 
 if __name__ == "__main__":

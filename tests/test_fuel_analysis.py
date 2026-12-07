@@ -14,14 +14,18 @@ from pathlib import Path
 import yaml
 
 from chemistry.fuel import (
+    DEFAULT_CO2_FACTORS_PETCOKE,
     DEFAULT_FUEL_ANALYSIS,
     TWIN_CFG,
     FuelAnalysisWarning,
     LATENT_HEAT_WATER_25C,
     ash_free_composition,
     build_fuel_analysis,
+    co2_emission_factor,
+    co2_per_kg,
     composition,
     configured_fuel_analysis_path,
+    gcv,
     fuel_analysis_path,
     lhv_ash_free,
     ncv,
@@ -136,6 +140,39 @@ class ConsistencyTest(unittest.TestCase):
         b = build(d)
         for k in ("C", "H", "N", "S", "O"):
             self.assertAlmostEqual(b.dry[k], a.dry[k], places=12, msg=k)
+
+
+class EmissionFactorTest(unittest.TestCase):
+
+    def test_gcv_adds_back_the_hydrogen_water(self):
+        a = build(ECOS)
+        H_d = a.dry["H"]
+        self.assertAlmostEqual(
+            gcv(a, "d") - ncv(a, "d"),
+            LATENT_HEAT_WATER_25C * 0.018015 / (2 * 0.001008) * H_d, places=3)
+        # as received: the moisture's latent heat is not charged on a gross basis
+        self.assertAlmostEqual(gcv(a, "ar"), gcv(a, "d") * (1.0 - a.M_ar), places=3)
+        # Boie's HHV on the same daf analysis (35.07 MJ/kg) within 0.5 %
+        self.assertAlmostEqual(gcv(a, "daf") / 35.07e6, 1.0, delta=0.005)
+
+    def test_co2_per_kg_is_the_carbon(self):
+        a = build(ECOS)
+        # 85.20 % C daf x (1 - 0.0237 - 0.0078) x 44.0095 / 12.011
+        want = 0.8520 * (1.0 - 0.0237 - 0.0078) * 44.0095 / 12.011
+        self.assertAlmostEqual(co2_per_kg(a, "ar"), want, places=12)
+
+    def test_the_ecos_factor_lies_in_the_ipcc_interval(self):
+        # IPCC 2006 Vol. 2 Table 1.4: 97.5 t/TJ, 95 % interval 82.9-115
+        ef = co2_emission_factor(build(ECOS), "NCV") * 1e9
+        self.assertGreater(ef, 82.9)
+        self.assertLess(ef, 115.0)
+        self.assertAlmostEqual(ef, 3.023476 / 32.99703 * 1e3, delta=1e-3)
+
+    def test_the_defaults_in_si(self):
+        d = DEFAULT_CO2_FACTORS_PETCOKE
+        self.assertAlmostEqual(d["IPCC 2006 Vol.2 Table 1.4"][0], 97.5e-9, places=15)
+        # 102.41 kg/mmBtu = 97.07 t/TJ (gross)
+        self.assertAlmostEqual(d["EPA 40 CFR 98 Table C-1"][0] * 1e9, 97.066, delta=1e-3)
 
 
 class ConfigSelectionTest(unittest.TestCase):
