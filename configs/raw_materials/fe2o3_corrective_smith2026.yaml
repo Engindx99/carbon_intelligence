@@ -1,0 +1,25 @@
+# The iron corrective of the same study: "Add. Fe2O3" in its raw meal
+# table (Table 2), dosed as Fe2O3. The source gives NO analysis of it;
+# it is taken here as pure Fe2O3 with no LOI. That reading is checked:
+# with it, the source's reference meal (Table 2: limestone 79.28,
+# clay 9.08, sand 9.57, Fe2O3 2.07 %) gives LSF 0.980, SM 2.498,
+# AM 1.598, the 0.98 / 2.5 / 1.6 the source states
+# (tests/test_raw_materials.py).
+#
+# Not an iron ore: no sourced iron ore analysis is in the twin yet.
+
+name: fe2o3_corrective_smith2026
+material_type: iron_corrective
+source: "Smith, Naidoo, Babafemi & Akdogan, Materials 19 (2026) 3336, doi 10.3390/ma19153336, Table 2 (dosed as Fe2O3; composition assumed pure)"
+sample_id: null
+sample_date: null
+
+basis: d
+unit: "%"
+method: null
+
+moisture: null
+loi: {value: 0.0, unit: "%", basis: d, method: null}
+
+oxides:
+  Fe2O3: 100.0

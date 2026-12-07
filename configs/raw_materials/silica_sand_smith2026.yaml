@@ -1,0 +1,29 @@
+# Silica sand (XRD: 91.6 % quartz).
+#
+# BASIS: not stated by the source. Read as DRY: the LOI is reported
+# beside the oxides, which is how a dried sample analysed on a fused
+# bead is reported, and the source gives no moisture.
+# BDL (below detection) is null; oxides the table has no column for
+# (SO3, TiO2, Mn2O3, P2O5, Cl) are not reported.
+
+name: silica_sand_smith2026
+material_type: sand
+source: "Smith, Naidoo, Babafemi & Akdogan, Materials 19 (2026) 3336, doi 10.3390/ma19153336, Table 4"
+sample_id: null
+sample_date: null
+
+basis: d
+unit: "%"
+method: "XRF, PANalytical Axios WDS, Rh tube, SuperQ 6 (source sec. 2.1); calibration and LOI conditions not stated"
+
+moisture: null
+loi: {value: 0.87, unit: "%", basis: d, method: null}
+
+oxides:
+  SiO2: 98.12
+  Al2O3: 0.14
+  Fe2O3: 0.03
+  CaO: 0.79
+  MgO: null
+  K2O: 0.02
+  Na2O: 0.01

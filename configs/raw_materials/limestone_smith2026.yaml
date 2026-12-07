@@ -1,0 +1,29 @@
+# Kulubrite 5 limestone (XRD: 86.0 % calcite, 13.4 % dolomite).
+#
+# BASIS: not stated by the source. Read as DRY: the LOI is reported
+# beside the oxides, which is how a dried sample analysed on a fused
+# bead is reported, and the source gives no moisture.
+# BDL (below detection) is null; oxides the table has no column for
+# (SO3, TiO2, Mn2O3, P2O5, Cl) are not reported.
+
+name: limestone_smith2026
+material_type: limestone
+source: "Smith, Naidoo, Babafemi & Akdogan, Materials 19 (2026) 3336, doi 10.3390/ma19153336, Table 4"
+sample_id: null
+sample_date: null
+
+basis: d
+unit: "%"
+method: "XRF, PANalytical Axios WDS, Rh tube, SuperQ 6 (source sec. 2.1); calibration and LOI conditions not stated"
+
+moisture: null
+loi: {value: 43.06, unit: "%", basis: d, method: null}
+
+oxides:
+  SiO2: 0.32
+  Al2O3: 0.02
+  Fe2O3: 0.05
+  CaO: 54.92
+  MgO: 1.25
+  K2O: null
+  Na2O: null
