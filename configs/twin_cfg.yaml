@@ -310,6 +310,15 @@ simulation:
 
 
 fuel:
+  # The fuel's laboratory analysis (chemistry/fuel.py; path relative to
+  # the repository root). Read once, when physics.physics is imported:
+  # every module burns this one fuel, and a Twin built from a config
+  # naming another is refused (physics.physics.check_fuel_analysis).
+  # Changing it changes FUEL_COMPOSITION, FUEL_LHV and the flame's
+  # volatile share, but NOT Fuel_rate_total below, which is sized on
+  # the ECOS 2023 petcoke's LHV: re-derive it for a new fuel.
+  analysis: configs/fuels/petcoke_ecos2023.yaml
+
   # The middle of the specific heat consumption band (user decision,
   # 13 Oct 2026): SHC_BAND 2900-3300 kJ/kg clinker in
   # reporter/diagnostics.py, so 3100 kJ/kg on the clinker the meal can

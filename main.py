@@ -46,6 +46,7 @@ from pyroprocess.cooler import Cooler
 from pyroprocess.burning import burner
 from chemistry import parcels
 from pyroprocess.transition import calcination as transition_calcination
+from physics.physics import check_fuel_analysis
 from physics.steady_state_mass import SteadyStateMassFlow
 from physics.axial_coordinate import SOLID_FLOW_ZONE_ORDER, build_axial_layout
 from physics.coating import effective_flow_bore
@@ -76,6 +77,11 @@ def load_cfg(path):
 class Twin:
 
     def __init__(self, state, cfg):
+
+        # The fuel analysis is read once, at import, from
+        # configs/twin_cfg.yaml (physics.physics.FUEL_ANALYSIS); refuse
+        # a config that would silently burn another one.
+        check_fuel_analysis(cfg)
 
         self.state = state
         self.mass_flow = SteadyStateMassFlow()

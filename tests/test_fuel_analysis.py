@@ -6,24 +6,34 @@ physics.physics before the analysis moved to
 configs/fuels/petcoke_ecos2023.yaml (7 Dec 2026).
 """
 import copy
+import tempfile
 import unittest
 import warnings
+from pathlib import Path
 
 import yaml
 
 from chemistry.fuel import (
     DEFAULT_FUEL_ANALYSIS,
+    TWIN_CFG,
     FuelAnalysisWarning,
     LATENT_HEAT_WATER_25C,
     ash_free_composition,
     build_fuel_analysis,
     composition,
+    configured_fuel_analysis_path,
+    fuel_analysis_path,
     lhv_ash_free,
     ncv,
     to_basis,
     volatile_share,
 )
-from physics.physics import FUEL_COMPOSITION, FUEL_LHV
+from physics.physics import (
+    FUEL_ANALYSIS_PATH,
+    FUEL_COMPOSITION,
+    FUEL_LHV,
+    check_fuel_analysis,
+)
 
 with open(DEFAULT_FUEL_ANALYSIS, encoding="utf-8") as _f:
     ECOS = yaml.safe_load(_f)
@@ -126,6 +136,39 @@ class ConsistencyTest(unittest.TestCase):
         b = build(d)
         for k in ("C", "H", "N", "S", "O"):
             self.assertAlmostEqual(b.dry[k], a.dry[k], places=12, msg=k)
+
+
+class ConfigSelectionTest(unittest.TestCase):
+    """configs/twin_cfg.yaml fuel.analysis selects the analysis the twin
+    burns (7 Dec 2026)."""
+
+    def setUp(self):
+        with open(TWIN_CFG, encoding="utf-8") as f:
+            self.cfg = yaml.safe_load(f)
+
+    def test_the_twin_burns_the_configured_analysis(self):
+        self.assertEqual(configured_fuel_analysis_path(), FUEL_ANALYSIS_PATH)
+        self.assertEqual(FUEL_ANALYSIS_PATH, DEFAULT_FUEL_ANALYSIS.resolve())
+
+    def test_a_config_without_one_gets_the_default(self):
+        self.assertEqual(fuel_analysis_path({}), DEFAULT_FUEL_ANALYSIS)
+        self.assertEqual(fuel_analysis_path({"fuel": {"O2": 3.5}}), DEFAULT_FUEL_ANALYSIS)
+
+    def test_a_missing_file_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "fuel.analysis"):
+            fuel_analysis_path({"fuel": {"analysis": "configs/fuels/no_such_fuel.yaml"}})
+
+    def test_the_twin_config_passes_the_check(self):
+        check_fuel_analysis(self.cfg)
+
+    def test_a_config_naming_another_analysis_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            other = Path(d) / "other_petcoke.yaml"
+            other.write_text(yaml.safe_dump(ECOS), encoding="utf-8")
+            cfg = copy.deepcopy(self.cfg)
+            cfg["fuel"]["analysis"] = str(other)
+            with self.assertRaisesRegex(ValueError, "fixed at import"):
+                check_fuel_analysis(cfg)
 
 
 class RejectionTest(unittest.TestCase):

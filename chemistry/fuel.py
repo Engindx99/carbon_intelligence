@@ -64,9 +64,9 @@ LATENT_HEAT_WATER_25C = 2.442e6     # J/kg
 
 M_H, M_O, M_H2O = 0.001008, 0.015999, 0.018015      # kg/mol
 
-DEFAULT_FUEL_ANALYSIS = (
-    Path(__file__).resolve().parents[1] / "configs" / "fuels" / "petcoke_ecos2023.yaml"
-)
+REPO_ROOT = Path(__file__).resolve().parents[1]
+TWIN_CFG = REPO_ROOT / "configs" / "twin_cfg.yaml"
+DEFAULT_FUEL_ANALYSIS = REPO_ROOT / "configs" / "fuels" / "petcoke_ecos2023.yaml"
 
 BASES = ("ar", "ad", "d", "daf")
 ULTIMATE = ("C", "H", "N", "S", "O")
@@ -304,6 +304,26 @@ def _warn_if_atypical(analysis):
 def load_fuel_analysis(path=DEFAULT_FUEL_ANALYSIS):
     with open(path, encoding="utf-8") as f:
         return build_fuel_analysis(yaml.safe_load(f))
+
+
+def fuel_analysis_path(cfg):
+    """The analysis file a twin config selects (fuel.analysis, relative
+    to the repository root or absolute), resolved; DEFAULT_FUEL_ANALYSIS
+    when the config names none."""
+    rel = (cfg.get("fuel") or {}).get("analysis")
+    if rel is None:
+        return DEFAULT_FUEL_ANALYSIS
+    p = Path(rel)
+    p = p if p.is_absolute() else REPO_ROOT / p
+    if not p.is_file():
+        raise ValueError(f"fuel.analysis: no such file {p}")
+    return p.resolve()
+
+
+def configured_fuel_analysis_path(cfg_path=TWIN_CFG):
+    """fuel_analysis_path of the twin config file (configs/twin_cfg.yaml)."""
+    with open(cfg_path, encoding="utf-8") as f:
+        return fuel_analysis_path(yaml.safe_load(f) or {})
 
 
 def composition(analysis, basis):

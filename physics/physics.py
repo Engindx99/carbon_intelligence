@@ -753,10 +753,14 @@ def outlet_face_value(phi, reverse=False):
 # ======================================================
 # PETCOKE: COMPOSITION AND HEATING VALUE
 #
-# From the fuel's laboratory analysis, chemistry/fuel.py reading
+# From the fuel's laboratory analysis, the file configs/twin_cfg.yaml
+# selects (fuel.analysis), read by chemistry/fuel.py: bases, standards
+# and the checks are there. The figures below are the default's,
 # configs/fuels/petcoke_ecos2023.yaml (Alcaide-Moreno, Castan-Lascorz
-# & Tavares, ECOS 2023, Table 1; user, 1 Dec 2026): bases, standards
-# and the checks are there. As received (1 - M - A = 0.9685),
+# & Tavares, ECOS 2023, Table 1; user, 1 Dec 2026). The fuel is fixed
+# when this module is imported: a Twin built from a config that names
+# another analysis is refused (check_fuel_analysis), not silently run
+# on this one. As received (1 - M - A = 0.9685),
 #
 #   LHV_ar = 0.9685 x 34.13 - 2.442 x 0.0237 = 32.997 MJ/kg
 #
@@ -775,15 +779,29 @@ def outlet_face_value(phi, reverse=False):
 # flame and both combustion modules.
 # ======================================================
 from chemistry.fuel import (  # noqa: E402
-    DEFAULT_FUEL_ANALYSIS,
     ash_free_composition,
+    configured_fuel_analysis_path,
+    fuel_analysis_path,
     lhv_ash_free,
     load_fuel_analysis,
 )
 
-FUEL_ANALYSIS = load_fuel_analysis(DEFAULT_FUEL_ANALYSIS)
+FUEL_ANALYSIS_PATH = configured_fuel_analysis_path()
+FUEL_ANALYSIS = load_fuel_analysis(FUEL_ANALYSIS_PATH)
 FUEL_COMPOSITION = ash_free_composition(FUEL_ANALYSIS)
 FUEL_LHV = lhv_ash_free(FUEL_ANALYSIS)     # J/kg of the ash-free fuel
+
+
+def check_fuel_analysis(cfg):
+    """Raise if `cfg` selects a fuel analysis other than the one this
+    module was imported with."""
+    wanted = fuel_analysis_path(cfg)
+    if wanted != FUEL_ANALYSIS_PATH:
+        raise ValueError(
+            f"fuel.analysis selects {wanted}, but the twin's fuel was "
+            f"fixed at import from {FUEL_ANALYSIS_PATH} "
+            "(configs/twin_cfg.yaml); select it there"
+        )
 
 
 def gas_mass_balance(
