@@ -21,17 +21,16 @@ class C3AModel(ReactionBase):
         # 3 CaO + Al2O3 -> Ca3Al2O6
         #
         # From standard enthalpies of formation at 298.15 K
-        # [kJ/mol]: CaO -635.09, Al2O3 (corundum) -1675.70,
-        # C3A -3587.80.
+        # (chemistry.thermo_data) [kJ/mol]: CaO -635.094 and
+        # corundum -1675.711 (Haas et al. 1981), C3A -3587.8
+        # (Hanein et al. 2020):
         #
-        #   dH = -3587.80 - (3(-635.09) + (-1675.70))
-        #      = -6.83 kJ/mol       (exothermic, but small)
+        #   dH = -3587.8 - (3(-635.094) + (-1675.711))
+        #      = -6.81 kJ/mol       (exothermic, but small)
         #
-        # BASIS: per kg Al2O3, the limiting reactant.
-        #
-        #   -6.83 kJ/mol / 0.10196 kg/mol = -6.699e4 J/kg Al2O3
-        #   ( equivalently -25.3 kJ/kg C3A produced )
-        self.deltaH = -6.699e4
+        # BASIS: per kg Al2O3, the limiting reactant:
+        # -6.676e4 J/kg Al2O3 (-25.2 kJ/kg C3A produced).
+        self.use_thermochemistry("c3a")
 
         # ================= STOICHIOMETRY =================
         # 3 CaO + Al2O3 -> C3A. The product is the sum of what

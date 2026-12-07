@@ -45,7 +45,12 @@ class CalcinationModel(ReactionBase):
         #   1173 K  t90 = 1.5 s   (900 C)
         self.prefactor = 1.0e8              # 1/s
         self.activation_energy = 1.757e5    # J/mol
-        self.deltaH = 1.78e6                # J/kg CaCO3
+        # CaCO3 -> CaO + CO2 at 298.15 K from the species data
+        # (chemistry.thermo_data: calcite -1207.4, Robie &
+        # Hemingway 1995; lime -635.094, Haas et al. 1981; CO2
+        # -393.52, NIST-JANAF): +178.78 kJ/mol = 1.7863e6 J/kg
+        # CaCO3. Was a typed 1.78e6.
+        self.use_thermochemistry("calcination")
 
         # ======================================================
         # STOICHIOMETRY

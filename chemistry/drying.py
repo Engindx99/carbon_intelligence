@@ -14,7 +14,11 @@ class DryingModel(ReactionBase):
         self.activation_energy = 5.0e4
 
         # ================= THERMODYNAMICS =================
-        self.deltaH = 2.26e6
+        # H2O(l) -> H2O(g) at 298.15 K, the datum every sensible
+        # enthalpy in the twin is taken from: dfH -241.826 vs
+        # -285.830 kJ/mol (NIST) = 44.00 kJ/mol = 2.4426e6 J/kg.
+        # Was 2.26e6, the latent heat at 373 K, used at 298.15 K.
+        self.use_thermochemistry("drying")
 
         # ================= TEMPERATURE =================
         self.T_start = 300.0

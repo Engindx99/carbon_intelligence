@@ -29,18 +29,22 @@ from chemistry.c4af import C4AFModel
 from chemistry.calcination import CalcinationModel
 
 
-# Standard enthalpies of formation at 298.15 K [kJ/mol].
+# Standard enthalpies of formation at 298.15 K [kJ/mol], typed here
+# from the sources chemistry/thermo_data.py cites (Haas, Robinson &
+# Hemingway 1981; Robie & Hemingway 1995 for calcite; NIST-JANAF for
+# hematite and CO2; Hanein et al. 2020 for C3A and C4AF), NOT read
+# from that module, so a transcription slip there fails here.
 HF = {
-    "CaO": -635.09,
-    "SiO2": -910.70,
-    "Al2O3": -1675.70,
-    "Fe2O3": -824.20,
-    "CaCO3": -1206.90,
-    "CO2": -393.51,
-    "C2S": -2307.50,
-    "C3S": -2927.80,
-    "C3A": -3587.80,
-    "C4AF": -5080.00,
+    "CaO": -635.094,
+    "SiO2": -910.699,
+    "Al2O3": -1675.711,
+    "Fe2O3": -825.503,
+    "CaCO3": -1207.4,
+    "CO2": -393.522,
+    "C2S": -2306.697,
+    "C3S": -2933.130,
+    "C3A": -3587.8,
+    "C4AF": -5076.016,
 }
 
 # Molar masses [g/mol].

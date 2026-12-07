@@ -56,17 +56,18 @@ class DehydroxylationModel(ReactionBase):
         #
         #   Al2Si2O5(OH)4 -> Al2O3 + 2 SiO2 + 2 H2O(g)
         #
-        # with the standard enthalpies of formation of Robie and
-        # Hemingway (USGS Bull. 2131, 1995): kaolinite -4119.6,
-        # corundum -1675.7, quartz -910.7, H2O(g) -241.8 kJ/mol,
-        # dH = +138.5 kJ/mol = 3.84 MJ per kg water. Moore's
-        # clinker thermochemistry gives the same reaction at
-        # +139.3 kJ/mol (cementkilns.co.uk/ckr_therm.html).
+        # with the standard enthalpies of formation of
+        # chemistry.thermo_data (Haas et al. 1981: kaolinite
+        # -4119.8, corundum -1675.711, quartz -910.699; NIST-JANAF
+        # H2O(g) -241.83 kJ/mol): dH = +139.0 kJ/mol of kaolinite
+        # = +69.52 kJ/mol = 3.859 MJ per kg water. Moore's clinker
+        # thermochemistry gives the same reaction at +139.3 kJ/mol
+        # (cementkilns.co.uk/ckr_therm.html).
         #
-        # Was 1.10e6, without a source. The metakaolin route
-        # (+425 kJ/mol) would be the heat to an AMORPHOUS
-        # intermediate; the twin's products are the oxides.
-        self.deltaH = 3.84e6
+        # The metakaolin route (+425 kJ/mol) would be the heat to
+        # an AMORPHOUS intermediate; the twin's products are the
+        # oxides.
+        self.use_thermochemistry("dehydroxylation")
 
         # kg H2O released per kg of the reacting species.
         #

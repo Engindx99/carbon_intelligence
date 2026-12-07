@@ -2,6 +2,9 @@ import math
 
 import numpy as np
 
+from chemistry.thermo_data import T_REF
+from chemistry.thermo_data import reaction_enthalpy_per_kg
+
 
 R_GAS = 8.314
 
@@ -76,11 +79,44 @@ class ReactionBase:
         self.activation_energy = None
 
         # ================= THERMODYNAMICS =================
+        # deltaH: the standard reaction enthalpy at 298.15 K [J/kg of
+        # the basis species]. A reaction model sets it with
+        # use_thermochemistry(), which derives it from the species
+        # data in chemistry.thermo_data rather than a typed constant.
         self.deltaH = None
+        self.thermo_reaction = None
 
         # ================= TEMPERATURE =================
         self.T_start = 300.0
         self.T_end = 2000.0
+
+
+    # ======================================================
+    # THERMOCHEMISTRY FROM SPECIES DATA
+    #
+    # `name` is a key of chemistry.thermo_data.REACTIONS, whose
+    # stoichiometry is written per mole of the species this model
+    # meters (the `reacted` of heat_sink). deltaH becomes that
+    # reaction's dH(298.15 K) per kg of it; reaction_enthalpy(T)
+    # is the same reaction at T by Kirchhoff's law.
+    # ======================================================
+    def use_thermochemistry(self, name):
+
+        self.thermo_reaction = name
+        self.deltaH = reaction_enthalpy_per_kg(name, T_REF)
+
+
+    def reaction_enthalpy(self, T):
+        """Kirchhoff dH_r(T) [J/kg basis]: products and reactants all
+        at T, phase transitions included (chemistry.thermo_data)."""
+
+        if self.thermo_reaction is None:
+            raise ValueError(
+                f"{self.__class__.__name__}: no thermochemistry bound "
+                "(call use_thermochemistry)"
+            )
+
+        return reaction_enthalpy_per_kg(self.thermo_reaction, float(T))
 
 
     # ======================================================

@@ -70,11 +70,12 @@ class BeliteModel(ReactionBase):
         # 2 CaO + SiO2 -> beta-Ca2SiO4
         #
         # From standard enthalpies of formation at 298.15 K
-        # [kJ/mol]: CaO -635.09, SiO2 (alpha-quartz) -910.70,
-        # beta-C2S -2307.50.
+        # (chemistry.thermo_data; Haas et al. 1981) [kJ/mol]:
+        # CaO -635.094, SiO2 (alpha-quartz) -910.699,
+        # beta-C2S -2306.697.
         #
-        #   dH = -2307.50 - (2(-635.09) + (-910.70))
-        #      = -126.62 kJ/mol
+        #   dH = -2306.697 - (2(-635.094) + (-910.699))
+        #      = -125.81 kJ/mol
         #
         # BELITE FORMATION IS EXOTHERMIC. It was coded here as
         # +5.0e5, an endothermic sink, and that single sign was
@@ -88,17 +89,15 @@ class BeliteModel(ReactionBase):
         # this reaction is written per kg of SiO2. So the value
         # below is per kg SiO2, NOT per kg C2S:
         #
-        #   -126.62 kJ/mol / 0.06008 kg/mol = -2.1075e6 J/kg SiO2
-        #   ( equivalently -735.1 kJ/kg C2S produced )
+        #   -125.81 kJ/mol / 0.060085 kg/mol = -2.0939e6 J/kg SiO2
+        #   ( equivalently -730.4 kJ/kg C2S produced )
         #
         # Sign convention: deltaH is a SINK, so exothermic is
         # negative. Nothing downstream clamps it.
         #
-        # Cross-check on the method: the same table and the same
-        # arithmetic reproduce calcination at 1781 kJ/kg CaCO3,
-        # against the 1.78e6 J/kg that chemistry/calcination.py
-        # already carried from an independent source.
-        self.deltaH = -2.1075e6
+        # Cross-check on the method: tests/test_thermochemistry.py
+        # rebuilds every reaction from an independent dfH table.
+        self.use_thermochemistry("belite")
 
         # ================= STOICHIOMETRY =================
 
