@@ -764,15 +764,16 @@ def outlet_face_value(phi, reverse=False):
 #
 #   LHV_ar = 0.9685 x 34.13 - 2.442 x 0.0237 = 32.997 MJ/kg
 #
-# ASH IS LEFT OUT (documented simplification): the twin's fuel is the
-# ash-free 99.22 % of the as-received fuel, so every kg of
-# Fuel_rate_total enters the gas (C -> CO2, H -> H2O, N -> N2,
-# S -> SO2, moisture -> H2O, fuel O offsets the O2
-# demand) and the mass balances need no ash stream. The ash (0.78 %,
-# ~0.04 kg/s) would join the clinker; its mass and heat are below the
-# twin's resolution. FUEL_LHV is per kg of THIS fuel:
-# 32.997 / 0.9922 = 33.256 MJ/kg, so Fuel_rate_total x FUEL_LHV is
-# the as-received fuel's heat exactly.
+# Fuel_rate_total is the ASH-FREE 99.22 % of the as-received fuel:
+# every kg of it enters the gas (C -> CO2, H -> H2O, N -> N2,
+# S -> SO2, moisture -> H2O, fuel O offsets the O2 demand).
+# FUEL_LHV is per kg of THIS fuel: 32.997 / 0.9922 = 33.256 MJ/kg,
+# so Fuel_rate_total x FUEL_LHV is the as-received fuel's heat
+# exactly. The ash is a separate solid stream, Fuel_rate_total x
+# FUEL_ASH_RATIO (0.78/99.22, ~0.04 kg/s), fired at T_ref with the
+# fuel and joining the solids as the inert Minor: the calciner
+# fuel's ash with the calciner's meal, the kiln burner's at the
+# kiln -> cooler handoff (main._update_steady_state_mass_flow).
 #
 # One definition, read by gas_mass_balance, gas_thermo.burn_in /
 # air_for_wet_O2, kiln_closures.fuel_combustion_products, the kiln
@@ -780,6 +781,7 @@ def outlet_face_value(phi, reverse=False):
 # ======================================================
 from chemistry.fuel import (  # noqa: E402
     ash_free_composition,
+    ash_per_kg_ash_free,
     configured_fuel_analysis_path,
     fuel_analysis_path,
     lhv_ash_free,
@@ -790,6 +792,7 @@ FUEL_ANALYSIS_PATH = configured_fuel_analysis_path()
 FUEL_ANALYSIS = load_fuel_analysis(FUEL_ANALYSIS_PATH)
 FUEL_COMPOSITION = ash_free_composition(FUEL_ANALYSIS)
 FUEL_LHV = lhv_ash_free(FUEL_ANALYSIS)     # J/kg of the ash-free fuel
+FUEL_ASH_RATIO = ash_per_kg_ash_free(FUEL_ANALYSIS)  # kg ash / kg ash-free fuel
 
 
 def check_fuel_analysis(cfg):

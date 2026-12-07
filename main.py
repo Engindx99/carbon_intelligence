@@ -47,6 +47,7 @@ from pyroprocess.burning import burner
 from chemistry import parcels
 from pyroprocess.transition import calcination as transition_calcination
 from physics.physics import check_fuel_analysis
+from physics.physics import FUEL_ASH_RATIO
 from physics.steady_state_mass import SteadyStateMassFlow
 from physics.axial_coordinate import SOLID_FLOW_ZONE_ORDER, build_axial_layout
 from physics.coating import effective_flow_bore
@@ -980,6 +981,27 @@ class Twin:
         self.state.m_dot_fuel_kiln = m_dot_fuel_kiln
         self.state.m_dot_fuel_calciner = m_dot_fuel_calciner
 
+        # ======================================================
+        # FUEL ASH [kg/s]
+        #
+        # Fuel_rate_total is ash-free (physics.FUEL_COMPOSITION);
+        # the ash fired with it is a solid stream of its own,
+        # entering at T_ref like the fuel (zero enthalpy) as the
+        # inert Minor. The calciner fuel's ash joins the calciner's
+        # meal. The kiln burner's joins the clinker at the kiln ->
+        # cooler handoff: in the plant it falls into the bed under
+        # the flame, a few metres from the outlet; booked at the
+        # handoff, the heat that warms it (~25 kW, 0.03 % of the
+        # fuel heat) is drawn from the clinker, not the flame gas.
+        # ======================================================
+        self.mass_flow.m_dot_ash_kiln = FUEL_ASH_RATIO * m_dot_fuel_kiln
+        self.mass_flow.m_dot_ash_calciner = (
+            FUEL_ASH_RATIO * m_dot_fuel_calciner
+        )
+
+        self.state.m_dot_ash_kiln = self.mass_flow.m_dot_ash_kiln
+        self.state.m_dot_ash_calciner = self.mass_flow.m_dot_ash_calciner
+
         self.mass_flow.set_external_inputs(
             m_dot_raw_meal=m_dot_raw_meal,
             m_dot_fuel=m_dot_fuel,
@@ -1025,11 +1047,13 @@ class Twin:
 
         # Plus the hot-meal loop: C5's escaping dust comes back
         # through C4's underflow (precalciner/c5_cyclone), as the
-        # last calciner solve let it up.
+        # last calciner solve let it up; plus the calciner fuel's
+        # ash.
         self.mass_flow.m_dot_s_calciner_in = (
             self.mass_flow.m_dot_s_preheater
             - m_dot_H2O_evaporated
             + float(getattr(self.state, "m_dot_s_C5_dust", 0.0))
+            + self.mass_flow.m_dot_ash_calciner
         )
 
         # ======================================================
@@ -1281,11 +1305,16 @@ class Twin:
             self.mass_flow.m_dot_s_burning
         )
 
-        # state.m_dot_s is the CLINKER, i.e. the kiln outlet and
-        # the cooler's flow throughout. The cooler runs no
-        # reactions, so one scalar is correct for it.
+        # state.m_dot_s is the CLINKER, the cooler's flow
+        # throughout: the kiln's outlet plus the kiln burner's ash.
+        # The cooler runs no reactions, so one scalar is correct
+        # for it. The kiln's own bed leaves at m_dot_s_burning_out.
         self.state.m_dot_s = (
             self.mass_flow.m_dot_s_cooler
+        )
+
+        self.state.m_dot_s_burning_out = (
+            self.mass_flow.m_dot_s_burning_out
         )
 
         self.state.m_dot_s_preheater = (
@@ -2421,10 +2450,14 @@ class Twin:
         state.kiln_train_burning = train_burning
         state.kiln_step_burning = step_burning
 
-        # The grate's bed: what the kiln discharges, carried at the
-        # grate speed (pure transport).
+        # The grate's bed: what the kiln discharges plus the kiln
+        # burner's ash, carried at the grate speed (pure transport).
         state.cooler_train = parcels.steady_train(
-            step_burning.leaving,
+            parcels.with_inflow(
+                step_burning.leaving,
+                {"Minor": state.m_dot_ash_kiln},
+                dt,
+            ),
             np.zeros(self.cooler.N),
             self.cooler.grate_speed / self.cooler.dz,
             dt,

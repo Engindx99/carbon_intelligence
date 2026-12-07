@@ -95,9 +95,15 @@ def thermal_step(cooler, Tg, Ts, Tw, state):
     dynamic = cooler_dynamic(state)
 
     if dynamic:
+        # The kiln's discharge plus the kiln burner's ash, which
+        # joins the clinker at the handoff (main: FUEL ASH).
         train_step = parcels.advance_train(
             state.cooler_train,
-            state.kiln_step_burning.leaving,
+            parcels.with_inflow(
+                state.kiln_step_burning.leaving,
+                {"Minor": state.m_dot_ash_kiln},
+                float(state.transient_dt),
+            ),
             np.zeros(N),
             cooler.grate_speed / cooler.dz,
             float(state.transient_dt),

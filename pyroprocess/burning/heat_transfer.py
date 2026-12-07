@@ -214,14 +214,15 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
     # identical continuity expression, so they agree to machine
     # precision.
     bed_fill_fraction = fill_fraction_from_holdup(
-        # The clinker flow, i.e. the bed at the DISCHARGE end.
+        # The bed at the DISCHARGE end (not state.m_dot_s, the
+        # clinker, which also carries the kiln burner's ash).
         # The bed is heavier at the feed end now that it calcines
         # along the zone, so a single fill fraction is an
         # approximation -- but it is the same one this closure
         # always made, kept unchanged here so Faz 4 does not
         # silently move the area closure as well. Making the
         # areas follow the per-cell holdup belongs with Faz 3.
-        m_dot_s=state.m_dot_s,
+        m_dot_s=state.m_dot_s_burning_out,
         rho_bulk=burning.rho_s,
         u_s=u_s,
         A_cross=burning.A_cross,
@@ -438,7 +439,7 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
         char_E=float(fc["char_E"]),
         char_Q=float(fc["char_Q"]),
         m_outer_in=m_outer_in,
-        dust_flow=float(fc["dust_per_clinker"]) * float(state.m_dot_s),
+        dust_flow=float(fc["dust_per_clinker"]) * float(state.m_dot_s_burning_out),
         dust_d=float(fc["dust_diameter"]),
         dust_rho=float(fc["dust_density"]),
         dust_Q=float(fc["dust_Q"]),

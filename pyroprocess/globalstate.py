@@ -294,7 +294,10 @@ class GlobalState:
     # ======================================================
     # SOLID PHASE
     # ======================================================
-    m_dot_s: float = 0.0
+    m_dot_s: float = 0.0              # clinker: kiln outlet + kiln ash
+    m_dot_s_burning_out: float = 0.0  # the kiln bed's outlet
+    m_dot_ash_kiln: float = 0.0       # fuel ash [kg/s], kiln burner
+    m_dot_ash_calciner: float = 0.0   # fuel ash [kg/s], calciner
     m_dot_s_preheater: float = 0.0
     m_dot_s_calciner: float = 0.0
     m_dot_s_transition: float = 0.0

@@ -45,10 +45,9 @@ ZONE_SOLID_FLOW_ATTR = {
     "preheater": "m_dot_s_preheater",
     "calciner": "m_dot_s_calciner",
     "transition": "m_dot_s_transition",
-    "burning": "m_dot_s",
+    "burning": "m_dot_s_burning_out",
     # The cooler inverts Hsolid_cooler_in with state.m_dot_s, the
-    # same scalar burning uses (pyroprocess/cooler/cooler.py:202-206),
-    # so that handoff is temperature-consistent by construction.
+    # kiln's outlet plus the kiln burner's ash (HANDOFF_SIDE_STREAM).
     "cooler": "m_dot_s",
 }
 
@@ -258,7 +257,20 @@ def _zone_object(twin, zone):
 #
 # No energy residual can see this, which is why it is checked
 # here and not in validators/energy.py.
+#
+# Two handoffs also take in a side stream: the fuel ash (main:
+# FUEL ASH), fired at T_ref with zero enthalpy, joins the
+# calciner's meal and the kiln's clinker. There the downstream
+# flow is the upstream one plus the ash, and the temperature it
+# must invert to is the MIXED one, H / (m_up + m_side); the
+# upstream discharge's own temperature is reported beside it.
 # ======================================================
+HANDOFF_SIDE_STREAM = {
+    "preheater -> calciner": "m_dot_ash_calciner",
+    "burning -> cooler": "m_dot_ash_kiln",
+}
+
+
 def zone_boundary_continuity(twin):
 
     state = twin.state
@@ -274,23 +286,31 @@ def zone_boundary_continuity(twin):
         if H is None:
             continue
 
+        handoff = f"{upstream} -> {downstream}"
+
         m_up, src_up = _solid_build_flow(twin, upstream)
         m_down, src_down = _solid_invert_flow(twin, downstream)
 
+        side = HANDOFF_SIDE_STREAM.get(handoff)
+        m_side = float(getattr(state, side, 0.0)) if side else 0.0
+
         T_ref = _zone_object(twin, downstream).T_ref
 
-        T_up = T_solid_from_h(float(H) / m_up, T_ref)
+        T_discharge = T_solid_from_h(float(H) / m_up, T_ref)
+        T_up = T_solid_from_h(float(H) / (m_up + m_side), T_ref)
         T_down = T_solid_from_h(float(H) / m_down, T_ref)
 
         rows.append(
             {
                 "phase": "solid",
-                "handoff": f"{upstream} -> {downstream}",
+                "handoff": handoff,
                 "H_W": float(H),
                 "m_dot_up": m_up,
                 "m_dot_up_source": src_up,
+                "m_dot_side": m_side,
                 "m_dot_down": m_down,
-                "ratio": m_up / m_down,
+                "ratio": (m_up + m_side) / m_down,
+                "T_discharge": T_discharge,
                 "T_upstream_face": T_up,
                 "T_downstream_in": T_down,
                 "delta_T": T_down - T_up,

@@ -49,7 +49,7 @@ def resolve_solid_motion(burning, state, inputs):
         slope_deg=burning.slope_deg,
         rpm=rpm,
         repose_deg=burning.repose_deg,
-        m_dot_s=state.m_dot_s,
+        m_dot_s=state.m_dot_s_burning_out,
         rho_bulk=burning.rho_s,
         A_cross=burning.A_cross,
         eps=burning.eps,

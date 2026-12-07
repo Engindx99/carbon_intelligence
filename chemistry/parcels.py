@@ -217,6 +217,17 @@ def advance_train(parcels, entering, T_cells, cells_per_second, dt, reactor):
     )
 
 
+def with_inflow(entering, rates, dt):
+    """`entering` plus a steady side stream of `rates` {species: kg/s}
+    over the step, as one parcel entering at mid-step (the parcel
+    train's own resolution of a steady inflow). Used for the kiln
+    burner's ash, which joins the kiln's discharge on the grate."""
+    mass = {name: float(value) * float(dt) for name, value in rates.items()}
+    if _mass(mass) <= 0.0:
+        return list(entering)
+    return list(entering) + [(mass, 0.5 * float(dt))]
+
+
 def steady_train(entering, T_cells, cells_per_second, dt, reactor):
     """The train's own steady state for this per-step inflow and
     these temperatures: the parcels that entered this step, those

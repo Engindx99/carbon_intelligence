@@ -655,6 +655,13 @@ class Calciner:
                 for name, value in calciner_inlet_flow.items()
             }
 
+        # Plus the calciner fuel's ash, the inert Minor (main: FUEL
+        # ASH); it is in m_dot_s_calciner too.
+        calciner_inlet_flow["Minor"] = (
+            calciner_inlet_flow["Minor"]
+            + float(state.m_dot_ash_calciner)
+        )
+
         # The gas entering the riser: kiln gas, tertiary air and
         # the calciner's burnt fuel. The kinetics rate each cell
         # against the CO2 this gas carries plus what the meal

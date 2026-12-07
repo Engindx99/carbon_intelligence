@@ -215,6 +215,9 @@ def resolve_inlet_conditions(calciner, state):
         + state.Hgas_riser_seal_air
     )
 
+    # The calciner fuel's ash joins this solid at T_ref, with zero
+    # enthalpy: it is in m_dot_s_calciner, so the inlet temperature
+    # below is the mixed one.
     state.Hsolid_calciner_in = (
         state.Hsolid_preheater_out
     )

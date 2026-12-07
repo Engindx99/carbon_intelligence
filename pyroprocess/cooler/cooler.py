@@ -280,13 +280,19 @@ class Cooler:
 
         # Clinker species flows [kg/s]: no reaction in the
         # cooler, so every cell carries the stream discharged
-        # by the last Burning cell unchanged.
+        # by the last Burning cell unchanged, plus the kiln
+        # burner's ash (inert Minor), which joins it here. The ash
+        # enters at T_ref with zero enthalpy, so the inlet
+        # temperature below, H / m on the clinker flow that
+        # includes it, is the mixed one.
         burning_solid_flows = state.material_flows["burning"].solids
 
         clinker_flow = get_cell_solid_flow(
             burning_solid_flows,
             burning_solid_flows.CaCO3.size - 1,
         )
+
+        clinker_flow["Minor"] += float(state.m_dot_ash_kiln)
 
         for cooler_cell in range(self.N):
             set_cell_solid_flow(

@@ -351,9 +351,8 @@ def ash_free_composition(analysis):
     """The fuel the twin burns: the as-received fuel less its ash, as
     mass fractions C, H, N, O, S and H2O (the moisture) summing to 1.
 
-    The ash is left out (documented simplification, physics.physics):
-    it would join the clinker; at < 1.5 % of a petcoke its mass and
-    heat are below the twin's resolution."""
+    The ash does not burn: it is a separate solid stream
+    (ash_per_kg_ash_free) that joins the meal as the inert Minor."""
     M = analysis.M_ar
     A_ar = analysis.dry["A"] * (1.0 - M)
     out = {k: analysis.dry[k] * (1.0 - M) / (1.0 - A_ar) for k in ("C", "H", "N", "O", "S")}
@@ -365,6 +364,13 @@ def lhv_ash_free(analysis):
     """NCV [J/kg] per kg of ash_free_composition's fuel: the as-received
     fuel's heat, so m_dot x this is the heat of the fuel fired."""
     return ncv(analysis, "ar") / (1.0 - analysis.dry["A"] * (1.0 - analysis.M_ar))
+
+
+def ash_per_kg_ash_free(analysis):
+    """Ash [kg] fired with each kg of ash_free_composition's fuel,
+    A_ar / (1 - A_ar): m_dot x this is the ash stream of the fuel fired."""
+    A_ar = analysis.dry["A"] * (1.0 - analysis.M_ar)
+    return A_ar / (1.0 - A_ar)
 
 
 def volatile_share(analysis):

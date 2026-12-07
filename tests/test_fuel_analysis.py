@@ -34,6 +34,7 @@ from chemistry.fuel import (
 )
 from physics.physics import (
     FUEL_ANALYSIS_PATH,
+    FUEL_ASH_RATIO,
     FUEL_COMPOSITION,
     FUEL_LHV,
     check_fuel_analysis,
@@ -84,6 +85,10 @@ class EcosRegressionTest(unittest.TestCase):
     def test_lhv_is_unchanged(self):
         old = ((1.0 - self.M - self.A) * 34.13e6 - 2.442e6 * self.M) / (1.0 - self.A)
         self.assertAlmostEqual(FUEL_LHV / old, 1.0, delta=1e-13)
+
+    def test_ash_per_kg_of_the_ash_free_fuel(self):
+        # 0.78 % ash ar against the 99.22 % that burns
+        self.assertAlmostEqual(FUEL_ASH_RATIO, self.A / (1.0 - self.A), places=14)
 
     def test_volatile_share_is_vm_over_vm_plus_fc(self):
         # 28.80 / (28.80 + 68.05); the config held it rounded, 0.2974

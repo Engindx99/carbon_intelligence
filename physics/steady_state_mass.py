@@ -28,6 +28,13 @@ class SteadyStateMassFlow:
     m_dot_air_kiln: float = 0.0
     m_dot_air_calciner: float = 0.0
 
+    # The fuel's ash (physics.FUEL_ASH_RATIO): m_dot_fuel is
+    # ash-free and all of it goes to the gas; the ash goes to the
+    # solids, the calciner fuel's into the calciner's meal and the
+    # kiln burner's into the clinker at the kiln outlet.
+    m_dot_ash_kiln: float = 0.0
+    m_dot_ash_calciner: float = 0.0
+
     # ======================================================
     # SOLID STREAM
     # ======================================================
@@ -39,6 +46,7 @@ class SteadyStateMassFlow:
     m_dot_s_transition_in: float = 0.0
     m_dot_s_transition: float = 0.0
     m_dot_s_burning: float = 0.0
+    m_dot_s_burning_out: float = 0.0
     m_dot_s_cooler: float = 0.0
     m_dot_clinker: float = 0.0
 
@@ -120,6 +128,9 @@ class SteadyStateMassFlow:
         The CO2 leaves the bed and joins the kiln gas, so it
         both REDUCES the clinker leaving to the cooler and
         INCREASES the gas handed to the transition zone.
+
+        The cooler receives the kiln's outlet plus the kiln
+        burner's ash (m_dot_ash_kiln).
         """
 
         self.m_dot_CO2_generated_burning = float(
@@ -131,10 +142,15 @@ class SteadyStateMassFlow:
             + self.m_dot_CO2_generated_burning
         )
 
-        self.m_dot_s_cooler = (
+        self.m_dot_s_burning_out = (
             self.m_dot_s_burning
             - self.m_dot_CO2_generated_burning
             - self.m_dot_stored_burning
+        )
+
+        self.m_dot_s_cooler = (
+            self.m_dot_s_burning_out
+            + self.m_dot_ash_kiln
         )
 
         return self.m_dot_s_cooler
@@ -232,7 +248,8 @@ class SteadyStateMassFlow:
         """
         Global steady-state mass balance:
 
-            raw meal + fuel + primary_air + seal_air + riser_seal_air + air_cooler
+            raw meal + fuel + fuel ash + primary_air + seal_air
+            + riser_seal_air + air_cooler
             -
             clinker - exhaust - vent_air
             = 0
@@ -259,6 +276,8 @@ class SteadyStateMassFlow:
         self.mass_flow_in = (
             self.m_dot_raw_meal
             + self.m_dot_fuel
+            + self.m_dot_ash_kiln
+            + self.m_dot_ash_calciner
             + self.m_dot_primary_air
             + self.m_dot_seal_air
             + self.m_dot_riser_seal_air

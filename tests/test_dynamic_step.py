@@ -116,10 +116,13 @@ class DynamicStepTest(unittest.TestCase):
         # The kiln's parcel trains start from their own steady
         # state, which differs from the steady march's by the two
         # Strang splits (~5e-4 in the clinker species), so a hold
-        # relaxes the plant towards it: 4e-5 K after two steps,
-        # levelling off at ~3e-4 K after 30 min -- inside the
-        # steady solve's own 1e-3 K.
-        self.assertLess(self.hold_drift, 1e-4)
+        # relaxes the plant towards it: 2e-5 - 1e-4 K after two
+        # steps, levelling off at ~3e-4 K after 30 min -- inside the
+        # steady solve's own 1e-3 K. The two-step figure follows
+        # where that solve stopped, not the physics: with the fuel
+        # ash at 0, 1x and 2x it was 3.7e-5, 1.0e-4 and 2.1e-5 K
+        # (8 Dec 2026), all at Ts_transition[2].
+        self.assertLess(self.hold_drift, 2e-4)
         self.assertEqual(self.hold_time, 20.0)
 
     def test_fuel_step_stores_energy(self):
