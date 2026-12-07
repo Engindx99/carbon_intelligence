@@ -1,5 +1,5 @@
 """
-physics.gas_thermo: ideal-gas mixtures of N2, O2, Ar, CO2, H2O from
+physics.gas_thermo: ideal-gas mixtures of N2, O2, Ar, CO2, H2O, SO2 from
 the NIST Shomate fits (Chase 1998).
 
 The species points are the NIST Chemistry WebBook JANAF tables
@@ -29,6 +29,8 @@ NIST_H = {   # T [K]: H - H298.15 [kJ/mol]
     "O2": {600: 9.24, 1000: 22.70, 1700: 47.96, 2500: 78.33},
     "CO2": {400: 4.00, 800: 22.81, 1200: 44.47, 1500: 61.71, 2500: 121.90},
     "H2O": {600: 10.50, 1000: 26.00, 1700: 57.76, 2500: 99.11},
+    # NIST WebBook JANAF table, C7446095, read 7 Dec 2026
+    "SO2": {1000: 34.43, 1500: 62.40},
 }
 
 A17_AIR = {300: 300.19, 1000: 1046.04, 1400: 1515.42, 1600: 1757.57, 2000: 2252.10}

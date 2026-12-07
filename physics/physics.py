@@ -767,7 +767,7 @@ def outlet_face_value(phi, reverse=False):
 # ASH IS LEFT OUT (documented simplification): the twin's fuel is the
 # ash-free 99.22 % of the as-received fuel, so every kg of
 # Fuel_rate_total enters the gas (C -> CO2, H -> H2O, N -> N2,
-# S -> SO2 booked as CO2, moisture -> H2O, fuel O offsets the O2
+# S -> SO2, moisture -> H2O, fuel O offsets the O2
 # demand) and the mass balances need no ash stream. The ash (0.78 %,
 # ~0.04 kg/s) would join the clinker; its mass and heat are below the
 # twin's resolution. FUEL_LHV is per kg of THIS fuel:

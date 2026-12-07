@@ -2,7 +2,7 @@
 Thermal dissociation of the kiln gas: a GasMixture whose enthalpy is
 that of its chemical-equilibrium state (user, 1 Dec 2026).
 
-The twin carries the burnt gas as N2, O2, Ar, CO2 and H2O, complete
+The twin carries the burnt gas as N2, O2, Ar, CO2, H2O and SO2, complete
 combustion products. Above ~2000 K part of the CO2 and H2O is
 dissociated, and the heat that takes is not available as sensible
 heat. An equilibrium check of the burning zone's flame core (Cantera
@@ -26,7 +26,7 @@ reactions' enthalpy at T,
 
 where a, b, c are the moles of CO, H2 and OH per kg. The species
 that are CARRIED (mass balances, the handoff, emissivity) stay the
-frozen five. The dissociation only sets how temperature and enthalpy
+frozen six. The dissociation only sets how temperature and enthalpy
 relate. When the gas cools it recombines and returns the heat, which
 the same function does automatically. Every energy balance closes
 exactly on h_eq, because every row reads h from the same mixture
@@ -39,7 +39,8 @@ atoms included:
     2415 K peak.
   - NO: thermal NO forms kinetically, far slower than the gas's
     residence time near equilibrium. Its effect on T is < 10 K.
-  - SO2 stays booked as CO2, as everywhere in the twin.
+  - SO2 is carried but inert here (it dilutes, n_0 counts it); its
+    dissociation to SO + O is negligible below ~2500 K.
   - The CO, H2 and OH are not radiating species here; the gas
     emissivity reads the frozen CO2 and H2O.
 

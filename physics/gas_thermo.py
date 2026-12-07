@@ -8,15 +8,15 @@ temperature (+6.7 % at 1400 K) -- and the cooler is pure air -- and
 +4..11 % on the plant's flue gases below 800 K, while it is within
 +-3 % on hot flue gas above 1000 K, which is what it was built for.
 
-Here a gas is an ideal mixture of N2, O2, Ar, CO2 and H2O:
+Here a gas is an ideal mixture of N2, O2, Ar, CO2, H2O and SO2:
 
     h(T, w) = sum_i w_i h_i(T),   cp(T, w) = sum_i w_i cp_i(T)
 
 with w the MASS fractions and h_i the NIST Shomate fits (Chase,
 NIST-JANAF Thermochemical Tables, 4th ed., 1998, as served by the
-NIST Chemistry WebBook). SO2 from the fuel sulphur is booked as CO2
-mass: at < 0.5 vol% its Cp difference from CO2 is far below the
-other approximations here.
+NIST Chemistry WebBook). The fuel sulphur burns to SO2 and is carried
+as SO2 (7 Dec 2026; booked as CO2 mass before). Its capture by the
+meal (CaSO4) is not modelled yet: every SO2 made leaves with the gas.
 
 THE MIXTURE IS ONE POLYNOMIAL. Shomate is linear in its
 coefficients, so a mixture's coefficients are the mass-weighted sum
@@ -46,7 +46,7 @@ import numpy as np
 #
 # Each species is a list of (T_upper, (A, B, C, D, E, F - H)); a
 # segment applies below its T_upper, the last one above everything.
-# Below a species' lowest NIST range (N2/O2 100 K, CO2 298 K, H2O
+# Below a species' lowest NIST range (N2/O2 100 K, CO2/SO2 298 K, H2O
 # 500 K) its first segment is extrapolated; the twin's gases do
 # not go below ~290 K, and gas-phase H2O at 290-500 K is a
 # minority species in the preheater exhaust only.
@@ -62,6 +62,7 @@ MOLAR_MASS = {           # kg/mol
     "Ar": 0.039948,
     "CO2": 0.0440095,
     "H2O": 0.01801528,
+    "SO2": 0.0640638,
 }
 
 SPECIES = tuple(MOLAR_MASS)
@@ -88,6 +89,11 @@ _SHOMATE = {
         (1700.0, (30.09200, 6.832514, 6.793435, -2.534480, 0.082139, -250.8810 + 241.8264)),
         (math.inf, (41.96426, 8.622053, -1.499780, 0.098119, -11.15764, -272.1797 + 241.8264)),
     ],
+    # NIST WebBook, C7446095 (Chase 1998), read 7 Dec 2026
+    "SO2": [
+        (1200.0, (21.43049, 74.35094, -57.75217, 16.35534, 0.086731, -305.7688 + 296.8422)),
+        (math.inf, (57.48188, 1.009328, -0.076290, 0.005174, -4.045401, -324.4140 + 296.8422)),
+    ],
 }
 
 # Dry air by mass (N2 78.08, O2 20.95, Ar 0.93, CO2 0.04 vol%).
@@ -97,6 +103,7 @@ AIR = {
     "Ar": 0.0129,
     "CO2": 0.0005,
     "H2O": 0.0,
+    "SO2": 0.0,
 }
 
 T_REF = 298.15
@@ -294,7 +301,7 @@ def burn_in(flows, m_dot_fuel, fuel_composition):
     `flows` (a species dict) -- the calciner burns its fuel in kiln
     gas plus tertiary air, not in fresh air.
 
-    C -> CO2, H -> H2O, S -> SO2 (booked as CO2 mass), N -> N2, the
+    C -> CO2, H -> H2O, S -> SO2, N -> N2, the
     fuel's moisture ("H2O") -> H2O vapour, fuel O offsets the O2
     demand. Mass is conserved: the result sums to the gas plus
     m_dot_fuel times the composition's sum (1 for the twin's ash-free
@@ -305,6 +312,7 @@ def burn_in(flows, m_dot_fuel, fuel_composition):
 
     # Element molar masses; the product masses are built from the
     # SAME ones, so the burn conserves mass to the last bit.
+    # (S + 2 O = 0.064063, MOLAR_MASS["SO2"] to 1e-5 relative.)
     M_C, M_H, M_S, M_O = 0.012011, 0.001008, 0.032065, 0.015999
 
     C = m_fuel * fuel_composition["C"]
@@ -327,7 +335,8 @@ def burn_in(flows, m_dot_fuel, fuel_composition):
         )
 
     flows["O2"] -= O2_demand
-    flows["CO2"] += m_CO2 + m_SO2
+    flows["CO2"] += m_CO2
+    flows["SO2"] += m_SO2
     flows["H2O"] += m_H2O + m_fuel * fuel_composition.get("H2O", 0.0)
     flows["N2"] += m_fuel * fuel_composition.get("N", 0.0)
 

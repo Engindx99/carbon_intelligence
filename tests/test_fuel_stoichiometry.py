@@ -36,7 +36,9 @@ class FuelStoichiometryTest(unittest.TestCase):
         m_CO2, m_H2O = fuel_combustion_products(1.0)
         m_SO2 = FUEL_COMPOSITION["S"] / M_S * (M_S + 2.0 * 0.015999)
         # kiln_closures keeps its own C and CO2 molar masses (2e-5 apart)
-        self.assertAlmostEqual((out["CO2"] - gas["CO2"] - m_SO2) / m_CO2, 1.0, delta=1e-4)
+        self.assertAlmostEqual((out["CO2"] - gas["CO2"]) / m_CO2, 1.0, delta=1e-4)
+        # the sulphur leaves as SO2, not booked as CO2 (7 Dec 2026)
+        self.assertAlmostEqual(out["SO2"] / m_SO2, 1.0, delta=1e-12)
         self.assertAlmostEqual((out["H2O"] - gas["H2O"]) / m_H2O, 1.0, delta=1e-4)
 
     def test_the_sized_air_leaves_the_stack_o2_dry(self):
