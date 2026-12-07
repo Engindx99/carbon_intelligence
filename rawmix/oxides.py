@@ -28,6 +28,32 @@ OXIDES = MAJOR_OXIDES + MINOR_OXIDES
 
 BASES = ("ar", "d", "ign")
 
+# Standard atomic weights [g/mol], IUPAC abridged values (CIAAW 2021):
+# the same numbers reporter/diagnostics.py builds its species from,
+# kept here so rawmix imports nothing of the twin.
+# tests/test_raw_mix.py checks the molar masses below against
+# chemistry.thermo_data's to 1e-4.
+_A = {
+    "Ca": 40.078, "Si": 28.085, "Al": 26.982, "Fe": 55.845,
+    "C": 12.011, "O": 15.999, "H": 1.008,
+}
+
+# Molar masses [kg/mol] of the oxides and phases the moduli and the
+# Bogue calculation use.
+MOLAR_MASS = {
+    "CaO": (_A["Ca"] + _A["O"]) * 1e-3,
+    "SiO2": (_A["Si"] + 2 * _A["O"]) * 1e-3,
+    "Al2O3": (2 * _A["Al"] + 3 * _A["O"]) * 1e-3,
+    "Fe2O3": (2 * _A["Fe"] + 3 * _A["O"]) * 1e-3,
+    "CO2": (_A["C"] + 2 * _A["O"]) * 1e-3,
+    "H2O": (2 * _A["H"] + _A["O"]) * 1e-3,
+}
+MOLAR_MASS["CaCO3"] = MOLAR_MASS["CaO"] + MOLAR_MASS["CO2"]
+MOLAR_MASS["C2S"] = 2 * MOLAR_MASS["CaO"] + MOLAR_MASS["SiO2"]
+MOLAR_MASS["C3S"] = 3 * MOLAR_MASS["CaO"] + MOLAR_MASS["SiO2"]
+MOLAR_MASS["C3A"] = 3 * MOLAR_MASS["CaO"] + MOLAR_MASS["Al2O3"]
+MOLAR_MASS["C4AF"] = 4 * MOLAR_MASS["CaO"] + MOLAR_MASS["Al2O3"] + MOLAR_MASS["Fe2O3"]
+
 # Units accepted for a fraction: factor to kg/kg.
 FRACTION_UNITS = {"%": 1.0e-2, "kg/kg": 1.0, "mg/kg": 1.0e-6}
 
