@@ -156,6 +156,7 @@ class AliteModel(ReactionBase):
         state.Alite_Q_sink = np.sum(
             self.heat_sink(
                 reacted,
+                state.Ts_burning,
             )
         )
 
@@ -197,4 +198,4 @@ class AliteModel(ReactionBase):
         flow["CaO"] -= reacted * self.CaO_required
         flow["C3S"] += reacted * self.C3S_produced
 
-        return float(self.heat_sink(reacted))
+        return float(self.heat_sink(reacted, T))

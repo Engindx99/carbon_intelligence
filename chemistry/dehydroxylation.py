@@ -3,6 +3,7 @@ import math
 import numpy as np
 
 from chemistry.base import ReactionBase
+from physics.gas_thermo import H2O_GAS
 from chemistry.phases import get_cell_solid_flow
 from chemistry.phases import set_cell_solid_flow
 from chemistry.composition import RAW_MEAL_COMPOSITION
@@ -95,6 +96,9 @@ class DehydroxylationModel(ReactionBase):
         # ratio never enters.
         self.product_ratio = 1.0
 
+        # The water joins the gas as vapour (effective_enthalpy).
+        self.released_gas = (H2O_GAS, self.product_ratio)
+
         # ================= TEMPERATURE =================
         #
         # NOT USED by the rate any more (reaction_rate below is
@@ -182,7 +186,7 @@ class DehydroxylationModel(ReactionBase):
         flow["Bound_H2O"] -= reacted
 
         return (
-            float(self.heat_sink(reacted)),
+            float(self.heat_sink(reacted, T)),
             reacted * self.product_ratio,
         )
 
@@ -240,7 +244,8 @@ class DehydroxylationModel(ReactionBase):
         # ======================================================
         state.Dehydroxylation_Q_sink = np.sum(
             self.heat_sink(
-                reacted
+                reacted,
+                state.Ts_calciner,
             )
         )
 
@@ -422,7 +427,7 @@ class DehydroxylationModel(ReactionBase):
 
             reaction_heat_cells[i] = (
                 m_reacted
-                * self.deltaH
+                * self.effective_enthalpy(T_i)
             )
 
             reaction_heat_slope_cells[i] = (

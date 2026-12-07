@@ -201,14 +201,20 @@ class HeatDerivativeTest(unittest.TestCase):
             # the finite difference are legitimately zero.
             dt = 1.0 / float(self.model.reaction_rate(T))
 
-            def heat(t, dt=dt):
+            # The analytic slope takes the reaction enthalpy at the
+            # iterate as given (chemistry/base.py: its Kirchhoff
+            # q'(T) term only shapes the path), so the difference
+            # holds it fixed too.
+            q_T = self.model.effective_enthalpy(T)
+
+            def heat(t, dt=dt, q_T=q_T):
                 return (
                     self.model.reacted_mass(
                         available,
                         float(self.model.reaction_rate(t)),
                         dt,
                     )
-                    * self.model.deltaH
+                    * q_T
                 )
 
             analytic = self.model.reaction_heat_derivative(

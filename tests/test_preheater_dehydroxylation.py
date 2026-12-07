@@ -106,10 +106,21 @@ class PreheaterReleaseTest(unittest.TestCase):
             float(np.sum(state.Preheater_Q_sink_cells)),
             places=6,
         )
+        # Each stage's release at that stage's own temperature
+        # (Kirchhoff): the solid marches N-1 -> 0, so a stage
+        # releases what it received less what it passes on.
+        bound = np.asarray(flows.solids.Bound_H2O, dtype=float)
+        upstream = np.append(bound[1:], feed["Bound_H2O"])
+        expected = sum(
+            (upstream[i] - bound[i])
+            * chem.dehydroxylation.effective_enthalpy(state.Ts_preheater[i])
+            for i in range(bound.size)
+        )
+        self.assertAlmostEqual(float(np.sum(upstream - bound)), released, places=12)
         self.assertAlmostEqual(
             state.Dehydroxylation_Q_sink_preheater,
-            released * chem.dehydroxylation.deltaH,
-            delta=1e-6 * state.Dehydroxylation_Q_sink_preheater,
+            expected,
+            delta=1e-9 * abs(expected),
         )
 
 

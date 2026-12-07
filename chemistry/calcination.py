@@ -8,6 +8,7 @@ from chemistry.phases import set_cell_solid_flow
 from chemistry.composition import RAW_MEAL_COMPOSITION
 from physics.gas_thermo import MOLAR_MASS
 from physics.gas_thermo import SPECIES
+from physics.gas_thermo import CO2_GAS
 
 
 class CalcinationModel(ReactionBase):
@@ -59,6 +60,9 @@ class CalcinationModel(ReactionBase):
 
         self.CaO_ratio = 56.08 / 100.09
         self.CO2_ratio = 44.01 / 100.09
+
+        # The CO2 leaves the bed into the gas (effective_enthalpy).
+        self.released_gas = (CO2_GAS, self.CO2_ratio)
 
         # ======================================================
         # TEMPERATURE WINDOW -- SUPERSEDED
@@ -586,7 +590,7 @@ class CalcinationModel(ReactionBase):
         # The CO2 does NOT go into flow[]: it is no longer part
         # of the solid stream. The caller books it into the gas.
         return (
-            float(self.heat_sink(reacted)),
+            float(self.heat_sink(reacted, T)),
             reacted * self.CO2_ratio,
         )
 
@@ -855,7 +859,7 @@ class CalcinationModel(ReactionBase):
 
             reaction_heat_cells[i] = (
                 m_reacted
-                * self.deltaH
+                * self.effective_enthalpy(T_i)
             )
 
             # Slope of that heat with respect to this cell's

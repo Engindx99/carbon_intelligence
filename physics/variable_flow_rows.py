@@ -240,8 +240,12 @@ def apply_gas_energy_balance(
 # enthalpy h_gas(Ts_i), and the gas row adds exactly the same
 # term with the opposite sign, so the two cancel when the zone
 # balance is summed and no arbitrary transfer term is needed.
-# The reaction enthalpy stays on the solid at T_ref, where
-# chemistry.calcination.deltaH is defined.
+# The reaction heat stays on the solid, as
+# ReactionBase.effective_enthalpy(Ts): the Kirchhoff dH_r(Ts)
+# less the nu (h_gas - h_solid) this term and the bed's lumped
+# h_solid already account, so row + sink = dH_r(Ts) at the
+# converged state (the sink's Ts is the chemistry pass's, this
+# term's the current iterate's; they meet at the fixed point).
 #
 # h_gas(Ts) is nonlinear in Ts, so it is linearised at the
 # current iterate the same way the gas row linearises its own

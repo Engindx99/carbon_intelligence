@@ -84,7 +84,7 @@ class TransitionTrainTest(unittest.TestCase):
         for T in T_TRANSITION:
             k = float(self.calcination.reaction_rate(T))
             out = CaCO3 * math.exp(-k * tau)
-            Q.append((CaCO3 - out) * self.calcination.deltaH)
+            Q.append((CaCO3 - out) * self.calcination.effective_enthalpy(T))
             CO2.append((CaCO3 - out) * self.calcination.CO2_ratio)
             CaCO3 = out
 

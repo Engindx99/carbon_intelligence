@@ -478,6 +478,13 @@ REACTIONS = {
 }
 
 
+def reaction_state_limit(name):
+    """The highest temperature [K] all of a reaction's species can
+    exist at (its T_state caps), inf when none is capped."""
+    _, _, *cap = REACTIONS[name]
+    return min(cap[0].values()) if cap else math.inf
+
+
 def reaction_enthalpy_per_kg(name, T):
     """Kirchhoff dH_r(T) [J per kg of the reaction's basis species]."""
     stoich, basis, *cap = REACTIONS[name]
@@ -487,6 +494,6 @@ def reaction_enthalpy_per_kg(name, T):
 
 __all__ = [
     "R_GAS", "T_REF", "SPECIES", "GASES", "REACTIONS",
-    "H", "S", "molar_mass",
+    "H", "S", "molar_mass", "reaction_state_limit",
     "reaction_enthalpy", "reaction_gibbs", "reaction_enthalpy_per_kg",
 ]

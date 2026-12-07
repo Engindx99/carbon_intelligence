@@ -248,12 +248,14 @@ class SlopeChoiceTest(unittest.TestCase):
                 float(self.model.reaction_rate(T)),
                 dt,
             )
-            * self.model.deltaH
+            * self.model.effective_enthalpy(T)
         )
 
         # The reaction really is saturated here, otherwise this
         # test is not testing what it claims to.
-        self.assertGreater(heat, 0.99 * available * self.model.deltaH)
+        self.assertGreater(
+            heat, 0.99 * available * self.model.effective_enthalpy(T)
+        )
 
         self.assertLess(tangent, 1.0e-6 * slope)
 
@@ -348,7 +350,10 @@ class CellFixedPointTest(unittest.TestCase):
 
         # What full conversion would cost, and therefore what
         # "starved" and "rich" mean here.
-        self.Q_full = self.available * self.model.deltaH
+        self.Q_full = (
+            self.available
+            * self.model.effective_enthalpy(self.T_hot_start)
+        )
 
     def heat(self, T):
 
@@ -358,7 +363,7 @@ class CellFixedPointTest(unittest.TestCase):
                 float(self.model.reaction_rate(T)),
                 self.tau,
             )
-            * self.model.deltaH
+            * self.model.effective_enthalpy(T)
         )
 
     def solve_cell(self, T_in, Q_supply, T_start, use_chord, passes=60):

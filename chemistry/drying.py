@@ -1,6 +1,7 @@
 import numpy as np
 
 from chemistry.base import ReactionBase
+from physics.gas_thermo import H2O_GAS
 
 
 class DryingModel(ReactionBase):
@@ -19,6 +20,10 @@ class DryingModel(ReactionBase):
         # -285.830 kJ/mol (NIST) = 44.00 kJ/mol = 2.4426e6 J/kg.
         # Was 2.26e6, the latent heat at 373 K, used at 298.15 K.
         self.use_thermochemistry("drying")
+
+        # The vapour joins the gas (effective_enthalpy): 1 kg per
+        # kg of water evaporated.
+        self.released_gas = (H2O_GAS, 1.0)
 
         # ================= TEMPERATURE =================
         self.T_start = 300.0
@@ -70,7 +75,8 @@ class DryingModel(ReactionBase):
         # ======================================================
 
         state.Drying_Q_sink_cells = self.heat_sink(
-            reacted
+            reacted,
+            state.Ts_preheater,
         )
 
         state.Drying_Q_sink = float(
@@ -105,4 +111,4 @@ class DryingModel(ReactionBase):
 
         flow["H2O"] -= evaporated
 
-        return float(self.heat_sink(evaporated)), evaporated
+        return float(self.heat_sink(evaporated, T)), evaporated

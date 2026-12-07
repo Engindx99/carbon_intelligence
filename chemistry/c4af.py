@@ -145,6 +145,7 @@ class C4AFModel(ReactionBase):
         state.C4AF_Q_sink = np.sum(
             self.heat_sink(
                 reacted,
+                state.Ts_burning,
             )
         )
 
@@ -188,4 +189,4 @@ class C4AFModel(ReactionBase):
         flow["Fe2O3"] -= reacted * self.Fe2O3_required
         flow["C4AF"] += reacted * self.C4AF_produced
 
-        return float(self.heat_sink(reacted))
+        return float(self.heat_sink(reacted, T))

@@ -51,7 +51,7 @@ def compute_cell_calcination(transition, Ts_cell, m_CaCO3_in_cell, dz, u_s):
 
     Q_calcination_cell = (
         m_CaCO3_reacted_cell
-        * transition.chemistry.deltaH
+        * transition.chemistry.effective_enthalpy(T_reaction)
     )
 
     # dQ/dTs for this cell, returned from the same place as the

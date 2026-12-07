@@ -4,6 +4,8 @@ import numpy as np
 
 from chemistry.thermo_data import T_REF
 from chemistry.thermo_data import reaction_enthalpy_per_kg
+from chemistry.thermo_data import reaction_state_limit
+from physics.physics import h_solid
 
 
 R_GAS = 8.314
@@ -85,6 +87,12 @@ class ReactionBase:
         # data in chemistry.thermo_data rather than a typed constant.
         self.deltaH = None
         self.thermo_reaction = None
+        self.T_state_limit = math.inf
+
+        # (gas_thermo.GasMixture, kg of it per kg basis) for a
+        # reaction that sends gas out of the bed; see
+        # effective_enthalpy. None for the solid-solid reactions.
+        self.released_gas = None
 
         # ================= TEMPERATURE =================
         self.T_start = 300.0
@@ -104,6 +112,7 @@ class ReactionBase:
 
         self.thermo_reaction = name
         self.deltaH = reaction_enthalpy_per_kg(name, T_REF)
+        self.T_state_limit = reaction_state_limit(name)
 
 
     def reaction_enthalpy(self, T):
@@ -117,6 +126,102 @@ class ReactionBase:
             )
 
         return reaction_enthalpy_per_kg(self.thermo_reaction, float(T))
+
+
+    # ======================================================
+    # THE HEAT A CELL'S SOLID ROW SINKS [J/kg basis]
+    #
+    # The twin carries the bed's enthalpy as ONE curve per kg,
+    # physics.h_solid, whatever the bed is made of (13 Oct 2026),
+    # and the gas a reaction releases leaves the bed at the bed
+    # temperature carrying its own gas enthalpy (the
+    # dm_gas h_gas(Ts) term of physics.variable_flow_rows; the
+    # preheater books the vapour at h_solid and its gas mixture
+    # rates it as H2O, the same difference). Per kg of basis
+    # reacted at T, a cell's flows therefore already account
+    #
+    #   nu (h_gas(T) - h_solid(T))
+    #
+    # of enthalpy change, nu the kg of gas per kg basis: the
+    # products' gas is booked at h_gas where the reactant was at
+    # h_solid. For the cell to take up exactly the Kirchhoff
+    # reaction enthalpy dH_r(T) at T -- reactants and products
+    # all at T -- the sink is the rest:
+    #
+    #   q(T) = dH_r(T) - nu (h_gas(T) - h_solid(T))
+    #
+    # Summed with the flows that is dH_r(T), so the zone
+    # balances close on the real reaction heat at the real
+    # temperature -- exactly at the converged state; while a zone
+    # iterates, its rows rate the gas at the current iterate and
+    # the sink at the chemistry pass's temperature, and the two
+    # meet at the fixed point. With the old constant sink at 298.15 K the
+    # same sum was dH_r(298) + nu (h_gas - h_solid), which put
+    # ~14 kJ/mol too much into calcination at 1100 K (the
+    # lumped Cp is wrong for CaCO3 and CaO, and the gas Cp is
+    # not the solid's).
+    #
+    # A REACTANT THAT CANNOT EXIST ABOVE T_lim (drying: liquid
+    # water, 373.15 K at ~1 atm) reacts at T_lim, however hot the
+    # bed: the water boils there and its vapour is then carried to
+    # T as gas. The bed rows, though, price the free water on the
+    # lumped h_solid up to the bed's T, which no liquid did; the
+    # sink must take that back. Per kg, with the boiling at T_lim
+    # and the vapour carried from T_lim to T,
+    #
+    #   q(T) = [H_g(T) - H_l(T_lim)] - (h_gas(T) - h_solid(T))
+    #          - (h_solid(T) - h_solid(T_lim))  =  q(T_lim)
+    #
+    # since H_g(T) - h_gas(T) is H_g(298.15) for one H2O dataset
+    # (thermo_data and gas_thermo both read NIST's). So above T_lim
+    # the sink is simply its value at T_lim.
+    #
+    # The solid-solid reactions release nothing, so q = dH_r(T).
+    # What this does NOT fix is the bed's own sensible heat: the
+    # lumped Cp still prices CaCO3, CaO and the clinker alike,
+    # which is the species-resolved solid enthalpy's job (Faz A
+    # of the Kirchhoff plan).
+    #
+    # Memoised on the exact temperature: the parcel trains and the
+    # sub-steps of a cell ask for the same T many times, and one
+    # evaluation (several species' H, h_gas, h_solid) costs ~40 us.
+    # The cache holds a pure function of T, so it cannot go stale;
+    # it is dropped whole when full.
+    # ======================================================
+    _Q_CACHE_SIZE = 8192
+
+    def effective_enthalpy(self, T):
+
+        T = float(T)
+
+        cache = self.__dict__.setdefault("_q_cache", {})
+        q = cache.get(T)
+        if q is not None:
+            return q
+
+        Tq = min(T, self.T_state_limit)
+
+        q = self.reaction_enthalpy(Tq)
+
+        if self.released_gas is not None:
+            gas, nu = self.released_gas
+            q -= nu * (gas.h(Tq, T_REF) - h_solid(Tq, T_REF))
+
+        if len(cache) >= self._Q_CACHE_SIZE:
+            cache.clear()
+        cache[T] = q
+
+        return q
+
+
+    def _effective_enthalpy_array(self, T):
+
+        T = np.asarray(T, dtype=float)
+
+        if T.ndim == 0:
+            return self.effective_enthalpy(float(T))
+
+        return np.vectorize(self.effective_enthalpy, otypes=[float])(T)
 
 
     # ======================================================
@@ -353,13 +458,19 @@ class ReactionBase:
     #
     # that apply_solid_energy_balance moves to the diagonal.
     #
-    # Q = available (1 - exp(-k dt)) deltaH, and `available` is
+    # Q = available (1 - exp(-k dt)) q(T), q = effective_enthalpy,
+    # and `available` is
     # held FIXED here: it is the flow entering the cell, set by
     # the cells upstream. Differentiating it as well would add
     # the lower-triangular part of the Jacobian, which is not
     # the stiff term and would change the matrix sparsity.
     #
-    #   dQ/dT = available dt exp(-k dt) deltaH dk/dT
+    #   dQ/dT = available dt exp(-k dt) q(T) dk/dT
+    #
+    # The q'(T) (1 - exp(-k dt)) term -- the Kirchhoff dCp -- is
+    # left out: it is ~1e-4 of the Arrhenius term per K, and S
+    # only shapes the PATH to the fixed point, never the answer
+    # (see reaction_heat_slope).
     #
     # Non-negative whenever available and dt are, since
     # dk/dT >= 0.
@@ -396,7 +507,7 @@ class ReactionBase:
                 available
                 * dt
                 * math.exp(-rate * dt)
-                * self.deltaH
+                * self.effective_enthalpy(T)
                 * slope
             )
 
@@ -413,7 +524,7 @@ class ReactionBase:
             np.maximum(available, 0.0)
             * np.maximum(dt, 0.0)
             * np.exp(-rate * np.maximum(dt, 0.0))
-            * self.deltaH
+            * self._effective_enthalpy_array(T)
             # Clamped for the same reason the scalar path returns
             # 0.0 on a non-positive slope: a negative value on the
             # solid row's diagonal would REMOVE diagonal dominance
@@ -561,7 +672,7 @@ class ReactionBase:
 
         heat = (
             self.reacted_mass(available, rate, dt)
-            * self.deltaH
+            * self.effective_enthalpy(T)
         )
 
         chord = heat / span
@@ -651,21 +762,28 @@ class ReactionBase:
 
 
     # ======================================================
-    # REACTION HEAT
+    # REACTION HEAT [W, or J per step for the inventory forms]
+    #
+    # `T` is the temperature the reaction ran at -- the one its
+    # rate was evaluated at -- scalar, or one per element of
+    # `reacted`. It is required: the heat of a reaction is a
+    # function of where it happens (effective_enthalpy).
     # ======================================================
     def heat_sink(
         self,
         reacted,
+        T,
     ):
 
         self.validate_parameters()
 
-
-        heat = (
-            reacted
-            *
-            self.deltaH
-        )
+        if isinstance(reacted, float) and np.ndim(T) == 0:
+            heat = reacted * self.effective_enthalpy(float(T))
+        else:
+            heat = (
+                np.asarray(reacted, dtype=float)
+                * self._effective_enthalpy_array(T)
+            )
 
 
         # A scalar takes math.isfinite: the same check without

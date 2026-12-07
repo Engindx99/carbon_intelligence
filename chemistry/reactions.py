@@ -299,7 +299,7 @@ class ChemistryModel:
                 reacted = belite.jander_reacted(flow, k, tau)
 
                 reacted_cells[i] = reacted
-                Q_cells[i] = float(belite.heat_sink(reacted))
+                Q_cells[i] = float(belite.heat_sink(reacted, float(T[i])))
 
                 cumulative += reacted
 

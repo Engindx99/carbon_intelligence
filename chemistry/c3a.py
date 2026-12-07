@@ -121,6 +121,7 @@ class C3AModel(ReactionBase):
         state.C3A_Q_sink = np.sum(
             self.heat_sink(
                 reacted,
+                state.Ts_burning,
             )
         )
 
@@ -162,4 +163,4 @@ class C3AModel(ReactionBase):
         flow["CaO"] -= reacted * self.CaO_required
         flow["C3A"] += reacted * self.C3A_produced
 
-        return float(self.heat_sink(reacted))
+        return float(self.heat_sink(reacted, T))

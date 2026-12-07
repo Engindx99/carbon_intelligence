@@ -258,6 +258,16 @@ class Burning:
             298.15
         )
 
+        # The reaction sinks (ReactionBase.effective_enthalpy) are
+        # written against enthalpies on the 298.15 K datum; another
+        # T_ref here would make the bed's sensible heat and the
+        # reaction heat disagree.
+        if self.T_ref != 298.15:
+            raise ValueError(
+                f"burning T_ref must be 298.15 K (the thermochemistry "
+                f"datum), got {self.T_ref}"
+            )
+
         self.T_amb = op.get(
             "T_amb",
             300.0

@@ -251,7 +251,7 @@ class BeliteModel(ReactionBase):
             arrays["CaO"][i] -= reacted * self.CaO_required
             arrays["C2S"][i] += reacted * self.C2S_produced
 
-            Q += float(self.heat_sink(reacted))
+            Q += float(self.heat_sink(reacted, float(T)))
 
         for sp, arr in arrays.items():
             old = getattr(solids, sp)
@@ -287,4 +287,4 @@ class BeliteModel(ReactionBase):
         flow["CaO"] -= reacted * self.CaO_required
         flow["C2S"] += reacted * self.C2S_produced
 
-        return float(self.heat_sink(reacted))
+        return float(self.heat_sink(reacted, T))

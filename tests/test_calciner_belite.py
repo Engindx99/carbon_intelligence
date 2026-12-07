@@ -61,8 +61,12 @@ class TheMarchIsTheJanderIntegralTest(unittest.TestCase):
         )
         reacted = float(np.sum(state.Calciner_belite_SiO2_reacted_cells))
         self.assertLess(state.Calciner_belite_Q_sink, 0.0)
+        # Every cell is at 1150 K, so the heat is the reacted mass
+        # times the reaction enthalpy THERE (Kirchhoff), not at 298 K.
         self.assertAlmostEqual(
-            state.Calciner_belite_Q_sink, reacted * chem.belite.deltaH, places=3
+            state.Calciner_belite_Q_sink,
+            reacted * chem.belite.effective_enthalpy(1150.0),
+            places=3,
         )
 
     def test_no_inlet_flow_forms_nothing(self):

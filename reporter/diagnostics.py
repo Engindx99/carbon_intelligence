@@ -102,7 +102,17 @@ ELEMENT_MASS = {"Ca": A_Ca, "Si": A_Si, "Al": A_Al, "Fe": A_Fe}
 # ======================================================
 # Calcination enthalpy, read from the reaction that owns it rather
 # than restated here, so D11 can never drift from the chemistry.
-DH_CALCINATION = CalcinationModel().deltaH
+# The calcination heat per kg CaCO3 at the plateau temperature for the
+# representative 0.25 atm of CO2 (~1088 K), where the meal calcines:
+# the Kirchhoff value the solid rows sink there, not the 298.15 K one.
+# Like for like with the zones' sinks it compares to; real cells
+# calcine somewhat hotter (~1103 K in the calciner, more in the kiln),
+# where q is ~250 J/kg/K lower, so a fully calcined plant still shows
+# a floor of ~0.1-0.2 MW here.
+_CALCINATION = CalcinationModel()
+DH_CALCINATION = _CALCINATION.effective_enthalpy(
+    _CALCINATION.equilibrium_temperature(_CALCINATION.co2_partial_pressure)
+)
 
 # Petcoke LHV as pyroprocess/{burning,precalciner}/combustion.py fire it.
 from physics.physics import FUEL_LHV  # noqa: E402  (ECOS 2023 petcoke, ash-free)
@@ -1578,7 +1588,10 @@ def calciner_energy_budget(twin):
 
     target = ILC_CALCINATION_BAND[0]
     extra_CaCO3 = max(0.0, CaCO3 - (1.0 - target) * CaCO3_eq)
-    extra_heat = extra_CaCO3 * model.deltaH
+    # The whole reaction heat the extra calcination costs: the
+    # Kirchhoff dH_r, i.e. the solid row's sink AND the
+    # nu (h_gas - h_solid) its flows carry.
+    extra_heat = extra_CaCO3 * model.reaction_enthalpy(T_eq)
 
     m_fuel = g("m_dot_fuel_calciner")
     heat_per_kg = g("Q_calciner") / m_fuel if m_fuel > 0.0 else 0.0
