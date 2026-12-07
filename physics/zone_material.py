@@ -25,6 +25,7 @@ def build_zone_material(N, cell):
             C3S=cell("C3S"),
             C3A=cell("C3A"),
             C4AF=cell("C4AF"),
+            Minor=cell("Minor"),
         ),
         gases=GasPhases(
             CO2=np.zeros(N, dtype=float),

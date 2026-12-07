@@ -28,8 +28,8 @@ SIMPLIFICATIONS (documented, not hidden):
   - The minor oxides are inert (MgO, alkalis, SO3, ...): no reactions,
     no volatile cycle, their sensible heat carried with the bulk solid.
 
-Until the twin has a Minor species, chemistry.composition refuses a
-meal that carries one.
+The Minor mass enters the twin as the inert SolidPhases.Minor (7 Dec
+2026) and leaves in the clinker.
 """
 from pathlib import Path
 import warnings
@@ -43,11 +43,10 @@ from rawmix.solve import solve_exact, solve_lp, solve_nearest
 
 RAW_MIX_CONFIG = Path(__file__).resolve().parents[1] / "configs" / "raw_mix.yaml"
 
-# The twin's solid species, in chemistry.phases.SolidPhases order,
-# and Minor, which joins them in a later step.
+# The twin's solid species, in chemistry.phases.SolidPhases order.
 TWIN_SPECIES = (
     "H2O", "Bound_H2O", "CaCO3", "CaO", "SiO2", "Al2O3", "Fe2O3",
-    "C2S", "C3S", "C3A", "C4AF",
+    "C2S", "C3S", "C3A", "C4AF", "Minor",
 )
 
 MgO_WARNING = 0.02     # kg/kg dry meal

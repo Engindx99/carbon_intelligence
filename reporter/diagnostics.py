@@ -81,6 +81,11 @@ SOLID_SPECIES = {
     # H2O and Bound_H2O carry none of the four tracked elements.
     "H2O": (2 * A_H + A_O, 0, 0, 0, 0),
     "Bound_H2O": (2 * A_H + A_O, 0, 0, 0, 0),
+    # The inert minor oxides (chemistry.phases.SolidPhases.Minor): no
+    # one formula, so no molar mass; none of the four elements is
+    # counted in them (their Ca, Si, Al, Fe in the analysis remainder
+    # are not resolved).
+    "Minor": (float("nan"), 0, 0, 0, 0),
 }
 
 ELEMENTS = ("Ca", "Si", "Al", "Fe")

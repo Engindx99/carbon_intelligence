@@ -15,6 +15,7 @@ import numpy as np
 from chemistry import thermo_data
 from chemistry.alite import lime_budget
 from chemistry.composition import RAW_MEAL_COMPOSITION as MEAL
+from chemistry.phases import SolidPhases
 from rawmix.analysis import RawMaterialAnalysisWarning, load_raw_materials
 from rawmix.moduli import (
     bogue,
@@ -307,6 +308,7 @@ NOMINAL_KG = {
     "H2O": 1000, "Bound_H2O": 2000, "CaCO3": 73000, "CaO": 0.0,
     "SiO2": 13000, "Al2O3": 4000, "Fe2O3": 3000,
     "C2S": 0.0, "C3S": 0.0, "C3A": 0.0, "C4AF": 0.0,
+    "Minor": 0.0,      # SolidPhases.Minor (7 Dec 2026): the nominal meal has none
 }
 
 
@@ -333,6 +335,8 @@ class ToTwinTest(unittest.TestCase):
     def test_nominal_is_the_old_meal(self):
         total = sum(NOMINAL_KG.values())
         self.assertEqual(list(MEAL), list(NOMINAL_KG))
+        # and in SolidPhases' order, so raw_meal_solid_flow takes it whole
+        self.assertEqual(list(MEAL), [f.name for f in dataclasses.fields(SolidPhases)])
         self.assertAlmostEqual(sum(MEAL.values()), 1.0, places=15)
         for k, kg in NOMINAL_KG.items():
             with self.subTest(k):

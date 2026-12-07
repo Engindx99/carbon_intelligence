@@ -18,16 +18,6 @@
 # ======================================================
 from rawmix.to_twin import design_raw_meal
 
-_species, RAW_MEAL_DESIGN = design_raw_meal()
-
-# The twin has no Minor species yet: a meal that carries minor oxides
-# (or an analysis remainder) would lose that mass at the preheater
-# inlet. Refused rather than renormalised.
-if _species.pop("Minor") > 0.0:
-    raise ValueError(
-        "raw meal: it carries minor oxides, which the twin cannot hold "
-        "until SolidPhases has a Minor species; use mode: nominal in "
-        "configs/raw_mix.yaml"
-    )
-
-RAW_MEAL_COMPOSITION = _species
+# The minor oxides and the analysis remainder enter as the inert Minor
+# species (SolidPhases.Minor, 7 Dec 2026); before it they were refused.
+RAW_MEAL_COMPOSITION, RAW_MEAL_DESIGN = design_raw_meal()

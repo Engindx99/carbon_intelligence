@@ -28,6 +28,14 @@ class SolidPhases:
     C3A: np.ndarray
     C4AF: np.ndarray
 
+    # ================= INERT =================
+    # Mass the twin carries without reacting it (7 Dec 2026): the raw
+    # meal's minor oxides and analysis remainder (rawmix.to_twin). It
+    # takes no part in any reaction; its sensible heat is the bulk
+    # solid's (physics.cp_solid), as every species'. It leaves in the
+    # clinker.
+    Minor: np.ndarray
+
 
 @dataclass
 class GasPhases:

@@ -1,3 +1,4 @@
+import math
 import unittest
 
 import numpy as np
@@ -41,6 +42,9 @@ class SpeciesStoichiometryTest(unittest.TestCase):
     def test_element_fractions_never_exceed_unity(self):
 
         for name, (M, *counts) in diagnostics.SOLID_SPECIES.items():
+            if math.isnan(M):       # Minor: no formula, no element counted
+                self.assertEqual(counts, [0, 0, 0, 0])
+                continue
             with self.subTest(species=name):
 
                 total = sum(
