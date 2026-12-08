@@ -24,22 +24,31 @@ momentum over the secondary air's (J_ex) is reported per cell; the
 Craya-Curtet recirculation criterion is not evaluated.
 
 FUEL. Petcoke (Alcaide-Moreno, Castan-Lascorz & Tavares, ECOS 2023,
-doi 10.52202/069564-0041, Tables 1 and 12; the twin's RR fineness is
-from the same plant): volatiles 28.8 %, fixed carbon 68.05 % (daf
-proportions), particle density 1423.5 kg/m3; single-rate
-devolatilisation A 9.59e4 1/s, E 8.26e7 J/kmol; kinetics/diffusion-
-limited char oxidation C1 5e-12 s/K^0.75, A 0.01 kg/(m2 s Pa),
-E 1.05e8 J/kmol (Fluent's model: D0 = C1 Tm^0.75 / d, R = A e^(-E/RT),
-dm/dt = -pi d^2 p_O2 D0 R / (D0 + R)). The fuel's mass splits between
-volatiles and char in the daf ratio; its ash and moisture (3 %) are not
-separated (the twin's FUEL_COMPOSITION has none), and the whole fuel
-releases the twin's LHV when burnt. Volatiles released into the core
-burn as fast as the core's O2 allows (mixed is burnt); char burns at
-the particle rate, the particle at the core temperature. Burnt fuel
-products follow physics.gas_thermo.burn_in's stoichiometry.
+doi 10.52202/069564-0041; configs/fuels/petcoke_ecos2023.yaml, read
+by chemistry/fuel.py): volatile share VM / (VM + FC), Rosin-Rammler
+fineness and particle density 1423.5 kg/m3 from the analysis;
+single-rate devolatilisation A 9.59e4 1/s, E 8.26e7 J/kmol (Table 12);
+kinetics/diffusion-limited char oxidation C1 5e-12 s/K^0.75, A 0.01
+kg/(m2 s Pa), E 1.05e8 J/kmol (Fluent's model: D0 = C1 Tm^0.75 / d,
+R = A e^(-E/RT), dm/dt = -pi d^2 p_O2 D0 R / (D0 + R)).
 
-The fuel is a Rosin-Rammler distribution (yaml kiln_burner.fuel_rr_*),
-split into equal-mass classes, each shrinking at constant density.
+MOISTURE (2c, 8 Dec 2026). The fuel (ash-free, as fired) is its
+moisture plus the dry fuel. The moisture evaporates in the burner's
+cell: it is H2O vapour in the core from the burner on, and that cell's
+heat bears its latent heat, h_fg m_w. The dry fuel splits between
+volatiles and char in the daf ratio, burns at the dry composition's
+stoichiometry and releases LHV_dry = (LHV m_fuel + h_fg m_w) / m_dry per
+kg, so the whole fuel's heat is the as-fired LHV (the analysis's NCV_ar,
+which already charges the moisture's latent heat). Why the burner's
+cell: a 35 um particle heats up in rho_p cp d^2 / (12 k_g) ~ 2 ms
+(1423.5 kg/m3, 1300 J/(kg K), k_g 0.1 W/(m K), Nu 2), against tens of
+milliseconds of the jet's residence in one cell (dz / u_c). Volatiles released into the core burn as fast
+as the core's O2 allows (mixed is burnt); char burns at the particle
+rate, the particle at the core temperature. Burnt fuel products follow
+physics.gas_thermo.burn_in's stoichiometry.
+
+The dry fuel is a Rosin-Rammler distribution, split into equal-mass
+classes, each shrinking at constant density.
 
 RADIATION OF THE CORE. Hottel's particle cloud (Modest, Radiative Heat
 Transfer, ch. 12): kappa = 1.5 Q C_m / (rho_p d); char Q 1 (CEMCAP
@@ -51,8 +60,9 @@ stream hands the core. eps = eps_gas + eps_p - eps_gas eps_p.
 EXCLUDED (and what they move): the swirl's internal recirculation (the
 flame's anchoring distance), buoyancy and the radial temperature
 structure (the core is one temperature), CO kinetics and NOx, soot,
-the outer stream's own dust radiation, the fuel's ash and moisture, a
-particle temperature apart from the gas's, swelling. Gas hold-up: none
+the outer stream's own dust radiation, the fuel's ash in the flame
+(it joins the clinker at the kiln->cooler handoff), the drying's own
+time, a particle temperature apart from the gas's, swelling. Gas hold-up: none
 (quasi-steady, as the zone).
 """
 
@@ -61,6 +71,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from chemistry.fuel import LATENT_HEAT_WATER_25C as LATENT_HEAT_WATER
 from physics.gas_thermo import AIR, MOLAR_MASS, SPECIES, burn_in
 
 K_ENTRAIN = 0.32 * math.sqrt(math.pi) / 2.0     # Ricou & Spalding 1961
@@ -77,7 +88,8 @@ class FlameSpec:
     m_fuel: float             # [kg/s]
     LHV: float                # [J/kg] as fired
     fuel_composition: dict    # C, H, O, S mass fractions
-    volatile_share: float     # [-] of the fuel mass
+    volatile_share: float     # [-] of the dry fuel mass
+    moisture_share: float     # [-] of the fuel mass, evaporating
     rho_p: float              # [kg/m3]
     d_classes: tuple          # [m] class diameters
     w_classes: tuple          # [-] class mass shares, sum 1
@@ -154,23 +166,40 @@ def march(spec, Tc, To, A_gas, dz, p=P_ATM):
     To = np.asarray(To, dtype=float)
     N = Tc.shape[0]
 
-    per_kg = _per_kg_burnt(spec.fuel_composition)
+    # the fuel's moisture evaporates; the dry fuel devolatilises and
+    # burns, at the dry composition's stoichiometry and heat
+    w_H2O = spec.moisture_share
+    if not 0.0 <= w_H2O < 1.0:
+        raise ValueError(f"flame: moisture_share {w_H2O} outside [0, 1)")
+    if abs(spec.fuel_composition.get("H2O", 0.0) - w_H2O) > 1e-12:
+        raise ValueError(
+            "flame: moisture_share is not the fuel composition's H2O "
+            f"({w_H2O} vs {spec.fuel_composition.get('H2O', 0.0)})")
+    m_water = spec.m_fuel * w_H2O
+    m_dry = spec.m_fuel - m_water
+    dry_composition = {
+        k: x / (1.0 - w_H2O) for k, x in spec.fuel_composition.items() if k != "H2O"}
+    per_kg = _per_kg_burnt(dry_composition)
+    LHV_dry = (spec.LHV * spec.m_fuel + LATENT_HEAT_WATER * m_water) / m_dry
 
     d0 = np.asarray(spec.d_classes, dtype=float)
     w = np.asarray(spec.w_classes, dtype=float)
     m_p0 = spec.rho_p * np.pi * d0 ** 3 / 6.0          # per particle
-    n_dot = spec.m_fuel * w / m_p0                       # particles/s
+    n_dot = m_dry * w / m_p0                             # particles/s
 
     # per class [kg/s]: volatiles not yet released, char left
-    vol_left = spec.m_fuel * spec.volatile_share * w
-    char_left = spec.m_fuel * (1.0 - spec.volatile_share) * w
+    vol_left = m_dry * spec.volatile_share * w
+    char_left = m_dry * (1.0 - spec.volatile_share) * w
     vol_pool = 0.0          # released, not yet burnt [kg/s]
 
     # core species flows; the unburnt fuel rides as "CO2" mass so the
     # stream's mass is right (its heat capacity is a CO2's: the fuel is
-    # under 8 % of the core at the burner, under 2 % after mixing)
+    # under 8 % of the core at the burner, under 2 % after mixing); the
+    # moisture is H2O from the burner on (it evaporates in the burner's
+    # cell, whose heat bears its latent heat)
     core = {s: spec.m_primary_air * AIR[s] for s in SPECIES}
-    core["CO2"] += spec.m_fuel
+    core["CO2"] += m_dry
+    core["H2O"] += m_water
     m_c = spec.m_primary_air + spec.m_fuel
     m0 = m_c
     m_o = spec.m_outer_in
@@ -253,7 +282,7 @@ def march(spec, Tc, To, A_gas, dz, p=P_ATM):
             x_O2 = (core["O2"] / MOLAR_MASS["O2"]) / max(
                 sum(core[s] / MOLAR_MASS[s] for s in SPECIES), 1e-30)
             p_O2 = max(x_O2, 0.0) * p
-            frac = (vol_left + char_left) / (spec.m_fuel * w)
+            frac = (vol_left + char_left) / (m_dry * w)
             d = d0 * np.cbrt(np.clip(frac, 0.0, 1.0))
             safe_d = np.where(d > 0.0, d, 1.0)
             D0 = spec.char_C1 * T ** 0.75 / safe_d
@@ -261,7 +290,7 @@ def march(spec, Tc, To, A_gas, dz, p=P_ATM):
             # char burns once its particle has devolatilised
             devol_done = np.where(
                 spec.volatile_share > 0.0,
-                1.0 - vol_left / (spec.m_fuel * spec.volatile_share * w),
+                1.0 - vol_left / (m_dry * spec.volatile_share * w),
                 1.0,
             )
             char_burn = np.minimum(char_left, n_dot * rate_p * devol_done * dt)
@@ -284,8 +313,9 @@ def march(spec, Tc, To, A_gas, dz, p=P_ATM):
 
         burnt_cum += burnt_cell
         out["burnt"][i] = burnt_cell
-        out["q"][i] = burnt_cell * spec.LHV
-        out["fuel_burnt_cum"][i] = burnt_cum / spec.m_fuel
+        out["q"][i] = burnt_cell * LHV_dry - (
+            LATENT_HEAT_WATER * m_water if p_flow == 0 else 0.0)
+        out["fuel_burnt_cum"][i] = burnt_cum / m_dry
         # the unburnt fuel the core carries as "CO2" mass (not radiating)
         out["fuel_unburnt"][i] = float(vol_left.sum() + char_left.sum()) + vol_pool
         out["x_O2"][i] = (core["O2"] / MOLAR_MASS["O2"]) / sum(
@@ -293,7 +323,7 @@ def march(spec, Tc, To, A_gas, dz, p=P_ATM):
         out["core_species"][i] = dict(core)
 
         # ---- the core's particle cloud ----
-        frac = (vol_left + char_left) / (spec.m_fuel * w)
+        frac = (vol_left + char_left) / (m_dry * w)
         d = d0 * np.cbrt(np.clip(frac, 1e-30, 1.0))
         C_k = (vol_left + char_left) * rho_c / m_c
         out["C_char"][i] = float(C_k.sum())
@@ -307,7 +337,9 @@ def march(spec, Tc, To, A_gas, dz, p=P_ATM):
 
     out["merged"] = merged
     out["L_mix"] = L_mix
-    out["fuel_unburnt_out"] = 1.0 - burnt_cum / spec.m_fuel
+    out["fuel_unburnt_out"] = 1.0 - burnt_cum / m_dry
+    out["m_water"] = m_water
+    out["LHV_dry"] = LHV_dry
     out["vol_pool_out"] = vol_pool
     out["m_outer_out"] = m_o
     return out

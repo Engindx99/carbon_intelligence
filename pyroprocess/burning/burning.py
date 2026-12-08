@@ -4,6 +4,7 @@ import numpy as np
 
 from physics.gas_thermo import GasMixture
 
+from physics.physics import FUEL_ANALYSIS
 from physics.physics import h_gas
 from physics.physics import h_solid
 from physics.physics import kiln_geometry
@@ -12,6 +13,7 @@ from physics.closure_config import closure_settings
 from physics.shell import wall_stack
 from physics.flame import rosin_rammler_classes
 
+from chemistry.fuel import fuel_fineness
 from chemistry.reactions import ChemistryModel
 
 from . import burner
@@ -310,10 +312,11 @@ class Burning:
 
         # The burner flame (physics/flame.py; configs/twin_cfg.yaml
         # burning.flame, sourced there): the burner's momentum per MW
-        # and the fuel's fineness are geometry (cfg kiln).
+        # is geometry (cfg kiln), the fuel's fineness is the fuel
+        # analysis's (chemistry/fuel.py, `physical`).
         self.flame_cfg = dict(burning_cfg["flame"])
         self.burner_momentum_per_MW = float(cfg["kiln"]["burner_momentum_per_MW"])
-        rr = cfg["kiln"]["fuel_rr"]
+        rr = fuel_fineness(FUEL_ANALYSIS)
         self.fuel_d_classes, self.fuel_w_classes = rosin_rammler_classes(
             float(rr["d_mean"]), float(rr["n"]), float(rr["d_min"]),
             float(rr["d_max"]), int(self.flame_cfg["size_classes"]),

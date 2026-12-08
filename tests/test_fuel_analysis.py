@@ -27,7 +27,10 @@ from chemistry.fuel import (
     configured_fuel_analysis_path,
     gcv,
     fuel_analysis_path,
+    fuel_fineness,
+    fuel_particle_density,
     lhv_ash_free,
+    moisture_share,
     ncv,
     to_basis,
     volatile_share,
@@ -93,6 +96,35 @@ class EcosRegressionTest(unittest.TestCase):
     def test_volatile_share_is_vm_over_vm_plus_fc(self):
         # 28.80 / (28.80 + 68.05); the config held it rounded, 0.2974
         self.assertAlmostEqual(volatile_share(build(ECOS)), 28.80 / 96.85, places=14)
+
+    def test_the_fuel_as_fired(self):
+        # Tables 5 and 12: RR 34.193 um, n 0.944, 0.724-138.038 um; 1423.5 kg/m3
+        a = build(ECOS)
+        self.assertEqual(fuel_fineness(a), {"d_mean": 34.193e-6, "n": 0.944,
+                                            "d_min": 0.724e-6, "d_max": 138.038e-6})
+        self.assertEqual(fuel_particle_density(a), 1423.5)
+        self.assertAlmostEqual(moisture_share(a), self.M / (1.0 - self.A), places=15)
+
+    def test_a_bad_fineness_or_density_is_an_error(self):
+        for path, value in ((("fineness", "d_min", "value"), 50.0e-6),
+                            (("fineness", "n", "value"), 0.0),
+                            (("particle_density", "value"), -1.0)):
+            data = copy.deepcopy(ECOS)
+            node = data["physical"]
+            for k in path[:-1]:
+                node = node[k]
+            node[path[-1]] = value
+            with self.subTest(path), self.assertRaises(ValueError):
+                build(data)
+
+    def test_no_physical_section_is_an_error_only_when_asked(self):
+        data = copy.deepcopy(ECOS)
+        del data["physical"]
+        a = build(data)
+        with self.assertRaises(ValueError):
+            fuel_fineness(a)
+        with self.assertRaises(ValueError):
+            fuel_particle_density(a)
 
     def test_the_ecos_volatiles_are_flagged_atypical(self):
         # 29.5 % dry against ASTM D6374's 8-16 %: used as published, visibly

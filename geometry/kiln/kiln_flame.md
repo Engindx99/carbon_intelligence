@@ -33,10 +33,11 @@ Hacmin parçaları:
 | `axial_in` (0.036 m²) | kütle debisi girişi, 1.938 kg/s, 293.1 K | the twin's primary air, axial share |
 | `swirl_in` (0.027 m²) | kütle debisi girişi, 0.702 kg/s, 293.1 K | the twin's primary air, swirl share |
 | Petrokok debisi | 2.095 kg/s | türetilmiş |
-| Tane dağılımı: Rosin-Rammler ortalama çap | 34.193 µm | literatür |
-| Tane dağılımı: n | 0.944 | literatür |
-| Tane dağılımı: en küçük çap | 0.724 µm | literatür |
-| Tane dağılımı: en büyük çap | 138.038 µm | literatür |
+| Tane dağılımı: Rosin-Rammler ortalama çap | 34.193 µm | yakıt analizi (petcoke_ecos2023, literatür) |
+| Tane dağılımı: n | 0.944 | yakıt analizi (petcoke_ecos2023, literatür) |
+| Tane dağılımı: en küçük çap | 0.724 µm | yakıt analizi (petcoke_ecos2023, literatür) |
+| Tane dağılımı: en büyük çap | 138.038 µm | yakıt analizi (petcoke_ecos2023, literatür) |
+| Tane yoğunluğu (görünür) | 1423.5 kg/m³ | yakıt analizi (petcoke_ecos2023, literatür) |
 | Girişler toplamı (hava + yakıt) | 84.674 kg/s | türetilmiş |
 | Fırın gazı çıkışı (kütle dengesi) | 29.749 kg/s | türetilmiş |
 <!-- END GENERATED -->

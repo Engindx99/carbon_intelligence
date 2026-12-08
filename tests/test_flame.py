@@ -18,7 +18,7 @@ from physics.flame import (
     particle_kappa,
     rosin_rammler_classes,
 )
-from physics.gas_thermo import SPECIES
+from physics.gas_thermo import AIR, SPECIES
 from physics.kiln_closures import gas_emissivity
 from physics.physics import FUEL_COMPOSITION
 
@@ -30,6 +30,7 @@ def spec(**over):
     base = dict(
         J0=7.45 * 67.0, m_primary_air=2.64, m_fuel=2.095, LHV=32.0e6,
         fuel_composition=FUEL_COMPOSITION, volatile_share=0.2974,
+        moisture_share=FUEL_COMPOSITION["H2O"],
         rho_p=1423.5, d_classes=d, w_classes=w, devol_A=9.59e4,
         devol_E=8.26e7, char_C1=5e-12, char_A=0.01, char_E=1.05e8,
         char_Q=1.0, m_outer_in=23.76, dust_flow=0.47, dust_d=150e-6,
@@ -71,6 +72,45 @@ class FlameMarchTest(unittest.TestCase):
         O2_air = 0.2314 * (sp.m_primary_air + sp.m_outer_in)
         self.assertGreater(O2_left, 0.0)
         self.assertLess(O2_left, O2_air)
+
+    def test_the_moisture_evaporates_at_the_burner_apart_from_the_dry_fuel(self):
+        # 2c: the moisture is H2O from the burner on; its latent heat is
+        # the burner cell's; the dry fuel carries the rest of the heat,
+        # so the whole fuel still releases LHV x m_fuel
+        sp = spec()
+        f = run(sp)
+        h_fg = 2.442e6
+        w = FUEL_COMPOSITION["H2O"]
+        m_w, m_dry = sp.m_fuel * w, sp.m_fuel * (1.0 - w)
+        self.assertAlmostEqual(f["m_water"], m_w, places=15)
+        self.assertAlmostEqual(f["LHV_dry"], (sp.LHV * sp.m_fuel + h_fg * m_w) / m_dry,
+                               delta=1e-9 * sp.LHV)
+        i = N - 1
+        self.assertAlmostEqual(f["q"][i], f["burnt"][i] * f["LHV_dry"] - h_fg * m_w,
+                               delta=1e-9 * sp.LHV * sp.m_fuel)
+        np.testing.assert_allclose(f["q"][:i], f["burnt"][:i] * f["LHV_dry"], rtol=1e-14)
+        # burnt fuel is dry fuel: it burns out to m_dry
+        self.assertAlmostEqual(np.sum(f["burnt"]), m_dry * (1 - f["fuel_unburnt_out"]), places=12)
+        # hydrogen balance: H2O out = moisture + the dry fuel's H burnt
+        M_H, M_O = 0.001008, 0.015999
+        H_dry = FUEL_COMPOSITION["H"] * sp.m_fuel
+        H2O_air = AIR.get("H2O", 0.0) * (sp.m_primary_air + sp.m_outer_in)
+        burnt_share = 1 - f["fuel_unburnt_out"]
+        expected = m_w + H_dry * burnt_share / (2 * M_H) * (2 * M_H + M_O) + H2O_air
+        self.assertAlmostEqual(f["core_species"][0]["H2O"], expected, delta=1e-9)
+
+    def test_dry_fuel_without_moisture_matches_the_old_split(self):
+        comp = {k: x for k, x in FUEL_COMPOSITION.items() if k != "H2O"}
+        s = sum(comp.values())
+        comp = {k: x / s for k, x in comp.items()}
+        sp = spec(fuel_composition=comp, moisture_share=0.0)
+        f = run(sp)
+        np.testing.assert_allclose(f["q"], f["burnt"] * sp.LHV, rtol=1e-14)
+        self.assertEqual(f["m_water"], 0.0)
+
+    def test_the_moisture_must_be_the_compositions(self):
+        with self.assertRaises(ValueError):
+            run(spec(moisture_share=0.0))
 
     def test_mixing_length_is_the_entrainment_rate(self):
         sp = spec()

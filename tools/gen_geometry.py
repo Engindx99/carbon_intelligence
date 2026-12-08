@@ -2080,6 +2080,8 @@ def _kiln_flame_rows(g):
     """kiln/kiln_flame.md: the flame volume's extent, its bed and every
     boundary's value (kiln_flame(), kiln_bed(), kiln_flame_boundaries())."""
     f, fb, b = pg.kiln_flame(g), pg.kiln_flame_boundaries(g), g["kiln_burner"]
+    fuel_rr = fb["bc"]["coal_in"]["particles"]["size"]
+    fuel_note = f"yakıt analizi ({pg.fuel_as_fired()['name']}, literatür)"
     bd = f["bed"]
     faces = {x[0]: x for x in f["faces"]}
     kinds = {"mass_flow_inlet": "kütle debisi girişi", "mass_flow_outlet": "kütle debisi çıkışı",
@@ -2108,10 +2110,11 @@ def _kiln_flame_rows(g):
         rows.append((f"`{name}` ({x[3]:.3f} m²)", val, bc["note"].replace("|", "/")))
     rows += [
         row_der("Petrokok debisi", fb["bc"]["coal_in"]["particles"]["m"], "kg/s", 3),
-        row_src("Tane dağılımı: Rosin-Rammler ortalama çap", b["fuel_rr_mean"], scale=1e6, unit="µm", digits=3),
-        row_src("Tane dağılımı: n", b["fuel_rr_n"], digits=3),
-        row_src("Tane dağılımı: en küçük çap", b["fuel_d_min"], scale=1e6, unit="µm", digits=3),
-        row_src("Tane dağılımı: en büyük çap", b["fuel_d_max"], scale=1e6, unit="µm", digits=3),
+        row_der("Tane dağılımı: Rosin-Rammler ortalama çap", 1e6 * fuel_rr["d_mean"], "µm", 3, fuel_note),
+        row_der("Tane dağılımı: n", fuel_rr["n"], "", 3, fuel_note),
+        row_der("Tane dağılımı: en küçük çap", 1e6 * fuel_rr["d_min"], "µm", 3, fuel_note),
+        row_der("Tane dağılımı: en büyük çap", 1e6 * fuel_rr["d_max"], "µm", 3, fuel_note),
+        row_der("Tane yoğunluğu (görünür)", fb["bc"]["coal_in"]["particles"]["density"], "kg/m³", 1, fuel_note),
         row_der("Girişler toplamı (hava + yakıt)", fb["balance"]["in"], "kg/s", 3),
         row_der("Fırın gazı çıkışı (kütle dengesi)", fb["balance"]["kiln_gas_out"], "kg/s", 3),
     ]

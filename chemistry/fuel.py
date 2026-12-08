@@ -46,11 +46,14 @@ CHECKS (no value is clipped):
   - the heating value against Boie's correlation, beyond 3 %
                                                           -> warning
 
-WHAT THE PHYSICS USES IN THIS STAGE: C, H, N, O, S, the moisture, the
-ash (only to remove it, see ash_free_composition), the NCV and the
-volatile share. HGI, fineness, trace metals, chlorine and the ash's
-composition are read and kept (FuelAnalysis.optional) but drive
-nothing yet: the twin has no mill, no metal balance and no ash stream.
+WHAT THE PHYSICS USES: C, H, N, O, S, the moisture (evaporating apart
+from the volatiles and the char in the kiln flame), the ash (a solid
+stream, ash_per_kg_ash_free), the NCV, the volatile share, and the
+fuel as fired (`physical`): its Rosin-Rammler fineness and particle
+density (physics/flame.py; the flame CFD's coal inlet). HGI, trace
+metals, chlorine and the ash's composition are read and kept
+(FuelAnalysis.optional) but drive nothing yet: the twin has no mill
+and no metal balance.
 """
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -109,6 +112,11 @@ class FuelAnalysis:
     NCV_d: float                    # J/kg dry, constant pressure
     methods: dict = field(default_factory=dict)
     optional: dict = field(default_factory=dict)
+    # the fuel as fired: Rosin-Rammler fineness {d_mean [m], n [-],
+    # d_min [m], d_max [m]} and the particle (apparent) density [kg/m3];
+    # None when the file gives none
+    fineness: dict | None = None
+    particle_density: float | None = None
 
 
 def _to_dry_factor(basis, M_ar, M_ad, A_d):
@@ -264,6 +272,8 @@ def build_fuel_analysis(data):
     if NCV_d <= 0.0:
         raise ValueError(f"fuel analysis: NCV (dry) {NCV_d:.6g} J/kg not positive")
 
+    fineness, rho_p = _physical(data.get("physical") or {}, methods)
+
     analysis = FuelAnalysis(
         name=str(data.get("name", "")),
         fuel_type=str(data.get("fuel_type", "")),
@@ -274,9 +284,42 @@ def build_fuel_analysis(data):
         NCV_d=NCV_d,
         methods=methods,
         optional=dict(data.get("optional") or {}),
+        fineness=fineness,
+        particle_density=rho_p,
     )
     _warn_if_atypical(analysis)
     return analysis
+
+
+def _physical(phys, methods):
+    """The fuel as fired: (fineness, particle_density) from the file's
+    `physical` section, each None when not given. A size distribution
+    must be a Rosin-Rammler with 0 < d_min < d_mean < d_max and n > 0; a
+    density must be positive."""
+    fineness = None
+    f = phys.get("fineness")
+    if f is not None:
+        if f.get("distribution") != "rosin_rammler":
+            raise ValueError(
+                f"fuel analysis: fineness distribution {f.get('distribution')!r} "
+                "(only rosin_rammler)")
+        fineness = {k: _value(f[k], {"m": 1.0, "um": 1.0e-6}, k) for k in ("d_mean", "d_min", "d_max")}
+        fineness["n"] = _value(f["n"], {"-": 1.0}, "n")
+        for k in ("d_mean", "n", "d_min", "d_max"):
+            methods[f"fineness.{k}"] = f[k].get("method")
+        if not 0.0 < fineness["d_min"] < fineness["d_mean"] < fineness["d_max"]:
+            raise ValueError(
+                "fuel analysis: fineness needs 0 < d_min < d_mean < d_max, got "
+                f"{fineness['d_min']:.4g}, {fineness['d_mean']:.4g}, {fineness['d_max']:.4g} m")
+        if fineness["n"] <= 0.0:
+            raise ValueError(f"fuel analysis: Rosin-Rammler n {fineness['n']:.4g} not positive")
+    rho_p = None
+    if phys.get("particle_density") is not None:
+        rho_p = _value(phys["particle_density"], {"kg/m3": 1.0}, "particle_density")
+        methods["particle_density"] = phys["particle_density"].get("method")
+        if rho_p <= 0.0:
+            raise ValueError(f"fuel analysis: particle density {rho_p:.4g} kg/m3 not positive")
+    return fineness, rho_p
 
 
 def _warn_if_atypical(analysis):
@@ -376,6 +419,26 @@ def ash_per_kg_ash_free(analysis):
 def volatile_share(analysis):
     """Volatile matter of the dry ash-free fuel, VM / (VM + FC) [-]."""
     return analysis.dry["VM"] / (analysis.dry["VM"] + analysis.dry["FC"])
+
+
+def moisture_share(analysis):
+    """Moisture [kg] in each kg of ash_free_composition's fuel: the part
+    that evaporates instead of devolatilising or burning."""
+    return ash_free_composition(analysis)["H2O"]
+
+
+def fuel_fineness(analysis):
+    """The Rosin-Rammler fineness the analysis gives; an error if none."""
+    if analysis.fineness is None:
+        raise ValueError(f"fuel analysis {analysis.name}: no physical.fineness")
+    return dict(analysis.fineness)
+
+
+def fuel_particle_density(analysis):
+    """The particle density [kg/m3] the analysis gives; an error if none."""
+    if analysis.particle_density is None:
+        raise ValueError(f"fuel analysis {analysis.name}: no physical.particle_density")
+    return analysis.particle_density
 
 
 # ======================================================

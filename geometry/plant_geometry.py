@@ -3896,6 +3896,24 @@ def _air_T_of_h(h, lo=200.0, hi=2500.0):
     return 0.5 * (lo + hi)
 
 
+@lru_cache(maxsize=None)
+def _fuel_as_fired(path):
+    from chemistry.fuel import fuel_fineness, fuel_particle_density, load_fuel_analysis
+    a = load_fuel_analysis(path)
+    return {"name": a.name, "source": a.source,
+            "fineness": fuel_fineness(a), "particle_density": fuel_particle_density(a)}
+
+
+def fuel_as_fired():
+    """The twin's fuel as fired, for the flame CFD's coal inlet: its
+    Rosin-Rammler fineness {d_mean, n, d_min, d_max} [m, -] and particle
+    density [kg/m3]. Not geometry: the fuel analysis the twin config
+    selects (configs/fuels/<fuel>.yaml `physical`, chemistry/fuel.py)."""
+    from chemistry.fuel import configured_fuel_analysis_path
+    out = _fuel_as_fired(str(configured_fuel_analysis_path()))
+    return {**out, "fineness": dict(out["fineness"])}
+
+
 def kiln_flame_boundaries(g):
     """The flame volume's boundary values, one per kiln_flame() face (CFD
     set-up input, kiln frame). Air streams from kiln_air_split() and the
@@ -3920,6 +3938,7 @@ def kiln_flame_boundaries(g):
     m_in1 = m_sec + m_seal
     T_in1 = _air_T_of_h((m_sec * _air_h(T_sec) + m_seal * _air_h(T0)) / m_in1)
     fuel = v(b["fuel_flow"])
+    fa = fuel_as_fired()
     streams = {
         "secondary_air": m_sec, "seal_leak": m_seal, "tertiary_air": ta["flow"],
         "axial_air": ch["m_axial"], "swirl_air": ch["m_swirl"], "conveying_air": ch["m_transport"],
@@ -3937,9 +3956,8 @@ def kiln_flame_boundaries(g):
         "kiln_gas_out": {"kind": "pressure_outlet", "m": None, "T": None, "gas": None, "particles": None,
                          "note": "0 Pa gauge (reference); carries the rest"},
         "coal_in": {"kind": "mass_flow_inlet", "m": ch["m_transport"], "T": T0, "gas": "air",
-                    "particles": {"m": fuel, "T": T0, "size": {
-                        "dist": "rosin_rammler", "d_mean": v(b["fuel_rr_mean"]), "n": v(b["fuel_rr_n"]),
-                        "d_min": v(b["fuel_d_min"]), "d_max": v(b["fuel_d_max"])}},
+                    "particles": {"m": fuel, "T": T0, "density": fa["particle_density"], "size": {
+                        "dist": "rosin_rammler", **fa["fineness"]}},
                     "note": "conveying air (not in the twin) + the petcoke"},
         "axial_in": {"kind": "mass_flow_inlet", "m": ch["m_axial"], "T": T0, "gas": "air", "particles": None,
                      "note": "the twin's primary air, axial share"},
@@ -5450,7 +5468,7 @@ def gooseneck_plant(g):
 # be written in configs/twin_cfg.yaml.
 TWIN_KEYS = {
     "kiln": ("length", "diameter", "lining", "coating_max_t",
-             "burner_momentum_per_MW", "fuel_rr"),
+             "burner_momentum_per_MW"),
     "transition": ("length",),
     "motion": ("inclination_pct",),
     "calciner": ("length", "diameter", "zone_segments"),
@@ -5508,13 +5526,9 @@ def twin_sections(g=None):
                  "lining": dict(k["lining"]),
                  "coating_max_t": k["coating_max_t"],
                  # the burner's momentum per MW (kiln_burner(): JETFLEX
-                 # channel pressures; physics/flame.py) and the fuel's
-                 # Rosin-Rammler fineness (yaml kiln_burner.fuel_rr_*)
-                 "burner_momentum_per_MW": kb["momentum_per_MW"],
-                 "fuel_rr": {"d_mean": v(g["kiln_burner"]["fuel_rr_mean"]),
-                             "n": v(g["kiln_burner"]["fuel_rr_n"]),
-                             "d_min": v(g["kiln_burner"]["fuel_d_min"]),
-                             "d_max": v(g["kiln_burner"]["fuel_d_max"])}},
+                 # channel pressures; physics/flame.py); the fuel's
+                 # fineness is the fuel analysis's (chemistry/fuel.py)
+                 "burner_momentum_per_MW": kb["momentum_per_MW"]},
         "transition": {"length": k["transition_L"]},
         "motion": {"inclination_pct": k["slope"]},
         "calciner": {

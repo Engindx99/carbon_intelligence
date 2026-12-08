@@ -1704,18 +1704,26 @@ class TheClinkerBedIsTheContinuitysTest(unittest.TestCase):
 
 
 class TheFuelFinenessIsSourcedTest(unittest.TestCase):
-    """The coal inlet carries a literature Rosin-Rammler distribution (the
-    twin burns petcoke: Alcaide-Moreno et al., ECOS 2023, Table 5)."""
+    """The coal inlet carries the fuel analysis's Rosin-Rammler
+    distribution and particle density (the twin burns petcoke:
+    Alcaide-Moreno et al., ECOS 2023, Tables 5 and 12), not a copy in
+    the geometry."""
 
     def test_the_distribution(self):
+        from chemistry.fuel import fuel_fineness, fuel_particle_density
+        from physics.physics import FUEL_ANALYSIS
         g = pg.load()
-        size = pg.kiln_flame_boundaries(g)["bc"]["coal_in"]["particles"]["size"]
+        p = pg.kiln_flame_boundaries(g)["bc"]["coal_in"]["particles"]
+        size = p["size"]
         self.assertEqual(size["dist"], "rosin_rammler")
         self.assertTrue(size["d_min"] < size["d_mean"] < size["d_max"])
         self.assertGreater(size["n"], 0.0)
+        self.assertEqual({k: size[k] for k in ("d_mean", "n", "d_min", "d_max")},
+                         fuel_fineness(FUEL_ANALYSIS))
+        self.assertEqual(p["density"], fuel_particle_density(FUEL_ANALYSIS))
         for k in ("fuel_rr_mean", "fuel_rr_n", "fuel_d_min", "fuel_d_max"):
             with self.subTest(k):
-                self.assertEqual(g["kiln_burner"][k]["source"], "literature")
+                self.assertNotIn(k, g["kiln_burner"])
 
 
 class TheCoolersMechanicalPartsAreTheSourcesTest(unittest.TestCase):

@@ -56,6 +56,23 @@ ultimate:
 heating_value:
   NCV: {value: 34.13e6, unit: "J/kg", basis: daf, method: null}
 
+# The fuel as fired (after the coal mill), same source and plant:
+#  - fineness: Rosin-Rammler fit of the measured size distribution,
+#    retained mass exp(-(d/d_mean)^n), over the measured size range
+#    (Table 5: mean 34.193 um, n 0.944, 0.724-138.038 um);
+#  - particle density: the apparent density of a particle, pores
+#    included (Table 12: 1423.5 kg/m3), not the true (skeletal) one.
+# physics/flame.py (kiln burner) and the flame CFD's coal inlet
+# (geometry.plant_geometry.kiln_flame_boundaries) read both from here.
+physical:
+  fineness:
+    distribution: rosin_rammler
+    d_mean: {value: 34.193e-6,  unit: m, method: null}
+    n:      {value: 0.944,      unit: "-", method: null}
+    d_min:  {value: 0.724e-6,   unit: m, method: null}
+    d_max:  {value: 138.038e-6, unit: m, method: null}
+  particle_density: {value: 1423.5, unit: kg/m3, method: null}
+
 # Measured but not used by the physics in this stage. The source does
 # not report them for this fuel.
 optional: {}

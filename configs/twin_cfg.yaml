@@ -414,19 +414,16 @@ burning:
 
   # The burner flame (physics/flame.py; user, 30 Nov 2026): a confined
   # jet entraining the secondary air (Ricou & Spalding 1961), the fuel
-  # burning in it. The burner's momentum and the fuel's fineness are
-  # geometry (kiln.burner_momentum_per_MW, kiln.fuel_rr: yaml
-  # kiln_burner). Petcoke data: Alcaide-Moreno, Castan-Lascorz &
-  # Tavares, ECOS 2023 (doi 10.52202/069564-0041) Tables 1 and 12, the
-  # plant the fineness was measured at. The volatile share is no longer
-  # set here (7 Dec 2026): chemistry.fuel.volatile_share derives it from
-  # the fuel analysis (configs/fuels/petcoke_ecos2023.yaml), volatiles
-  # 28.8 % / fixed carbon 68.05 % AS RECEIVED (they close with moisture
-  # and ash; they were labelled daf here): VM / (VM + FC) = 0.297367
-  # (was set here rounded, 0.2974). physics/flame.py applies it to the
-  # whole ash-free fuel mass, moisture included (2.39 %), so the
-  # moisture is split between the volatile and char streams
-  # (pre-existing; not separated yet); devolatilisation single
+  # burning in it. The burner's momentum is geometry
+  # (kiln.burner_momentum_per_MW: yaml kiln_burner). Petcoke data:
+  # Alcaide-Moreno, Castan-Lascorz & Tavares, ECOS 2023 (doi
+  # 10.52202/069564-0041) Tables 1, 5 and 12. The volatile share, the
+  # moisture, the Rosin-Rammler fineness and the particle density are
+  # the fuel analysis's (configs/fuels/petcoke_ecos2023.yaml, read by
+  # chemistry/fuel.py; not set here since 7-8 Dec 2026): VM / (VM + FC)
+  # = 0.297367 of the DRY fuel; the moisture (2.39 % of the ash-free
+  # fuel) evaporates in the burner's cell (2c, 8 Dec 2026);
+  # devolatilisation single
   # rate; char kinetics/diffusion-limited (Fluent's model, C1 [s/K^0.75],
   # A [kg/(m2 s Pa)], E [J/kmol]). Char particles radiate as grey
   # spheres of Q 1 (CEMCAP D7.3 Table 4.2, coal particle emissivity 1).
@@ -442,7 +439,6 @@ burning:
   calcination_relaxation: 0.25
 
   flame:
-    particle_density: 1423.5
     devol_A: 9.59e4
     devol_E: 8.26e7
     char_C1: 5.0e-12

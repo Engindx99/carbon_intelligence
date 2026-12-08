@@ -15,7 +15,7 @@ from physics.variable_flow_rows import apply_solid_energy_balance
 from physics.physics import T_gas_from_h
 from physics.physics import FUEL_COMPOSITION
 from physics.physics import FUEL_ANALYSIS
-from chemistry.fuel import volatile_share
+from chemistry.fuel import fuel_particle_density, moisture_share, volatile_share
 from physics.gas_thermo import CO2_GAS
 from physics.gas_thermo import GasMixture
 from physics.gas_equilibrium import EquilibriumGasMixture
@@ -429,7 +429,8 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
         LHV=Q_burning / m_dot_fuel_kiln,
         fuel_composition=FUEL_COMPOSITION,
         volatile_share=volatile_share(FUEL_ANALYSIS),
-        rho_p=float(fc["particle_density"]),
+        moisture_share=moisture_share(FUEL_ANALYSIS),
+        rho_p=fuel_particle_density(FUEL_ANALYSIS),
         d_classes=burning.fuel_d_classes,
         w_classes=burning.fuel_w_classes,
         devol_A=float(fc["devol_A"]),
@@ -448,10 +449,13 @@ def thermal_step(burning, Tg, Ts, Tw, state, inputs, u_g, u_s):
     R_free = float(np.sqrt(A_gas / np.pi))
 
     # Inlet faces: the jet enters at ambient (primary air and fuel,
-    # the fuel's mass rated as CO2 until it burns, physics/flame.py);
+    # the dry fuel's mass rated as CO2 until it burns, its moisture as
+    # H2O, physics/flame.py);
     # the outer stream at the cooler's secondary air mixed with the
     # cold seal leak (gas_phase.resolve_gas_inlet).
-    core_in_species = add(air(m_primary), {"CO2": m_dot_fuel_kiln})
+    m_water_kiln = m_dot_fuel_kiln * flame_spec.moisture_share
+    core_in_species = add(air(m_primary), {
+        "CO2": m_dot_fuel_kiln - m_water_kiln, "H2O": m_water_kiln})
     gas_core_in = EquilibriumGasMixture(core_in_species)
     # the jet carries the primary air's enthalpy (the plant books the
     # fuel's heat as its LHV only, no sensible part): its inlet
