@@ -718,6 +718,9 @@ class Calciner:
             # are derived from one and the same conversion.
             # ==================================================
 
+            # The SO2 capture runs the other way: the bed takes the
+            # SO2 and its O2 out of the gas (chemistry.sulfation), so
+            # it enters as a negative release.
             dm_gas_cells = (
                 np.asarray(
                     state.m_dot_CaCO3_reacted_cells,
@@ -728,6 +731,11 @@ class Calciner:
                     state.m_dot_H2O_generated_cells,
                     dtype=float,
                 )
+                - np.asarray(
+                    state.Calciner_SO2_captured_cells,
+                    dtype=float,
+                )
+                * (1.0 + self.chemistry.sulfation.O2_ratio)
             )
 
 
@@ -754,6 +762,7 @@ class Calciner:
                     state.Calcination_Q_cells
                     + state.Dehydroxylation_Q_sink_cells
                     + state.Calciner_belite_Q_cells
+                    + state.Calciner_sulfation_Q_cells
                 ),
                 # Both reactions respond to the same solid
                 # temperature, so their slopes add exactly as
@@ -935,6 +944,12 @@ class Calciner:
         # react_calciner_belite): SiO2 + CaO -> C2S, written last
         # because it reads the CaO the calcination profile put in.
         self.chemistry.calciner_belite_flow_profile(
+            state,
+            state.material_flows["calciner"].solids,
+        )
+
+        # The SO2 capture (CaO -> CaSO4), on the CaO belite left.
+        self.chemistry.calciner_sulfation_flow_profile(
             state,
             state.material_flows["calciner"].solids,
         )

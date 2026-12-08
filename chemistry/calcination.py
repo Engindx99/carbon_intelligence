@@ -797,6 +797,14 @@ class CalcinationModel(ReactionBase):
             if H2O_cells.shape != (N,):
                 H2O_cells = np.zeros(N)
 
+            SO2_captured_cells = np.asarray(
+                getattr(state, "Calciner_SO2_captured_cells", np.zeros(N)),
+                dtype=float,
+            )
+
+            if SO2_captured_cells.shape != (N,):
+                SO2_captured_cells = np.zeros(N)
+
         # ==================================================
         # INITIAL CONDITION
         #
@@ -844,6 +852,14 @@ class CalcinationModel(ReactionBase):
             else:
 
                 n_up["H2O"] += H2O_cells[i] / MOLAR_MASS["H2O"]
+
+                # Less the SO2 and O2 the cell's lime captures
+                # (chemistry.sulfation). It runs on the lime this
+                # march releases, so the last pass's capture is
+                # taken: the same at the coupling's fixed point.
+                n_SO2_i = SO2_captured_cells[i] / MOLAR_MASS["SO2"]
+                n_up["SO2"] -= n_SO2_i
+                n_up["O2"] -= 0.5 * n_SO2_i
 
                 p_i = self.cell_back_pressure(
                     m_in,

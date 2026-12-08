@@ -911,6 +911,25 @@ class DiagnosticsOnConvergedTwinTest(unittest.TestCase):
         gap = e["total_CO2_kg_s"] - e["calciner_gas_CO2_kg_s"]
         self.assertLess(abs(gap), 0.05 * e["total_CO2_kg_s"])
 
+    def test_sulphur_closes_between_stack_and_clinker(self):
+        """2b-ii: every kg of the fuel's SO2 is either captured by the
+        calciner's lime or leaves with its gas, and the CaSO4 in the
+        clinker is exactly the captured SO2 (inert downstream)."""
+
+        e = diagnostics.co2_emissions(self.twin)
+
+        self.assertAlmostEqual(
+            (e["SO2_captured_kg_s"] + e["SO2_stack_kg_s"]) / e["SO2_kg_s"],
+            1.0, delta=1e-6)
+
+        CaSO4 = float(self.twin.state.material_flows["cooler"].solids.CaSO4[-1])
+        M_SO2, M_CaSO4 = 64.0638, 136.142
+        self.assertAlmostEqual(
+            CaSO4 / (e["SO2_captured_kg_s"] * M_CaSO4 / M_SO2), 1.0, delta=1e-6)
+
+        # Equilibrium at the riser's ~1150 K: capture is near complete.
+        self.assertGreater(e["SO2_captured_kg_s"] / e["SO2_kg_s"], 0.99)
+
 
 if __name__ == "__main__":
     unittest.main()

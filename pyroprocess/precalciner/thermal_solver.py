@@ -8,8 +8,8 @@ from physics.physics import radiation
 from physics.physics import second_order_upwind_correction
 from physics.physics import second_order_upwind_face_corrections
 from physics.physics import T_gas_from_h
-from physics.gas_thermo import CO2_GAS
 from physics.gas_thermo import GasMixture
+from physics.gas_thermo import MOLAR_MASS
 from physics.gas_thermo import cell_species
 from pyroprocess.precalciner.raw_meal_inlet import calciner_inlet_species
 from physics.physics import T_solid_from_h
@@ -178,21 +178,36 @@ def thermal_step(
 
     # The gas's COMPOSITION along the riser (physics.gas_thermo).
     # dm_gas_cells is calcination CO2 plus dehydroxylation water
-    # (Calciner.apply); the water is the published per-cell H2O,
-    # the CO2 the rest. Fixed for this thermal step, so the
-    # mixtures are built once.
+    # less the SO2 and O2 the lime captures (Calciner.apply); the
+    # water and the capture are the published per-cell arrays, the
+    # CO2 the rest. Fixed for this thermal step, so the mixtures
+    # are built once.
     dm_H2O_cells = np.asarray(
         getattr(state, "m_dot_H2O_generated_cells", np.zeros(N)),
         dtype=float,
     )
     if dm_H2O_cells.size != N:
         dm_H2O_cells = np.zeros(N)
-    dm_H2O_cells = np.minimum(np.maximum(dm_H2O_cells, 0.0), dm_gas_cells)
-    dm_CO2_cells = dm_gas_cells - dm_H2O_cells
 
+    dm_SO2_cells = np.asarray(
+        getattr(state, "Calciner_SO2_captured_cells", np.zeros(N)),
+        dtype=float,
+    )
+    if dm_SO2_cells.size != N:
+        dm_SO2_cells = np.zeros(N)
+    O2_per_SO2 = 0.5 * MOLAR_MASS["O2"] / MOLAR_MASS["SO2"]
+    dm_O2_cells = O2_per_SO2 * dm_SO2_cells
+
+    dm_released_cells = dm_gas_cells + dm_SO2_cells + dm_O2_cells
+    dm_H2O_cells = np.minimum(np.maximum(dm_H2O_cells, 0.0), dm_released_cells)
+    dm_CO2_cells = dm_released_cells - dm_H2O_cells
+
+    # Signed per species [kg/s]: + leaves the bed, - joins it.
     released_cells = [
-        {"CO2": float(c), "H2O": float(w)}
-        for c, w in zip(dm_CO2_cells, dm_H2O_cells)
+        {"CO2": float(c), "H2O": float(w), "SO2": -float(s), "O2": -float(o)}
+        for c, w, s, o in zip(
+            dm_CO2_cells, dm_H2O_cells, dm_SO2_cells, dm_O2_cells
+        )
     ]
 
     species_in = calciner_inlet_species(state)
@@ -200,20 +215,33 @@ def thermal_step(
     gas_in = GasMixture(species_in)
     gas_cells = [GasMixture(s) for s in species_cells]
 
-    # What each cell's bed releases, as a gas of its own.
-    released_gas = [
-        GasMixture(r) if r["CO2"] + r["H2O"] > 0.0 else CO2_GAS
-        for r in released_cells
-    ]
+    # THE ENTHALPY THE TRANSFER CARRIES, per cell [W]: each
+    # species crosses at the bed temperature with its own gas
+    # enthalpy, sum_k dm_k h_k(Ts) -- the CO2 and water out, the
+    # captured SO2 and O2 in. Kept per species rather than as one
+    # mixture times the net mass, which the capture can bring to
+    # zero or below in a cell where calcination is done.
+    _pure = {k: GasMixture({k: 1.0}) for k in ("CO2", "H2O", "SO2", "O2")}
+
+    def transfer_H_cells(Ts_cells):
+        return np.array(
+            [
+                sum(m * _pure[k].h(float(T), T_ref) for k, m in r.items() if m)
+                for r, T in zip(released_cells, Ts_cells)
+            ]
+        )
+
+    def transfer_cp_cells(Ts_cells):
+        return np.array(
+            [
+                sum(m * _pure[k].cp(float(T)) for k, m in r.items() if m)
+                for r, T in zip(released_cells, Ts_cells)
+            ]
+        )
 
     def h_gas_cells(Tg_cells):
         return np.array(
             [g.h(float(T), T_ref) for g, T in zip(gas_cells, Tg_cells)]
-        )
-
-    def h_released_cells(Ts_cells):
-        return np.array(
-            [g.h(float(T), T_ref) for g, T in zip(released_gas, Ts_cells)]
         )
 
     V_cell = calciner.V_cell
@@ -560,18 +588,20 @@ def thermal_step(
             reverse=False,
         )
 
-        # h_gas(Ts) for the CO2 and water leaving the bed,
+        # The transfer's enthalpy sum_k dm_k h_k(Ts) [W] (CO2 and
+        # water out of the bed, captured SO2 and O2 into it),
         # linearised at the current iterate exactly as the gas
         # row linearises its own enthalpy. Both phases see the
         # same term with opposite signs, so it cancels over the
-        # zone: the released mass crosses phases at the bed
-        # temperature it actually left, creating no energy.
-        cp_gas_s_cells = np.array(
-            [g.cp(float(T)) for g, T in zip(released_gas, Ts_iter)]
-        )
+        # zone: the mass crosses phases at the bed temperature,
+        # creating no energy. The rows take it as dm_gas x
+        # (cp Ts + h_const); it is passed with dm_gas = 1 and the
+        # per-cell sums as cp and h_const [W/K, W], the same
+        # product.
+        cp_gas_s_cells = transfer_cp_cells(Ts_iter)
 
         h_const_s_cells = (
-            h_released_cells(Ts_iter)
+            transfer_H_cells(Ts_iter)
             - cp_gas_s_cells * Ts_iter
         )
 
@@ -643,7 +673,7 @@ def thermal_step(
                 T_ref,
                 m_g_out_cells[i],
                 m_g_in_cells[i],
-                dm_gas_cells[i],
+                1.0,               # the transfer, see cp_gas_s_cells
                 cp_gas_s_cells[i],
                 h_const_s_cells[i],
                 V_cell,
@@ -692,7 +722,7 @@ def thermal_step(
                 T_ref,
                 m_s_out_cells[i],
                 m_s_in_cells[i],
-                dm_gas_cells[i],
+                1.0,               # the transfer, see cp_gas_s_cells
                 cp_gas_s_cells[i],
                 h_const_s_cells[i],
                 V_cell,
@@ -1041,16 +1071,11 @@ def thermal_step(
     )
 
     # Energy carried across the phase boundary by the CO2 and
-    # the water, at the bed temperature they left. It is a
-    # SOURCE for the gas and a SINK for the solid of exactly
-    # the same size, so it cancels in the total balance below
-    # and appears only in the two per-phase checks.
-    H_phase_change = float(
-        np.sum(
-            dm_gas_cells
-            * h_released_cells(Ts_ss)
-        )
-    )
+    # the water (and back by the captured SO2 and O2), at the bed
+    # temperature. It is a SOURCE for the gas and a SINK for the
+    # solid of exactly the same size, so it cancels in the total
+    # balance below and appears only in the two per-phase checks.
+    H_phase_change = float(np.sum(transfer_H_cells(Ts_ss)))
 
     gas_energy_change = (
         Hg_out

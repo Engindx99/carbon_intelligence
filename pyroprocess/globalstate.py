@@ -801,6 +801,8 @@ class GlobalState:
     
     Calciner_Q_sink: float = 0.0
     Calciner_belite_Q_sink: float = 0.0
+    Calciner_sulfation_Q_sink: float = 0.0   # W, < 0 (exothermic)
+    Calciner_SO2_captured: float = 0.0       # kg/s SO2 -> CaSO4
 
 
     # ======================================================

@@ -38,6 +38,7 @@ calorimetry and the phase equilibria between them):
   Ca3Al2O6     -3587.8    205.9    RH form, 298-1800             [4]
   Ca4Al2Fe2O10 -5076.016  427.28   RH form, 298-1863             [4]
   H2O liquid   -285.830   69.95    NIST Shomate, 298-500         [5]
+  CaSO4 anhydrite -1434.4 107.4    RH,  298-1000                 [6]
 
   [1] Haas, Robinson & Hemingway, J. Phys. Chem. Ref. Data 10 (1981)
       575, doi:10.1063/1.555645 (NIST reprint srd.nist.gov/jpcrdreprint/
@@ -69,6 +70,18 @@ calorimetry and the phase equilibria between them):
       their dH(T) rests on [4] alone (tests check the form, not the
       data). They enter only C3A/C4AF formation, ~0.1-0.4 MW.
   [5] NIST Chemistry WebBook, water, condensed phase (Chase 1998).
+  [6] Robie & Hemingway, USGS Bulletin 2131 (1995): dfH, S and the
+      Cp equation (A1 372.8, A2 -0.1574, A3 1.695e6, A4 -4330.8,
+      A5 7.99e-5, 298-1000 K; from Robie, Russell-Robinson &
+      Hemingway 1989), p. 285 and the sulfate Cp table, read 8 Dec
+      2026; they give Cp 101.23 / 160.04 J/(mol K) at 298.15 / 1000 K,
+      which the equation reproduces. Held above 1000 K (the calciner
+      runs ~1150 K; anhydrite II -> I is near 1470 K, in the kiln).
+      JANAF has no CaSO4 table.
+
+The gases CO2, H2O, SO2 and O2 are read from physics.gas_equilibrium
+(NIST-JANAF Shomate), so the sulfation CaO + SO2 + 1/2 O2 -> CaSO4
+closes on the gas side's own numbers.
 
 LIQUID WATER EXISTS ONLY UP TO ITS BOILING POINT. At the kiln's ~1 atm
 the meal's free moisture cannot be liquid above 373.15 K, so the drying
@@ -405,6 +418,10 @@ SPECIES = {
         "C4AF", 0.485955, -5076.016e3, 427.28,
         [Phase(hanein_s2(374.42616, 36.4008, 0.0), 298.15, 1863.0)],
     ),
+    "CaSO4": Species(
+        "CaSO4", 0.136142, -1434.4e3, 107.4,
+        [Phase(RH(372.8, -0.1574, 1.695e6, -4330.8, 7.99e-5), 298.15, 1000.0)],
+    ),
     "H2O_l": Species(
         "H2O_l", 0.01801528, -285.830e3, 69.95,
         [Phase(Shomate(-203.6060, 1523.290, -3196.413, 2474.455, 3.855326),
@@ -413,7 +430,8 @@ SPECIES = {
 }
 
 # Ideal gases: physics.gas_equilibrium, NIST-JANAF Shomate.
-GASES = {"CO2": 0.0440095, "H2O": 0.01801528}
+GASES = {"CO2": 0.0440095, "H2O": 0.01801528, "SO2": 0.0640638,
+         "O2": 0.0319988}
 
 
 # ======================================================
@@ -525,6 +543,9 @@ REACTIONS = {
     "c3a": ({"CaO": -3.0, "Al2O3": -1.0, "C3A": 1.0}, "Al2O3"),
     "c4af": ({"CaO": -4.0, "Al2O3": -1.0, "Fe2O3": -1.0, "C4AF": 1.0},
              "Al2O3"),
+    # CaO + SO2 + 1/2 O2 -> CaSO4, per mol of the SO2 captured
+    "sulfation": ({"CaO": -1.0, "SO2": -1.0, "O2": -0.5, "CaSO4": 1.0},
+                  "SO2"),
 }
 
 

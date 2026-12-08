@@ -701,7 +701,9 @@ class Twin:
         # stream too (physics.steady_state_mass), so its mass is
         # in m_dot_exhaust exactly as tertiary air is and has to
         # come off here as well. The kiln's fuel needs no term of
-        # its own: it is already inside m_dot_g_burning.
+        # its own: it is already inside m_dot_g_burning. The SO2
+        # and O2 the calciner's lime took out of that gas
+        # (m_dot_sulfation) are added back for the same reason.
         co2_in_gas_stream = (
             mass_flow.m_dot_exhaust
             - mass_flow.m_dot_g_burning
@@ -710,6 +712,7 @@ class Twin:
             - mass_flow.m_dot_fuel_calciner
             - mass_flow.m_dot_H2O_generated
             - mass_flow.m_dot_H2O_generated_calciner
+            + mass_flow.m_dot_sulfation
         )
 
         result = validate_mass(
@@ -1130,6 +1133,11 @@ class Twin:
             m_dot_H2O_generated=m_dot_H2O_generated_dehydroxylation,
             m_dot_fuel_calciner=self.mass_flow.m_dot_fuel_calciner,
             c5_separation_efficiency=self.calciner.c5_separation_efficiency,
+            # The lime's SO2 capture: SO2 and its O2 into the bed.
+            m_dot_sulfation=(
+                float(getattr(self.state, "Calciner_SO2_captured", 0.0))
+                * (1.0 + self.calciner.chemistry.sulfation.O2_ratio)
+            ),
         )
 
         # ======================================================

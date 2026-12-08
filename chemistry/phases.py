@@ -28,6 +28,14 @@ class SolidPhases:
     C3A: np.ndarray
     C4AF: np.ndarray
 
+    # ================= SULFATE =================
+    # Anhydrite from the fuel's SO2 captured by the calciner's lime,
+    # CaO + SO2 + 1/2 O2 -> CaSO4 (chemistry.sulfation, 8 Dec 2026).
+    # Inert downstream: its decomposition in the kiln (the sulfur
+    # cycle) is not modelled yet. The raw meal's own SO3 stays in
+    # Minor.
+    CaSO4: np.ndarray
+
     # ================= INERT =================
     # Mass the twin carries without reacting it (7 Dec 2026): the raw
     # meal's minor oxides and analysis remainder (rawmix.to_twin). It

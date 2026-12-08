@@ -8,6 +8,7 @@ from chemistry.calcination import CalcinationModel
 from chemistry import parcels
 
 from chemistry.belite import BeliteModel
+from chemistry.sulfation import SulfationModel
 from chemistry.alite import AliteModel
 from chemistry.c3a import C3AModel
 from chemistry.c4af import C4AFModel
@@ -36,6 +37,8 @@ class ChemistryModel:
         )
 
         self.belite = BeliteModel()
+
+        self.sulfation = SulfationModel()
 
         self.alite = AliteModel()
 
@@ -222,13 +225,104 @@ class ChemistryModel:
         # no belite is formed and the published terms are zero.
         state = self.react_calciner_belite(state, dz, u_s, inlet_flow)
 
+        # SO2 capture last, on the lime left after belite and in
+        # the gas each cell holds (chemistry.sulfation).
+        state = self.react_calciner_sulfation(state, inlet_flow, gas_in)
+
         state.Calciner_Q_sink = (
             state.Calcination_Q_sink
             + state.Dehydroxylation_Q_sink
             + state.Calciner_belite_Q_sink
+            + state.Calciner_sulfation_Q_sink
         )
 
         return state
+
+    # ------------------------------------------------------
+    # SO2 CAPTURE IN THE CALCINER (steady, flows [kg/s])
+    #
+    # Co-current, so cell i's gas is the riser's inlet gas plus
+    # what cells 0..i released (calcination CO2, clay water) less
+    # what cells 0..i-1 captured; cell i takes it to equilibrium
+    # at its bed temperature (SulfationModel.captured), bounded by
+    # the lime it holds after calcination and belite. Without an
+    # inlet stream or inlet gas nothing is captured.
+    # ------------------------------------------------------
+    def react_calciner_sulfation(self, state, inlet_flow, gas_in):
+
+        T = np.asarray(state.Ts_calciner, dtype=float)
+        N = len(T)
+
+        captured_cells = np.zeros(N)
+        Q_cells = np.zeros(N)
+
+        if inlet_flow is not None and gas_in is not None:
+
+            sul = self.sulfation
+            calc = self.calcination
+            belite = self.belite
+
+            CaCO3_in = float(inlet_flow.get("CaCO3", 0.0))
+            CaCO3_out = np.asarray(state.m_dot_CaCO3_out_cells, dtype=float)
+            CO2_cum = np.cumsum(
+                np.asarray(state.m_dot_CaCO3_reacted_cells, dtype=float)
+                * calc.CO2_ratio
+            )
+            H2O_cum = np.cumsum(
+                np.asarray(state.m_dot_H2O_generated_cells, dtype=float)
+            )
+            belite_cum = np.cumsum(
+                np.asarray(state.Calciner_belite_SiO2_reacted_cells, dtype=float)
+            )
+
+            done = 0.0
+
+            for i in range(N):
+
+                gas = dict(gas_in)
+                gas["CO2"] = gas.get("CO2", 0.0) + float(CO2_cum[i])
+                gas["H2O"] = gas.get("H2O", 0.0) + float(H2O_cum[i])
+                gas["SO2"] = gas.get("SO2", 0.0) - done
+                gas["O2"] = gas.get("O2", 0.0) - done * sul.O2_ratio
+
+                calcined = max(CaCO3_in - min(float(CaCO3_out[i]), CaCO3_in), 0.0)
+                CaO = (
+                    float(inlet_flow.get("CaO", 0.0))
+                    + calcined * calc.CaO_ratio
+                    - float(belite_cum[i]) * belite.CaO_required
+                    - done * sul.CaO_ratio
+                )
+
+                m = sul.captured(gas, float(T[i]), CaO)
+
+                captured_cells[i] = m
+                Q_cells[i] = sul.heat(m, float(T[i]))
+
+                done += m
+
+        state.Calciner_SO2_captured_cells = captured_cells
+        state.Calciner_SO2_captured = float(np.sum(captured_cells))
+        state.Calciner_sulfation_Q_cells = Q_cells
+        state.Calciner_sulfation_Q_sink = float(np.sum(Q_cells))
+
+        return state
+
+    def calciner_sulfation_flow_profile(self, state, solids):
+        """Write the capture into the calciner's species flows (after
+        belite's profile): cell i carries the CaSO4 cells 0..i formed.
+        The bed GAINS the SO2 and O2: CaO + (SO2 + O2/2) = CaSO4."""
+
+        sul = self.sulfation
+
+        cumulative = np.cumsum(
+            np.asarray(state.Calciner_SO2_captured_cells, dtype=float)
+        )
+
+        for i, done in enumerate(cumulative):
+            flow = get_cell_solid_flow(solids, i)
+            flow["CaO"] -= done * sul.CaO_ratio
+            flow["CaSO4"] += done * sul.CaSO4_ratio
+            set_cell_solid_flow(solids, i, flow)
 
     # ------------------------------------------------------
     # BELITE IN THE CALCINER (steady, species flows [kg/s])

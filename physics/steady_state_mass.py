@@ -79,6 +79,7 @@ class SteadyStateMassFlow:
     m_dot_CO2_generated_burning: float = 0.0
     m_dot_H2O_generated: float = 0.0
     m_dot_H2O_generated_calciner: float = 0.0
+    m_dot_sulfation: float = 0.0   # SO2 + O2 the calciner's lime takes up
 
     # ======================================================
     # KILN SOLID HOLD-UP RATES [kg/s]
@@ -189,21 +190,26 @@ class SteadyStateMassFlow:
         m_dot_H2O_generated=0.0,
         m_dot_fuel_calciner=0.0,
         c5_separation_efficiency=1.0,
+        m_dot_sulfation=0.0,
     ):
         """
         Calcination transfers CO2 mass from solid phase to gas
         phase; dehydroxylation transfers Bound_H2O mass from
-        solid phase to gas phase the same way. Tertiary air from
-        the cooler is ducted into the calciner's gas inlet, and
-        the calciner's own fuel is injected there and burns, so
-        both add to the gas stream leaving this unit.
+        solid phase to gas phase the same way. The lime's SO2
+        capture runs the other way: m_dot_sulfation, the SO2 and
+        its O2 (chemistry.sulfation), leaves the gas for the bed.
+        Tertiary air from the cooler is ducted into the calciner's
+        gas inlet, and the calciner's own fuel is injected there
+        and burns, so both add to the gas stream leaving this unit.
 
         CaCO3 -> CaO + CO2
         Bound_H2O -> H2O
+        CaO + SO2 + 1/2 O2 -> CaSO4
         """
 
         self.m_dot_CO2_generated = float(m_dot_CO2_generated)
         self.m_dot_H2O_generated_calciner = float(m_dot_H2O_generated)
+        self.m_dot_sulfation = float(m_dot_sulfation)
         self.m_dot_tertiary_air = float(m_dot_tertiary_air)
         # The kiln inlet seal and riser leak joins the same gas.
         self.m_dot_riser_seal_air = float(m_dot_riser_seal_air)
@@ -213,6 +219,7 @@ class SteadyStateMassFlow:
             self.m_dot_s_calciner_in
             - self.m_dot_CO2_generated
             - self.m_dot_H2O_generated_calciner
+            + self.m_dot_sulfation
         )
 
         # C5 (pyroprocess/precalciner/c5_cyclone) sends eta of
@@ -234,6 +241,7 @@ class SteadyStateMassFlow:
             self.m_dot_g_transition
             + self.m_dot_CO2_generated
             + self.m_dot_H2O_generated_calciner
+            - self.m_dot_sulfation
             + self.m_dot_tertiary_air
             + self.m_dot_riser_seal_air
             + self.m_dot_fuel_calciner

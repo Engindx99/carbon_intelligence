@@ -77,6 +77,7 @@ SOLID_SPECIES = {
         2,
         2,
     ),
+    "CaSO4": (A_Ca + 32.06 + 4 * A_O, 1, 0, 0, 0),
     # H2O and Bound_H2O carry none of the four tracked elements.
     "H2O": (2 * A_H + A_O, 0, 0, 0, 0),
     "Bound_H2O": (2 * A_H + A_O, 0, 0, 0, 0),
@@ -1129,6 +1130,8 @@ def thermal_demand_vs_supply(twin):
         + float(getattr(state, "Dehydroxylation_Q_sink_preheater", 0.0))
         + float(getattr(state, "Drying_Q_sink", 0.0))
         + clinkering
+        # The fuel sulphur's capture, exothermic (chemistry.sulfation).
+        + float(getattr(state, "Calciner_sulfation_Q_sink", 0.0))
     )
 
     # Chemistry the feed REQUIRES, independent of how hot the
@@ -1594,6 +1597,8 @@ def calciner_energy_budget(twin):
         # Exothermic, so a negative sink (ChemistryModel.
         # react_calciner_belite).
         ("belite", g("Calciner_belite_Q_sink")),
+        # Exothermic as well (chemistry.sulfation).
+        ("SO2 capture", g("Calciner_sulfation_Q_sink")),
         ("wall loss", g("Wall_loss_calciner")),
         ("gas out", g("Hgas_calciner_out")),
         ("meal out", g("Hsolid_calciner_out")),
@@ -1665,8 +1670,10 @@ def calciner_energy_budget(twin):
 # calcination CO2 plus the air's own, but not what the preheater
 # calcines, so it is shown with its gap, not asserted.
 #
-# The SO2 is what the fuel's sulphur makes; nothing captures it yet
-# (no CaSO4 in the twin), so it is the uncaptured upper bound.
+# The SO2 is what the fuel's sulphur makes; the calciner's lime takes
+# it to CaSO4 (chemistry.sulfation), the rest leaves at the stack.
+# The capture is the equilibrium bound, so the stack SO2 is a lower
+# bound and the clinker SO3 an upper one.
 #
 # Reporting only: nothing reads these back.
 # ======================================================
@@ -1695,6 +1702,14 @@ def co2_emissions(twin):
 
     gas = getattr(state, "Calciner_gas_species_out", None)
     gas_CO2 = float(gas.get("CO2", 0.0)) if gas is not None else None
+    # Past the calciner's lime (chemistry.sulfation); the preheater
+    # takes no SO2, so this is the stack's.
+    gas_SO2 = float(gas.get("SO2", 0.0)) if gas is not None else None
+    SO2_captured = float(getattr(state, "Calciner_SO2_captured", 0.0))
+    CaSO4_out = float(
+        np.asarray(state.material_flows["cooler"].solids.CaSO4, dtype=float)[-1]
+    )
+    M_SO3 = 32.06 + 3 * A_O
 
     per = (lambda x: x / clinker) if clinker > 0.0 else (lambda x: float("nan"))
 
@@ -1718,6 +1733,12 @@ def co2_emissions(twin):
         "ipcc_process_CO2_per_clinker": IPCC_CLINKER_CO2,
         "calciner_gas_CO2_kg_s": gas_CO2,
         "SO2_kg_s": SO2,
+        "SO2_captured_kg_s": SO2_captured,
+        "SO2_stack_kg_s": gas_SO2,
+        "clinker_SO3": (
+            CaSO4_out * M_SO3 / SOLID_SPECIES["CaSO4"][0] / clinker
+            if clinker > 0.0 else float("nan")
+        ),
         "factors": factors,
     }
 
@@ -2136,7 +2157,12 @@ def report(twin):
             f"   {name} {f['default'] * 1e9:6.2f}"
             f"   {100 * (f['fuel'] / f['default'] - 1):+.1f} %"
         )
-    w(f"  SO2 from the fuel {e['SO2_kg_s']:.3f} kg/s (no capture modelled)")
+    w(
+        f"  SO2 from the fuel {e['SO2_kg_s']:.3f} kg/s: captured as CaSO4 "
+        f"{e['SO2_captured_kg_s']:.3f} kg/s, to the stack "
+        f"{e['SO2_stack_kg_s'] if e['SO2_stack_kg_s'] is not None else float('nan'):.3g} kg/s "
+        f"(equilibrium capture); clinker SO3 {100 * e['clinker_SO3']:.2f} %"
+    )
 
     w("\n================================================================\n")
 

@@ -11,6 +11,8 @@ MAPPING, per kg of dry meal (oxides_d, LOI_d from rawmix.moduli.mix_composition)
   SiO2, Al2O3, Fe2O3                      as analysed
   Minor      = the minor oxides + the analysis's unanalysed remainder
   CaO, C2S, C3S, C3A, C4AF = 0           nothing burned yet
+  CaSO4      = 0                          formed from the fuel's SO2;
+                                          the meal's SO3 is in Minor
 
 then the dry part scaled by (1 - w) and H2O = w, the free moisture.
 Mass closes by construction: (1 - w)(sum oxides + LOI + unanalysed) + w = 1.
@@ -46,7 +48,7 @@ RAW_MIX_CONFIG = Path(__file__).resolve().parents[1] / "configs" / "raw_mix.yaml
 # The twin's solid species, in chemistry.phases.SolidPhases order.
 TWIN_SPECIES = (
     "H2O", "Bound_H2O", "CaCO3", "CaO", "SiO2", "Al2O3", "Fe2O3",
-    "C2S", "C3S", "C3A", "C4AF", "Minor",
+    "C2S", "C3S", "C3A", "C4AF", "CaSO4", "Minor",
 )
 
 MgO_WARNING = 0.02     # kg/kg dry meal

@@ -307,8 +307,8 @@ class NearestTest(unittest.TestCase):
 NOMINAL_KG = {
     "H2O": 1000, "Bound_H2O": 2000, "CaCO3": 73000, "CaO": 0.0,
     "SiO2": 13000, "Al2O3": 4000, "Fe2O3": 3000,
-    "C2S": 0.0, "C3S": 0.0, "C3A": 0.0, "C4AF": 0.0,
-    "Minor": 0.0,      # SolidPhases.Minor (7 Dec 2026): the nominal meal has none
+    "C2S": 0.0, "C3S": 0.0, "C3A": 0.0, "C4AF": 0.0, "CaSO4": 0.0,
+    "Minor": 0.0,     # SolidPhases.Minor (7 Dec 2026): the nominal meal has none
 }
 
 
